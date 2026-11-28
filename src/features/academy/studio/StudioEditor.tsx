@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useAuth } from "@/features/account/AuthProvider";
 import { useStudioEditor } from "./hooks/useStudioEditor";
 import { StudioService, createSectionDraftForKind } from "./service";
 import { StudioAIPanel } from "./components/StudioAIPanel";
@@ -108,6 +109,8 @@ export function StudioEditor({
     clearError,
   } = editor;
 
+  const { session, isLoading: authLoading } = useAuth();
+  const accountScope = session?.user.id ?? "offline";
   const [mobileTab, setMobileTab] = useState<MobileTab>("editor");
   const [ready, setReady] = useState(false);
 
@@ -119,35 +122,45 @@ export function StudioEditor({
 
   // Garante um documento do Studio para o conteúdo ou estudo manual, sem criar cópias duplicadas.
   useEffect(() => {
-    const key = `${study.id}::${documentId ?? content?.id ?? "manual"}::${docType}`;
+    if (authLoading) return;
+    const key = `${accountScope}::${study.id}::${documentId ?? content?.id ?? "manual"}::${docType}`;
     if (ensuredKey.current === key) return;
     ensuredKey.current = key;
     void (async () => {
-      const existing = await StudioService.listDocuments(study.id);
-      if (documentId) {
-        const byId = existing.find((item) => item.id === documentId);
-        if (byId) {
-          await actionsRef.current.loadDocument(byId.id);
-          setReady(true);
-          return;
+      try {
+        const existing = await StudioService.listDocuments(study.id);
+        let ensured: unknown = null;
+        if (documentId) {
+          const byId = existing.find((item) => item.id === documentId);
+          if (byId) {
+            ensured = await actionsRef.current.loadDocument(byId.id);
+            if (!ensured) ensuredKey.current = null;
+            setReady(true);
+            return;
+          }
         }
-      }
-      if (content) {
-        // Um documento e uma apresentação do mesmo conteúdo são artefatos distintos.
-        const match = existing.find((item) => item.contentId === content.id && item.type === docType);
-        if (match) await actionsRef.current.loadDocument(match.id);
-        else await actionsRef.current.createNew(study.id, content, docType, DEFAULT_TEMPLATES[docType], content.kind);
-      } else {
-        const manualMatch = existing.find((item) => !item.contentId && item.type === docType);
-        if (manualMatch) {
-          await actionsRef.current.loadDocument(manualMatch.id);
+        if (content) {
+          // Um documento e uma apresentação do mesmo conteúdo são artefatos distintos.
+          const match = existing.find((item) => item.contentId === content.id && item.type === docType);
+          ensured = match
+            ? await actionsRef.current.loadDocument(match.id)
+            : await actionsRef.current.createNew(study.id, content, docType, DEFAULT_TEMPLATES[docType], content.kind);
         } else {
-          await actionsRef.current.createManual(study, docType, initialPedagogicalTemplate, DEFAULT_TEMPLATES[docType]);
+          const manualMatch = existing.find((item) => !item.contentId && item.type === docType);
+          ensured = manualMatch
+            ? await actionsRef.current.loadDocument(manualMatch.id)
+            : await actionsRef.current.createManual(study, docType, initialPedagogicalTemplate, DEFAULT_TEMPLATES[docType]);
         }
+        if (!ensured) {
+          ensuredKey.current = null;
+        }
+      } catch {
+        ensuredKey.current = null;
+      } finally {
+        setReady(true);
       }
-      setReady(true);
     })();
-  }, [study, documentId, content, docType, initialPedagogicalTemplate]);
+  }, [authLoading, accountScope, study, documentId, content, docType, initialPedagogicalTemplate]);
 
   const sections = useMemo(() => document?.documentStructure?.sections ?? [], [document?.documentStructure?.sections]);
   const slides = useMemo(() => document?.slides ?? [], [document?.slides]);

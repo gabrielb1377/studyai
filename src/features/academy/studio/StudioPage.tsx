@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/features/account/AuthProvider";
 import { AcademyService } from "../services/AcademyService";
 import { academyLabels, type AcademyStudy } from "../types";
 import { StudioEditor } from "./StudioEditor";
@@ -36,6 +37,8 @@ type Selection = {
 
 export function StudioPage() {
   const router = useRouter();
+  const { session, isLoading: authLoading } = useAuth();
+  const accountScope = session?.user.id ?? "offline";
   const [studies, setStudies] = useState<AcademyStudy[]>([]);
   const [documents, setDocuments] = useState<StudioDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -45,8 +48,10 @@ export function StudioPage() {
   const [pendingManualType, setPendingManualType] = useState<Record<string, StudioDocumentType>>({});
   const [pendingPedagogical, setPendingPedagogical] = useState<Record<string, StudioPedagogicalTemplateId>>({});
   const consumedUrlRef = useRef(false);
+  const loadSeqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -54,18 +59,28 @@ export function StudioPage() {
         AcademyService.list(),
         StudioService.listDocuments(),
       ]);
+      if (loadSeqRef.current !== seq) return;
       setStudies(academyStudies);
       setDocuments(studioDocuments);
     } catch (cause) {
+      if (loadSeqRef.current !== seq) return;
       setError(cause instanceof Error ? cause.message : "Não foi possível carregar os conteúdos do Studio.");
     } finally {
-      setIsLoading(false);
+      if (loadSeqRef.current === seq) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    if (authLoading) {
+      setIsLoading(true);
+      return;
+    }
+    consumedUrlRef.current = false;
+    setSelection(null);
     void load();
-  }, [load]);
+  }, [authLoading, accountScope, load]);
 
   // Recupera a seleção a partir da URL (deep link vindo da Academy ou da Biblioteca).
   useEffect(() => {
