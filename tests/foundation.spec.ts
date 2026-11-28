@@ -45,6 +45,8 @@ test("navegação, pesquisa, tema persistido e acesso à importação", async ({
 for (const width of [360, 390, 768, 1024, 1366, 1440, 2560]) {
   test(`rotas sem overflow horizontal em ${width}px`, async ({ page }) => {
     test.setTimeout(60_000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: 900 });
     for (const path of [
       "/",
@@ -56,7 +58,18 @@ for (const width of [360, 390, 768, 1024, 1366, 1440, 2560]) {
       "/configuracoes",
     ]) {
       await page.goto(path);
+      // 1. Estado inicial acessível (título semântico visível)
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      // 2. Conclusão real do carregamento/hidratação antes de validar conteúdo e overflow
+      if (path === "/estudo") {
+        await expect(
+          page.locator('[data-study-workspace-state="empty"], [data-study-workspace-state="ready"]'),
+        ).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nenhum estudo disponível");
+      } else {
+        await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      }
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -121,6 +134,7 @@ for (const width of [360, 390, 768, 1024, 1366, 1440, 2560]) {
         fullPage: true,
       });
     }
+    expect(errors).toEqual([]);
   });
 }
 

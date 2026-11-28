@@ -34,6 +34,7 @@ const apiRoutes = [
   "/api/ai/manager",
   "/api/tutor",
   "/auth/login",
+  "/auth/logout",
   "/auth/register",
   "/auth/recover",
   "/auth/session",

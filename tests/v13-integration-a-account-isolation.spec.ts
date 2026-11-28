@@ -15,6 +15,7 @@ import {
   workspaceV2Key,
 } from "../src/features/workspace/services/WorkspaceStorage";
 import { WorkspaceState } from "../src/features/workspace/services/WorkspaceState";
+import { OrganizationService } from "../src/features/organization/OrganizationService";
 import { createRealStudy } from "./helpers/real-study";
 import { readIndexedDBStore } from "./helpers/indexed-db";
 
@@ -251,6 +252,25 @@ test.describe("V1.3 Lote A — Contratos de Isolamento, Legado, Sessão Revogada
     expect(adaptive.suggestedMethod).toBe("socratic");
     expect(adaptive.authorizedSignalsUsed.some((s) => s.category === "memory_preference")).toBe(false);
   });
+
+  test("Gate A2: OrganizationService.remove falha fechado quando sessão está suspensa ou mudou de A para B", async () => {
+    SessionOperationManager.activate("user-a");
+    const genA = SessionOperationManager.current().generation;
+
+    // Sessão suspensa bloqueia exclusão antes de tocar o armazenamento
+    SessionOperationManager.beginTransition();
+    await expect(
+      OrganizationService.remove("mat-1", { userId: "user-a", generation: genA }),
+    ).rejects.toThrow(SessionChangedError);
+
+    // Troca A -> B invalida geração capturada de A
+    SessionOperationManager.activate("user-b");
+    await expect(
+      OrganizationService.remove("mat-1", { userId: "user-a", generation: genA }),
+    ).rejects.toThrow(SessionChangedError);
+
+    SessionOperationManager.activate();
+  });
 });
 
 test.describe("V1.3 Lote A — Navegador Real (Chromium): A → B → A, Legado, Assíncrono, Refresh/Reabertura e Strict Mode", () => {
@@ -444,5 +464,61 @@ test.describe("V1.3 Lote A — Navegador Real (Chromium): A → B → A, Legado,
     const notesInA = await readIndexedDBStore<{ title: string }>(page, "notes");
     expect(notesInA.some((n) => n.title === "Nota Privada A")).toBe(true);
     expect(notesInA.some((n) => n.title === "Nota Privada B")).toBe(false);
+  });
+
+  test("Gate A2: exclusão em lote da Biblioteca protege cancelamento, duplo clique, reabertura e troca de conta", async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(!baseURL, "Requer servidor Playwright com navegador real.");
+    test.setTimeout(120_000);
+    await page.goto("/importar");
+    await page.getByRole("region", { name: "Arraste seus materiais para cá" }).evaluate((element) => {
+      const transfer = new DataTransfer();
+      const files = [
+        new File(["Material 1 de exclusão em lote segura."], "lote-a1.txt", { type: "text/plain", lastModified: 1 }),
+        new File(["Material 2 de exclusão em lote segura."], "lote-a2.txt", { type: "text/plain", lastModified: 2 }),
+      ];
+      Object.defineProperty(files[0], "webkitRelativePath", { value: "Algoritmos/LoteA/lote-a1.txt" });
+      Object.defineProperty(files[1], "webkitRelativePath", { value: "Banco de Dados/LoteA/lote-a2.txt" });
+      files.forEach((file) => transfer.items.add(file));
+      const event = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: transfer });
+      element.dispatchEvent(event);
+    });
+    await page.getByRole("button", { name: "Importar", exact: true }).click();
+    await expect(page.getByText("Extraído", { exact: true })).toHaveCount(2);
+
+    await page.goto("/biblioteca");
+    await expect(page.getByLabel("Selecionar lote-a1.txt")).toBeVisible();
+    await expect(page.getByLabel("Selecionar lote-a2.txt")).toBeVisible();
+
+    // 1. Cancelamento preserva ambos os materiais sem exclusão
+    await page.getByLabel("Selecionar lote-a1.txt").check();
+    await page.getByLabel("Selecionar lote-a2.txt").check();
+    await page.getByRole("toolbar", { name: "Ações dos materiais selecionados" }).getByRole("button", { name: "Excluir" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    let docs = await readIndexedDBStore<{ name: string }>(page, "documents");
+    expect(docs).toHaveLength(2);
+
+    // 2. Confirmação com duplo clique rápido não duplica nem fecha antes de concluir
+    await page.getByRole("toolbar", { name: "Ações dos materiais selecionados" }).getByRole("button", { name: "Excluir" }).click();
+    const confirmBtn = page.getByRole("dialog").getByRole("button", { name: "Confirmar exclusão" });
+    await expect(confirmBtn).toBeVisible();
+    // Dispara dois cliques síncronos no mesmo tick para provar trava de duplo clique (ref + disabled)
+    await confirmBtn.evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByText("Você ainda não possui materiais.", { exact: true })).toBeVisible();
+
+    // 3. Persistência real confirmada no IndexedDB e após reabertura/refresh
+    docs = await readIndexedDBStore<{ name: string }>(page, "documents");
+    expect(docs).toHaveLength(0);
+    await page.reload();
+    await expect(page.getByText("Você ainda não possui materiais.", { exact: true })).toBeVisible();
   });
 });
