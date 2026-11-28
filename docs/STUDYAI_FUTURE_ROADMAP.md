@@ -62,12 +62,12 @@ Recursos AI-RULES: `context-engineering`, `prompt-engineering-master`, `skill-en
 
 ### Onda 4 — Multimodal e Adaptive Learning
 **MM-1 — Gráficos de desempenho** em SVG (sem nova dependência), com texto alternativo. Recursos: `dashboard-design`, `data-visualization`, `accessibility-and-inclusive-visualization`, `statistical-and-uncertainty-visualization`. Reuso: `analytics/AnalyticsEngine.ts`. Aceite: gráfico acessível por teclado e com tabela equivalente.
-**MM-2 — Explicações visuais curadas**: poucos módulos pré-renderizados como ativos estáticos (princípios de `educational-animation`). Sem render no servidor, sem Remotion. Sprint opcional, só com demanda.
+**MM-2 — Ampliada (planejamento futuro, após Integração V1.3 Lotes A–E; ver §7)** — evoluiu da proposta inicial opcional para uma sprint com seis checkpoints (`MM-2A` a `MM-2F`).
 **AL-1 — Seleção de skill por perfil do aluno**: usar `learning/memory` e o mapa de dificuldades para escolher nível e método. Aceite: escolha explicável ao aluno e desativável.
 **AL-2 — Painel de uso e orçamento de IA para o aluno**, após IE-3.
 
 ### Onda 5 — Ecossistema extensível
-Sem sprints detalhadas. Pré-condições: modelo de permissões de ferramentas, revisão de licença e privacidade por pacote, assinatura e sandbox reais (hoje inexistente no servidor). Reavaliar depois da Onda 3.
+Sem sprints detalhadas. Pré-condições: modelo de permissões de ferramentas, revisão de licença e privacidade por pacote, assinatura e sandbox reais (hoje inexistente no servidor). Execução planejada **após MM-2 ampliada**.
 
 ## 4. Matriz consolidada de prioridade
 
@@ -90,3 +90,40 @@ Typecheck, lint e specs relevantes verdes sem retries; CI verde nas quatro parti
 - **Estabilidade dos testes:** a CI mostrou intermitência com `retries: 0` (execução do push em `ecff7fa` falhou na partição 4 enquanto o PR passou); novas specs devem ser determinísticas.
 - **Dados no cliente:** ferramentas e skills operam sobre dados locais; qualquer evolução para servidor exige decisão de produto e de privacidade.
 - **Escopo:** manter pequenas as sprints; proibido misturar com o fechamento da V1.2.
+
+## 7. Decisões de roadmap aprovadas pelo owner (28/11/2026 — planejamento futuro)
+
+> **Regra de escopo**: os blocos `MM-2`, `Onda 5`, `Exam Studio (EX-1..EX-3)` e `MON-1` abaixo são **planejamento futuro registrado por decisão do owner**. Nada além do lote explicitamente autorizado está liberado para implementação. O estado vivo de execução permanece exclusivamente em `CURRENT_HANDOFF.md`.
+
+### 7.1 Ordem obrigatória de execução
+1. **Integração V1.3 — Lotes A, B, C, D e E** (tornar os motores entregues nas Ondas 1–4 utilizáveis com segurança, isolamento de contas e feature flags controladas).
+2. **MM-2 ampliada** (`MM-2A`..`MM-2F`).
+3. **Onda 5** (ecossistema extensível após modelo de segurança aprovado).
+4. **Exam Studio — `EX-1`, `EX-2` e `EX-3`**.
+5. **Monetização — `MON-1`**.
+
+### 7.2 MM-2 ampliada — Uma sprint com seis checkpoints (planejamento futuro)
+- **MM-2A — Aprendizagem multimodal**: diagramas, mapas mentais, fluxogramas, animações educativas, simulações interativas, gráficos matemáticos, explicações visuais e visualizações 3D quando pedagogicamente justificadas.
+- **MM-2B — Academy Upgrade**: melhorar a criação manual, automática e híbrida de cursos, disciplinas, temas, aulas e materiais; personalização de nível, profundidade, metodologia, quantidade de temas e fontes; evolução de qualidade pedagógica, exemplos, exercícios, edição, regeneração parcial, persistência e controle de consumo.
+- **MM-2C — Anti-AI Slop e simplificação UI/UX**:
+  - Reduzir significativamente a quantidade desnecessária de cards por tela.
+  - Eliminar cards aninhados, informações duplicadas e elementos decorativos excessivos.
+  - Priorizar listas, tabelas, abas e hierarquia visual.
+  - Simplificar navegação e localização de funcionalidades.
+  - Avaliar busca global e atalhos.
+  - Melhorar responsividade, acessibilidade e consistência, preservando funcionalidades existentes.
+  - Utilizar seletivamente as skills globais do AI-HUB, sem substituir AI Slop por glassmorphism ou animações excessivas.
+- **MM-2D — Central de ajuda**: tutoriais interativos e ilustrados, primeiros passos, FAQ, busca, ajuda contextual, solução de problemas, atalhos e assistente de dúvidas fundamentado na documentação real do produto.
+- **MM-2E — Feedback**: sugestões, relatos de bugs, problemas de desempenho, respostas incorretas da IA, anexos opcionais, acompanhamento de status e painel administrativo protegido.
+- **MM-2F — Homologação**: testes funcionais, segurança, isolamento entre contas, acessibilidade, desempenho, Chromium real, mobile, desktop, temas claro/escuro, comparação visual antes/depois e CI.
+
+### 7.3 Exam Studio — Pós-Onda 5, três sprints com checkpoints internos (planejamento futuro)
+- **EX-1 — Criação e inteligência**: editor manual, banco de questões, geração por IA, quantidade de questões por tema, dificuldade, pontos individuais, importação de PDF/Word/Docs/formulários compatíveis, câmera/OCR, questões discursivas, justificativas, rubricas, percentual de adequação ao gabarito e correção assistida por IA.
+- **EX-2 — Aplicação e fiscalização**: salas, convites, participantes, prazos, horários, duração, tentativas, salvamento automático, tela cheia, restrições de copiar/colar, marca-d'água, ocorrências de perda de foco, penalidades configuráveis, denúncias, notas, rankings e dashboard do organizador.
+  - *Limite honesto obrigatório*: não prometer bloqueio absoluto de screenshots, identificação de aplicativos externos ou detecção confiável de autoria por IA; sinais de integridade devem sempre permitir revisão humana.
+- **EX-3 — Multiplayer e gamificação**: modo estilo Kahoot, participantes simultâneos, ranking por pergunta, cronômetro sincronizado, pontuação por velocidade, equipes, batalhas, campeonatos, pódio e integração com revisão, flashcards, Tutor e Professor.
+
+### 7.4 MON-1 — Monetização futura (planejamento futuro)
+- Planos **Free** e **Plus**, anúncios discretos, anúncios recompensados opcionais para liberar utilizações adicionais e assinatura sem anúncios com limites ampliados.
+- Controle de benefícios, quotas e permissões no servidor; integração futura de pagamentos e assinaturas; painel administrativo de consumo e receita; prevenção de fraude em recompensas; privacidade, consentimento e LGPD.
+- *Restrições obrigatórias*: não inserir anúncios durante provas, aulas narradas, respostas da IA ou competições; não bloquear acesso aos materiais já criados; não definir preços ou limites comerciais definitivos sem aprovação do owner.

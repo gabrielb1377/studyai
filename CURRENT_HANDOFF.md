@@ -1,21 +1,21 @@
-# Handoff atual — StudyAI V1.3 (Integração — Lote A)
+# Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — Lote A (Isolamento por Conta e Segurança de Sessão) IMPLEMENTADO E VALIDADO LOCALMENTE (aguardando CI 6/6 verde para encerramento formal) (27/11/2026)
+## Estado atual — Lote A em estabilização de CI (5/6 na `46179036655`, 2/2 rodadas usadas; NÃO encerrado formalmente) + Roadmap Canônico Atualizado (28/11/2026)
 
 Ciclo funcional em execução na branch **`v1.3-development`** sob restrição permanente de **R$ 0/mês** (sem chamadas pagas de IA, sem contratações ou alterações remotas). **A V1.2 permanece congelada em `v1.1-development` (`1d0d698`, `NO-GO` para publicação pública)**, `main` segue intocada em `7e3d89b` e `exp/s3-direct-upload` intacta em `7b7be19`.
 
 - **Base V1.3 encerrada (Ondas 1–4)**:
   - **Onda 1 (`PS-1b`, `PS-2`, `QU-1`..`QU-5`) e Onda 2 (`IE-1`..`IE-4F`, CI `45895240129` 6/6 VERDE)**: **33 skills (20 oficiais + 13 Teacher)** imutáveis; `skills.enabled = false`.
   - **Onda 3 (`TE-1`..`TE-5`, `40ed368`, CI `45918219371` 6/6 VERDE)**: **10 ferramentas canônicas** registradas; `tools.enabled = false`.
-  - **Onda 4 — Etapas Obrigatórias FORMALMENTE ENCERRADAS (`MM-1` `c06f77b` CI `46058793413` · `AL-1` `d53dfcb` CI `46062817873` · `AL-2` `650109f`/`cb57d77` CI `46084803360`, todas 6/6 VERDES)**; **MM-2** preservada como opcional adiada.
-- **Integração V1.3 — Lote A (`Account Isolation & Session Safety`)**:
-  - **Professor e Aula em Áudio**: `useTeacher.ts` migrado para chaves isoladas por conta (`studyai:teacher-preferences:v2:<user>`, `studyai:teacher-audio-lesson-preferences:v2:<user>`, `studyai:teacher-audio-lesson-session:v2:<user>`), integrado a `useAuth()` + `SessionOperationManager`, sem sobrescrita no mount/Strict Mode e sem absorção de chaves `:v1` legadas sem dono; `useAudioLesson.ts` e `TeacherAudioSessionStorage.ts` protegidos com `SessionOperationManager`, verificação de `session.suspended` e geração de IndexedDB (`currentDatabaseGeneration`/`currentDatabaseName`) contra respostas tardias e troca `A → B`.
-  - **Workspace e Notas**: `WorkspacePersistence.ts`, `WorkspaceStorage.ts`, `WorkspaceManager.ts`, `StudyWorkspace.tsx`, `WorkspaceCanvas.tsx`, `useNotes.ts`, `NotesWorkspace.tsx`, `WorkspaceLauncher.tsx` e `BetaReadinessPanel.tsx` migrados para chaves por conta (`:u:<user>:`), falhando fechado em sessão suspensa/inativa/geração obsoleta, limpando estado em memória no logout/troca, eliminando a corrida de hidratação da reabertura em nova aba (`ux-persistence.spec.ts:49` aprovou **3/3** em `--repeat-each=3 --retries=0`) e ignorando sem destruir chaves legadas sem dono.
-  - **Validação local (`--retries=0`, R$ 0/mês)**: `git diff --check` (0) · `typecheck` (0) · `lint` (0 erros, 44 avisos preexistentes) · `build` (54/54, `21.9s`) · Node isolamento & Onda 4 (`61 passed / 0 failed / 6 skipped browser/PG`) · Chromium E2E (`v13-integration-a-account-isolation` **4/4**, `ux-persistence` **6/6** + **3/3** `repeat-each=3`, `teacher` **3/3**, `tutor` **5/5**, `workspace-v2` **3/3**, `sprint41g3d-browser-isolation` **2/2**, `sprint58b-offline-resilience` **6/6**).
-- **Pendências de integração V1.3 (Lotes B–E NÃO iniciados)**:
-  - **Lote B**: completar leitores/adaptadores reais (`defaultClientReadProvider.loadPerformance`, `loadPlanningContext` com provas reais, teste E2E Chromium de IndexedDB real pelo Tool Gateway).
-  - **Lote C/D/E**: wiring progressivo de `SkillBudgetExecutor`, `AdaptiveSkillSelector`, `ToolGateway` e `ToolConfirmationService` sob feature flags desligadas por padrão e homologação integrada.
-- **Próxima etapa**: confirmar **CI 6/6 verde** dos commits do Lote A em `v1.3-development` e aguardar avaliação/autorização do owner antes de iniciar o **Lote B**. Não iniciar Lote B, MM-2, Onda 5 ou publicação em produção sem autorização.
+  - **Onda 4 — Etapas Obrigatórias FORMALMENTE ENCERRADAS (`MM-1` `c06f77b` CI `46058793413` · `AL-1` `d53dfcb` CI `46062817873` · `AL-2` `650109f`/`cb57d77` CI `46084803360`, todas 6/6 VERDES)**.
+- **Decisões de roadmap aprovadas pelo owner registradas em `docs/STUDYAI_FUTURE_ROADMAP.md` §7 (planejamento futuro, NÃO iniciar sem autorização)**:
+  - Ordem obrigatória: **1. Integração V1.3 (`Lotes A–E`)** → **2. `MM-2` ampliada (`MM-2A`..`MM-2F`)** → **3. `Onda 5`** → **4. Exam Studio (`EX-1`..`EX-3`)** → **5. Monetização (`MON-1`)**.
+- **Integração V1.3 — Lote A (`758b207`, `ce03ce9`, `fd0af1b`, `156f9a9`, `711a591`) — NÃO encerrado formalmente**:
+  - **CI `46093686725`** (`fd0af1b`): `5/6` verdes; falha única em `e2e (4)` (`tests/sprint51c2-conflict.spec.ts:16`, corrida de boot de sessão no Studio). **Rodada 1/2 (`156f9a9`)**: `StudioPage.tsx` e `StudioEditor.tsx` aguardam estabilização de `useAuth()` e recuperam falhas transitórias; `e2e (4)` voltou a **verde**.
+  - **CI `46177017744`** (`156f9a9`): `5/6` verdes (`e2e (4)` verde); falha única em `e2e (1)` (`tests/al2-ai-usage-budget.spec.ts:640`, overflow `322px` vs `<= 321px` a `320px` em `/configuracoes` → IA). **Rodada 2/2 (`711a591`)**: corrigido `min-w-[240px]` em `api-key-settings.tsx` e `grid-cols-1`/`min-w-0` em `SettingsHub.tsx`, `ai-settings-panel.tsx` e `AIUsageBudgetPanel.tsx`; `e2e (1)` voltou a **verde**.
+  - **CI `46179036655`** (`711a591`): **`5/6` verdes** (`quality`, `postgres`, `e2e (1)`, `e2e (2)`, `e2e (4)` verdes); `1` falha intermitente em `e2e (3)` (`tests/sprint41g3d-browser-isolation.spec.ts:41`, timeout `5000ms` aguardando `"Nenhuma prova cadastrada"` em `/provas` sob carga do runner — passou em `46093686725`, `46177017744` e `2/2` local).
+  - **Bloqueio de governança**: limite de `2/2` rodadas de autocorreção atingido; **Lote A NÃO encerrado formalmente** e **Lote B NÃO iniciado** até confirmação de **CI 6/6 verde** e autorização do owner.
+- **Próxima etapa**: aguardar a CI disparada pelo commit documental atual (ou autorização do owner para estabilizar o boot de `/provas` em `ExamWorkspace.tsx`), confirmar **6/6 verde** para encerrar formalmente o Lote A e só então executar o **Lote B**. Não iniciar Lote B, Lote C, MM-2, Onda 5, Exam Studio ou MON-1 sem aprovação.
 
 ## Registro histórico — Sprint QU-4 (25/11/2026)
 
