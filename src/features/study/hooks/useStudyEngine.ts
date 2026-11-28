@@ -8,9 +8,13 @@ import {
 } from "@/features/study/services/StudyEngine";
 import type { StudyStatus } from "@/types/study-engine";
 import type { StudyRecord } from "@/types/study-engine";
+import { useOptionalAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 
 export function useStudyEngine() {
+  const auth = useOptionalAuth();
+  const authLoading = auth?.isLoading ?? false;
+  const accountScope = auth?.session?.user.id ?? "offline";
   const [records, setRecords] = useState<StudyRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -36,6 +40,12 @@ export function useStudyEngine() {
   }, []);
 
   useEffect(() => {
+    if (authLoading) {
+      requestVersion.current += 1;
+      setRecords([]);
+      setIsLoading(true);
+      return;
+    }
     void refresh({ clear: true });
     const handleRefresh = () => { void refresh(); };
     const handleStorageRefresh = (event: Event) => {
@@ -49,7 +59,7 @@ export function useStudyEngine() {
       window.removeEventListener(STUDY_UPDATED_EVENT, handleRefresh);
       window.removeEventListener("studyai:storage-updated", handleStorageRefresh);
     };
-  }, [refresh]);
+  }, [accountScope, authLoading, refresh]);
 
   const update = useCallback(async (change: (records: StudyRecord[]) => StudyRecord[]) => {
     const queued = updateQueue.current.catch(() => undefined).then(async () => {

@@ -60,23 +60,33 @@ export function ExamWorkspace({
 
   useEffect(() => {
     let revision = 0;
+    const expectedGeneration = SessionOperationManager.current().generation;
+    const isStillCurrent = (request: number) => {
+      const current = SessionOperationManager.current();
+      return (
+        request === revision &&
+        !current.suspended &&
+        current.generation === expectedGeneration &&
+        (!sessionOwner || current.userId === sessionOwner)
+      );
+    };
     const reload = () => {
       const request = ++revision;
       void ContentStorage.load().then(({ records }) => {
-        if (request === revision) { setExtracted(records); setCatalogError(false); }
+        if (isStillCurrent(request)) { setExtracted(records); setCatalogError(false); }
       }).catch(() => {
-        if (request === revision) { setExtracted([]); setCatalogError(true); }
+        if (isStillCurrent(request)) { setExtracted([]); setCatalogError(true); }
       });
       void TopicReviewStorage.load().then((records) => {
-        if (request === revision) setReviews(records);
+        if (isStillCurrent(request)) setReviews(records);
       }).catch(() => {
-        if (request === revision) setReviews([]);
+        if (isStillCurrent(request)) setReviews([]);
       });
     };
     reload();
     window.addEventListener(EXTRACTION_UPDATE_EVENT, reload);
     return () => { revision++; window.removeEventListener(EXTRACTION_UPDATE_EVENT, reload); };
-  }, []);
+  }, [sessionOwner]);
 
   const [title, setTitle] = useState("");
   const [discipline, setDiscipline] = useState("");
