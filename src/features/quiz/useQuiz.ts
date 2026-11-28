@@ -1,25 +1,60 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { QuizQuestion, QuizResult } from "@/types/quiz";
 import type { StudyRecord } from "@/types/study-engine";
+import { useOptionalAuth } from "@/features/account/AuthProvider";
+import { STORAGE_UPDATED_EVENT } from "@/lib/storage/StorageManager";
 import { QuizService } from "./QuizService";
 import { LearningService } from "@/features/learning/LearningService";
 
 type QuizStore = { questions: QuizQuestion[]; results: QuizResult[] };
 
 export function useQuiz(studyId?: string) {
+  const auth = useOptionalAuth();
+  const authLoading = auth?.isLoading ?? false;
+  const accountScope = auth?.session?.user.id ?? "offline";
   const [store, setStore] = useState<QuizStore>({ questions: [], results: [] });
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const reload = useCallback(async () => setStore(await QuizService.load()), []);
+  const requestVersion = useRef(0);
+  const reload = useCallback(async (clear = false) => {
+    const version = ++requestVersion.current;
+    if (clear) setStore({ questions: [], results: [] });
+    try {
+      const loaded = await QuizService.load();
+      if (version !== requestVersion.current) return;
+      setStore(loaded);
+    } catch {
+      if (version !== requestVersion.current) return;
+      setStore({ questions: [], results: [] });
+    }
+  }, []);
 
   useEffect(() => {
-    void reload();
-    const handleReload = () => { void reload(); };
+    if (authLoading) {
+      requestVersion.current += 1;
+      setStore({ questions: [], results: [] });
+      return;
+    }
+    void reload(true);
+    const handleReload = () => { void reload(false); };
+    const handleStorageReload = (event: Event) => {
+      const detail = event instanceof CustomEvent ? (event.detail as { scopeChanged?: boolean; store?: string } | undefined) : undefined;
+      if (detail?.scopeChanged) {
+        void reload(true);
+      } else if (detail?.store === "quizzes") {
+        void reload(false);
+      }
+    };
     window.addEventListener("studyai:quiz-updated", handleReload);
-    return () => window.removeEventListener("studyai:quiz-updated", handleReload);
-  }, [reload]);
+    window.addEventListener(STORAGE_UPDATED_EVENT, handleStorageReload);
+    return () => {
+      requestVersion.current += 1;
+      window.removeEventListener("studyai:quiz-updated", handleReload);
+      window.removeEventListener(STORAGE_UPDATED_EVENT, handleStorageReload);
+    };
+  }, [accountScope, authLoading, reload]);
 
   const updateStore = useCallback(
     (updater: (current: QuizStore) => QuizStore) => {

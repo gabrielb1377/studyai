@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
 
+import { PageHeading } from "@/components/page-heading";
+import { RouteErrorState, RouteLoading } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import { useExtraction } from "@/features/extraction/useExtraction";
@@ -40,7 +41,7 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
       ? { userId: runtimeSession.userId, generation: runtimeSession.generation }
       : null;
   const activeSessionKey = activeSession ? `${activeSession.userId}:${activeSession.generation}` : null;
-  const { records, isLoading, recordAccess, setProgress, setStatus } = useStudyEngine();
+  const { records, isLoading, error: studiesError, refresh: refreshStudies, recordAccess, setProgress, setStatus } = useStudyEngine();
   const { materials } = useMaterials();
   const { records: extractedContents } = useExtraction();
   const record = requestedStudyId
@@ -105,14 +106,40 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
     setWorkspace(WorkspacePersistence.save(studyId, changes, activeSession));
   };
 
-  if (isLoading) {
-    return <Card className="p-10 text-center text-sm text-muted-foreground shadow-none">Carregando estudo...</Card>;
+  if (auth.isLoading || runtimeSession.suspended || isLoading) {
+    return (
+      <div data-study-workspace-state="loading" className="space-y-6">
+        <PageHeading
+          eyebrow="Estudo"
+          title="Espaço de estudo"
+          description="Preparando seus materiais e preferências da sessão ativa."
+        />
+        <RouteLoading label="Carregando espaço de estudo" />
+      </div>
+    );
+  }
+
+  if (studiesError) {
+    return (
+      <div data-study-workspace-state="error" className="space-y-6">
+        <PageHeading
+          eyebrow="Estudo"
+          title="Espaço de estudo"
+          description="Não foi possível carregar os estudos desta conta."
+        />
+        <RouteErrorState
+          title="Não foi possível carregar o estudo"
+          description={studiesError.message}
+          onRetry={() => void refreshStudies({ clear: true })}
+        />
+      </div>
+    );
   }
 
   if (!record) {
     const invalidRequestedStudy = Boolean(requestedStudyId);
     return (
-      <section className="flex max-w-xl flex-col items-start gap-4 py-4">
+      <section data-study-workspace-state="empty" className="flex max-w-xl flex-col items-start gap-4 py-4">
         <BookOpen className="size-9 text-muted-foreground" aria-hidden="true" />
         <h1 className="type-page-title">{invalidRequestedStudy ? "Estudo indisponível" : "Nenhum estudo disponível"}</h1>
         <p className="max-w-md text-sm text-muted-foreground">
@@ -131,7 +158,7 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
   const activeMaterial = studyMaterials.find((material) => material.id === activeMaterialId);
   const showSidebar = !focusMode || sidebarInFocus;
   return (
-    <>
+    <div data-study-workspace-state="ready">
       <StudyHeader
         study={record}
         fileName={activeMaterial?.name}
@@ -170,6 +197,6 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
           />
         </main>
       </div>
-    </>
+    </div>
   );
 }
