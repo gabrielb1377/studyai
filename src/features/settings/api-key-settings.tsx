@@ -100,7 +100,7 @@ export function ApiKeySettings() {
   }
 
   return (
-    <Card className="max-w-4xl shadow-none">
+    <Card className="min-w-0 max-w-4xl shadow-none">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <KeyRound className="size-4 text-primary" aria-hidden="true" />
@@ -110,14 +110,14 @@ export function ApiKeySettings() {
           Cadastre sua própria chave para cada provider. As chaves são criptografadas no servidor e nunca exibidas integralmente.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="min-w-0 space-y-4">
         {error && <p className="text-sm text-destructive">{error}</p>}
         {message && <p className="text-sm text-emerald-600">{message}</p>}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           {aiProviderOptions.filter((option) => option.id !== "ollama").map((option) => {
             const stored = storedFor(option.id);
             return (
-              <div key={option.id} className="rounded-lg border bg-muted/15 p-4">
+              <div key={option.id} className="min-w-0 rounded-lg border bg-muted/15 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium">{option.label}</p>
                   {stored && <span className="text-xs text-muted-foreground">Chave salva: {stored.keyHint}</span>}
@@ -129,7 +129,7 @@ export function ApiKeySettings() {
                     placeholder={stored ? "Substituir chave..." : "Cole sua chave de API"}
                     value={drafts[option.id] ?? ""}
                     onChange={(event) => setDrafts((current) => ({ ...current, [option.id]: event.target.value }))}
-                    className="min-w-[240px] flex-1"
+                    className="w-full min-w-0 flex-1 sm:w-auto sm:min-w-[240px]"
                   />
                   <Button type="button" size="sm" disabled={saving === option.id} onClick={() => void save(option.id)}>
                     {saving === option.id ? "Salvando..." : "Salvar"}

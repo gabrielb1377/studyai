@@ -262,7 +262,7 @@ function UsageHistorySvgChart({ layout }: { layout: UsageHistoryChartLayout }) {
       {/* Tabela semântica equivalente acessível (sempre no DOM para leitores de tela e expansível) */}
       <div
         id={tableId}
-        className={showTable ? "overflow-x-auto rounded-lg border" : "sr-only left-0 top-0"}
+        className={showTable ? "w-full min-w-0 max-w-full overflow-x-auto rounded-lg border" : "sr-only left-0 top-0"}
       >
         <table
           aria-label="Tabela equivalente: Histórico diário de uso de IA"
@@ -421,7 +421,7 @@ export function AIUsageBudgetPanel({
   return (
     <section
       aria-labelledby="al2-usage-budget-heading"
-      className="min-w-0 space-y-4 rounded-xl border bg-muted/10 p-4"
+      className="min-w-0 max-w-full overflow-x-clip space-y-4 rounded-xl border bg-muted/10 p-4"
       data-al2-state={
         isLoading
           ? "loading"
@@ -784,38 +784,38 @@ export function AIUsageBudgetPanel({
               )}
 
               {vm.accounting.byProviderModel.length > 0 ? (
-                <div className="space-y-1.5 pt-1">
+                <div className="min-w-0 space-y-1.5 pt-1">
                   <p className="text-xs font-medium text-foreground">
                     Distribuição registrada hoje por provedor / modelo
                   </p>
-                  <div className="overflow-x-auto rounded-lg border">
+                  <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-lg border">
                     <table
                       aria-label="Uso diário por provedor e modelo"
                       className="w-full border-collapse text-left text-xs"
                     >
                       <thead className="border-b bg-muted/40 text-muted-foreground">
                         <tr>
-                          <th scope="col" className="px-2.5 py-1.5 font-medium">Provedor / Modelo</th>
-                          <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Reqs</th>
-                          <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Observado</th>
-                          <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Estimado</th>
+                          <th scope="col" className="px-2 py-1.5 font-medium">Provedor / Modelo</th>
+                          <th scope="col" className="px-2 py-1.5 text-right font-medium">Reqs</th>
+                          <th scope="col" className="px-2 py-1.5 text-right font-medium">Observado</th>
+                          <th scope="col" className="px-2 py-1.5 text-right font-medium">Estimado</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y">
                         {vm.accounting.byProviderModel.map((row) => (
                           <tr key={`${row.provider}-${row.model ?? "default"}-${row.credentialOrigin ?? "shared"}`}>
-                            <th scope="row" className="px-2.5 py-1.5 font-medium text-foreground">
+                            <th scope="row" className="px-2 py-1.5 font-medium text-foreground">
                               {row.provider}
                               {row.model ? ` · ${row.model}` : ""}
                               {row.credentialOrigin ? ` (${row.credentialOrigin})` : ""}
                             </th>
-                            <td className="px-2.5 py-1.5 text-right tabular-nums">
+                            <td className="px-2 py-1.5 text-right tabular-nums">
                               {row.requests.toLocaleString("pt-BR")}
                             </td>
-                            <td className="px-2.5 py-1.5 text-right tabular-nums">
+                            <td className="px-2 py-1.5 text-right tabular-nums">
                               {row.observedTokens.toLocaleString("pt-BR")}
                             </td>
-                            <td className="px-2.5 py-1.5 text-right tabular-nums">
+                            <td className="px-2 py-1.5 text-right tabular-nums">
                               {row.estimatedTokens.toLocaleString("pt-BR")}
                             </td>
                           </tr>

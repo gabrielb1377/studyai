@@ -135,7 +135,7 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
           </p>
         </fieldset>
 
-        <label className="grid gap-2 text-sm font-medium sm:max-w-md">
+        <label className="grid min-w-0 gap-2 text-sm font-medium sm:max-w-md">
           Provider preferencial
           <select
             aria-label="Provider de IA"
@@ -154,7 +154,7 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
           </select>
         </label>
 
-        <label className="grid gap-2 text-sm font-medium sm:max-w-md">
+        <label className="grid min-w-0 gap-2 text-sm font-medium sm:max-w-md">
           Modelo do provider
           <select
             aria-label={provider === "ollama" ? "Modelo do Ollama" : `Modelo do ${provider}`}
