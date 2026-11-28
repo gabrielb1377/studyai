@@ -45,6 +45,7 @@ export const CloudFileService = {
   },
   async remove(materialId: string, operation?: SessionOperation) {
     return withSession(operation, async (active) => {
+      if (active.userId === "offline-session") return false;
       const csrf = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith("studyai_csrf="))?.split("=").slice(1).join("=") ?? "";
       const response = await fetch(`/api/files/${encodeURIComponent(materialId)}`, {
         method: "DELETE",

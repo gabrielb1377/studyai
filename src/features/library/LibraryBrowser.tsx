@@ -6,7 +6,8 @@ import { ChevronDown, FolderInput, Grid2X2, List, Rows3, Search, SlidersHorizont
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/account/AuthProvider";
-import { SessionOperationManager } from "@/features/account/SessionOperationManager";
+import { SessionChangedError, SessionOperationManager } from "@/features/account/SessionOperationManager";
+import { currentDatabaseGeneration } from "@/lib/storage/Database";
 import { disciplineKey } from "@/features/tutor/services/DisciplineContext";
 import { useMaterials } from "@/hooks/useMaterials";
 import { useExtraction } from "@/features/extraction/useExtraction";
@@ -66,6 +67,13 @@ function LibraryContent() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [moveIds, setMoveIds] = useState<string[]>([]);
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
+  const [isTagging, setIsTagging] = useState(false);
+  const deletingRef = useRef(false);
+  const movingRef = useRef(false);
+  const taggingRef = useRef(false);
   const [isTagsOpen, setIsTagsOpen] = useState(false);
   const [tagText, setTagText] = useState("");
   const [view, setView] = useState<LibraryView>("grid");
@@ -125,27 +133,135 @@ function LibraryContent() {
     setMoveIds(ids);
   };
   const moveSelected = async () => {
-    for (const id of moveIds) await OrganizationService.move(id, destination);
-    setMoveIds([]); setSelectedIds(new Set()); await refresh();
+    if (movingRef.current || moveIds.length === 0) return;
+    const session = SessionOperationManager.current();
+    if (session.suspended || !session.userId) return;
+    movingRef.current = true;
+    setIsMoving(true);
+    try {
+      const ids = [...moveIds];
+      for (const id of ids) {
+        const current = SessionOperationManager.current();
+        if (current.suspended || current.userId !== session.userId || current.generation !== session.generation) return;
+        await OrganizationService.move(id, destination);
+      }
+      await refresh();
+      setMoveIds([]);
+      setSelectedIds(new Set());
+    } finally {
+      movingRef.current = false;
+      setIsMoving(false);
+    }
   };
   const deleteSelected = async () => {
+    if (deletingRef.current || deleteIds.length === 0) return;
+    const capturedSession = SessionOperationManager.current();
+    const capturedDbGen = currentDatabaseGeneration();
+    if (capturedSession.suspended || !capturedSession.userId) {
+      setDeleteError("Sessão indisponível no momento. Aguarde a estabilização da conta e tente novamente.");
+      return;
+    }
+
+    const expected = { userId: capturedSession.userId, generation: capturedSession.generation };
+    const isSessionStillCurrent = () => {
+      const current = SessionOperationManager.current();
+      return (
+        !current.suspended &&
+        current.userId === expected.userId &&
+        current.generation === expected.generation &&
+        currentDatabaseGeneration() === capturedDbGen
+      );
+    };
+
+    deletingRef.current = true;
+    setIsDeleting(true);
+    setDeleteError(null);
+
     const ids = [...deleteIds];
-    setDeleteIds([]);
-    setSelectedIds(new Set());
-    for (const id of ids) await OrganizationService.remove(id);
-    await refresh();
+    const removedIds: string[] = [];
+    const failedIds: string[] = [];
+    let sessionInterrupted = false;
+
+    try {
+      for (const id of ids) {
+        if (!isSessionStillCurrent()) {
+          sessionInterrupted = true;
+          failedIds.push(id);
+          continue;
+        }
+        try {
+          await OrganizationService.remove(id, expected);
+          removedIds.push(id);
+        } catch (cause) {
+          if (cause instanceof SessionChangedError || !isSessionStillCurrent()) {
+            sessionInterrupted = true;
+          }
+          failedIds.push(id);
+        }
+      }
+
+      if (!isSessionStillCurrent()) {
+        setDeleteIds([]);
+        setSelectedIds(new Set());
+        setDeleteError(null);
+        return;
+      }
+
+      await refresh();
+
+      if (removedIds.length > 0) {
+        setSelectedIds((current) => {
+          const next = new Set(current);
+          for (const id of removedIds) next.delete(id);
+          return next;
+        });
+      }
+
+      if (failedIds.length === 0) {
+        setDeleteIds([]);
+        setDeleteError(null);
+      } else {
+        setDeleteIds(failedIds);
+        setDeleteError(
+          sessionInterrupted
+            ? "A sessão mudou durante a exclusão. Os itens restantes foram preservados sem alteração na outra conta."
+            : removedIds.length > 0
+              ? `${removedIds.length} material(is) excluído(s), mas ${failedIds.length} não pôde(puderam) ser removido(s) e foi(foram) preservado(s).`
+              : `Não foi possível excluir ${failedIds.length} material(is). Os dados foram preservados.`,
+        );
+      }
+    } finally {
+      deletingRef.current = false;
+      setIsDeleting(false);
+    }
   };
   const favoriteSelected = async () => {
     for (const id of selectedIds) await MaterialService.update(id, { isFavorite: true });
     setSelectedIds(new Set()); await refresh();
   };
   const tagSelected = async () => {
-    const tags = tagText.split(",").map((tag) => tag.trim()).filter(Boolean);
-    for (const id of selectedIds) {
-      const material = materials.find((item) => item.id === id);
-      await MaterialService.update(id, { tags: Array.from(new Set([...(material?.tags ?? []), ...tags])) });
+    if (taggingRef.current) return;
+    const session = SessionOperationManager.current();
+    if (session.suspended || !session.userId) return;
+    taggingRef.current = true;
+    setIsTagging(true);
+    try {
+      const tags = tagText.split(",").map((tag) => tag.trim()).filter(Boolean);
+      const ids = [...selectedIds];
+      for (const id of ids) {
+        const current = SessionOperationManager.current();
+        if (current.suspended || current.userId !== session.userId || current.generation !== session.generation) return;
+        const material = materials.find((item) => item.id === id);
+        await MaterialService.update(id, { tags: Array.from(new Set([...(material?.tags ?? []), ...tags])) });
+      }
+      await refresh();
+      setTagText("");
+      setIsTagsOpen(false);
+      setSelectedIds(new Set());
+    } finally {
+      taggingRef.current = false;
+      setIsTagging(false);
     }
-    setTagText(""); setIsTagsOpen(false); setSelectedIds(new Set()); await refresh();
   };
 
   return (
@@ -303,18 +419,41 @@ function LibraryContent() {
           </div>
         )}
       </section>
-      <Dialog open={moveIds.length > 0} onOpenChange={(open) => !open && setMoveIds([])}>
+      <Dialog open={moveIds.length > 0} onOpenChange={(open) => { if (!open && !isMoving) setMoveIds([]); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Mover materiais</DialogTitle><DialogDescription>Defina o novo curso, semestre, matéria e tema para {moveIds.length} material(is).</DialogDescription></DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">{([['course','Curso'],['semester','Semestre'],['subject','Matéria'],['topic','Tema']] as const).map(([field,label]) => <label key={field} className="grid gap-2 text-sm font-medium">{label}<Input value={destination[field]} onChange={(event) => setDestination((current) => ({ ...current, [field]: event.target.value }))} /></label>)}</div>
-          <DialogFooter><Button variant="outline" onClick={() => setMoveIds([])}>Cancelar</Button><Button onClick={() => void moveSelected()} disabled={Object.values(destination).some((value) => !value.trim())}>Mover</Button></DialogFooter>
+          <div className="grid gap-3 sm:grid-cols-2">{([['course','Curso'],['semester','Semestre'],['subject','Matéria'],['topic','Tema']] as const).map(([field,label]) => <label key={field} className="grid gap-2 text-sm font-medium">{label}<Input value={destination[field]} disabled={isMoving} onChange={(event) => setDestination((current) => ({ ...current, [field]: event.target.value }))} /></label>)}</div>
+          <DialogFooter><Button variant="outline" disabled={isMoving} onClick={() => setMoveIds([])}>Cancelar</Button><Button onClick={() => void moveSelected()} disabled={isMoving || Object.values(destination).some((value) => !value.trim())}>{isMoving ? "Movendo..." : "Mover"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={deleteIds.length > 0} onOpenChange={(open) => !open && setDeleteIds([])}>
-        <DialogContent><DialogHeader><DialogTitle>Excluir materiais?</DialogTitle><DialogDescription>Esta ação removerá {deleteIds.length} material(is) e seus dados derivados. Não poderá ser desfeita.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setDeleteIds([])}>Cancelar</Button><Button variant="destructive" onClick={() => void deleteSelected()}>Confirmar exclusão</Button></DialogFooter></DialogContent>
+      <Dialog open={deleteIds.length > 0} onOpenChange={(open) => { if (!open && !isDeleting) { setDeleteIds([]); setDeleteError(null); } }}>
+        <DialogContent aria-busy={isDeleting}>
+          <DialogHeader>
+            <DialogTitle>Excluir materiais?</DialogTitle>
+            <DialogDescription>
+              Esta ação removerá {deleteIds.length} material(is) e seus dados derivados. Não poderá ser desfeita.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError ? (
+            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              {deleteError}
+            </p>
+          ) : null}
+          {isDeleting ? (
+            <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+              Excluindo {deleteIds.length} material(is) e atualizando a biblioteca...
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" disabled={isDeleting} onClick={() => { setDeleteIds([]); setDeleteError(null); }}>Cancelar</Button>
+            <Button variant="destructive" disabled={isDeleting} onClick={() => void deleteSelected()}>
+              {isDeleting ? "Excluindo..." : "Confirmar exclusão"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
-      <Dialog open={isTagsOpen} onOpenChange={setIsTagsOpen}>
-        <DialogContent><DialogHeader><DialogTitle>Adicionar tags</DialogTitle><DialogDescription>Separe múltiplas tags por vírgula.</DialogDescription></DialogHeader><Input aria-label="Tags dos materiais" value={tagText} onChange={(event) => setTagText(event.target.value)} placeholder="Prova, revisão, importante" /><DialogFooter><Button variant="outline" onClick={() => setIsTagsOpen(false)}>Cancelar</Button><Button onClick={() => void tagSelected()} disabled={!tagText.trim()}>Adicionar tags</Button></DialogFooter></DialogContent>
+      <Dialog open={isTagsOpen} onOpenChange={(open) => { if (!isTagging) setIsTagsOpen(open); }}>
+        <DialogContent aria-busy={isTagging}><DialogHeader><DialogTitle>Adicionar tags</DialogTitle><DialogDescription>Separe múltiplas tags por vírgula.</DialogDescription></DialogHeader><Input aria-label="Tags dos materiais" value={tagText} disabled={isTagging} onChange={(event) => setTagText(event.target.value)} placeholder="Prova, revisão, importante" /><DialogFooter><Button variant="outline" disabled={isTagging} onClick={() => setIsTagsOpen(false)}>Cancelar</Button><Button onClick={() => void tagSelected()} disabled={isTagging || !tagText.trim()}>{isTagging ? "Salvando..." : "Adicionar tags"}</Button></DialogFooter></DialogContent>
       </Dialog>
     </div>
   );
