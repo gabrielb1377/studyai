@@ -38,6 +38,10 @@ const apiRoutes = [
   "/auth/register",
   "/auth/recover",
   "/auth/session",
+  // The account page can start cloud sync requests concurrently with logout.
+  // Anonymous GETs compile the handlers without performing authenticated work.
+  "/sync",
+  "/sync/history",
 ];
 
 export default async function globalSetup(config: FullConfig) {
