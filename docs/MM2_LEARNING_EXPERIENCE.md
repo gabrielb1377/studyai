@@ -31,4 +31,21 @@ A falha original tinha duas causas de layout. O painel ficava com a altura resta
 
 O checkpoint passou com 7 aprovações, 0 falhas e 0 skips. Foram verificadas as larguras 320, 360, 375, 390, 768 e 1280 px, com rolagem até o gráfico, leitura dos dois ramos, teclado, descrição e fonte, sem overflow horizontal na página. As capturas estão no diretório ignorado `test-results/mm2a-checkpoint-final`. O teste autenticado passou apesar de mensagens `ECONNRESET` no servidor de desenvolvimento.
 
-Typecheck, lint, build e `git diff --check` fazem parte do checkpoint. O trabalho permanece no worktree da MM-2.
+Typecheck, lint, build e `git diff --check` passaram. MM-2A foi consolidada em `28c3b48d0f70345b128fa36e3f4404bfa588eb4f`.
+
+## MM-2B — Academy Creation Studio
+
+A Academy persiste estudos e conteúdos no IndexedDB com escopo por conta. O fluxo de geração já cria estrutura, aulas e prática e grava o resultado ao final. O Studio persiste documentos versionados, com edição, reordenação, duplicação, templates, exportação e publicação na Biblioteca. O Study Engine continua sendo a origem do progresso de aprendizagem. Tutor e Professor já consomem conteúdos da Academy e materiais da Biblioteca pelos fluxos existentes.
+
+O plano de curso usa o documento do Studio e seus blocos versionados. A disciplina e o tema central vêm do estudo, assim como nível, profundidade, idioma e duração, configuráveis na criação do estudo. O plano oferece prévia de temas e aulas, objetivo, pré-requisitos, evidências indicadas pelo autor, metodologia, exemplos, exercícios, dificuldade e avaliação. As três modalidades compartilham o editor. Na manual, a criação e a edição são locais. Nas modalidades assistida e híbrida, o autor escolhe a aula, solicita uma proposta e decide se vai aplicá-la. Na híbrida, pode partir de conteúdo escrito à mão. O contador do curso informa quantas aulas já têm conteúdo, sem alterar o progresso de aprendizagem.
+
+A assistência usa a rota existente, autenticação, CSRF, sessão ativa e quota. Cada solicitação trata uma aula e usa limite de 2.048 tokens de saída. Cancelar descarta a proposta do cliente e pede o cancelamento da requisição. Uma operação já iniciada pelo provedor pode consumir quota. O rascunho aceito fica no documento, que pode ser reaberto após refresh, enquanto a proposta ainda pendente deve ser solicitada novamente. Propostas atrasadas são descartadas na troca de sessão, e uma edição da seção pendente na fila é verificada antes de aplicar a sugestão.
+
+A prévia das aulas reutiliza o renderizador Markdown seguro e o subconjunto Mermaid da MM-2A. Exercícios e avaliações propostos são conteúdo editável do Studio. Fonte indicada pelo autor é anotação de contexto e não é extraída, indexada ou verificada na geração. Simulações locais continuam no Laboratório. A homologação com os novos contextos, as ferramentas dos chats e provedores reais permanece dependente dos Lotes A–E.
+
+### Evidência do checkpoint MM-2B
+
+- Chromium com `--retries=0 --workers=1`: 22 aprovados, 0 falhas, 0 skips. Inclui `mm2b-course-studio`, `academy-studio`, `mm2a-learning-experience`, `sprint51a-manual-studio`, `sprint51c2-conflict` e `sprint51c2-session`.
+- Foram verificados teclado e movimento reduzido, tema claro em 390 px e escuro em 1366 px, persistência após reload, cancelamento, limite simulado de quota e confirmação de uma aula. A inspeção do IndexedDB confirmou isolamento A → B → A com os mesmos IDs de estudo e documento e ausência de gravação após logout.
+- Capturas inspecionadas em `test-results/mm2b-checkpoint`: `curso-manual-mobile.png` e `proposta-curso-desktop-escuro.png`. A primeira execução teve 2 aprovações e uma falha de carregamento do chunk do Studio durante Fast Refresh. A bateria final rodou sem editar o código durante os testes.
+- Typecheck, lint (44 avisos preexistentes, zero erros), build e diff check passaram. Custo adicional de R$ 0 com respostas de IA simuladas. O checkpoint da MM-2B é o commit que introduz esta seção na branch `feature/mm2-learning-experience`. MM-2C ainda não iniciada.

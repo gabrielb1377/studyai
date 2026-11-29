@@ -13,6 +13,7 @@ export type StudioAssistAction =
   | "simplify"
   | "create-example"
   | "create-exercise"
+  | "create-lesson"
   | "reorganize";
 
 export type StudioAssistResponse = {
@@ -36,14 +37,16 @@ function csrfToken() {
 }
 
 export const StudioAssistClient = {
-  async assist(input: { action: StudioAssistAction; text: string; context?: string }): Promise<StudioAssistResponse> {
+  async assist(input: { action: StudioAssistAction; text: string; context?: string }, signal?: AbortSignal): Promise<StudioAssistResponse> {
     const response = await fetch("/api/academy/studio/assist", {
       method: "POST",
+      signal,
       headers: { "content-type": "application/json", "x-csrf-token": csrfToken() },
       body: JSON.stringify(input),
     });
     const data = (await response.json().catch(() => null)) as (StudioAssistResponse & { error?: string }) | null;
-    if (!response.ok || !data) {
+    if (!response.ok || !data || data.action !== input.action ||
+        typeof data.suggestedText !== "string" || !data.suggestedText.trim() || data.suggestedText.length > 20_000) {
       throw new Error(data?.error || "Não foi possível consultar a assistência de IA.");
     }
     return data;

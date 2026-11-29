@@ -24,6 +24,7 @@ export type StudioAssistAction =
   | "simplify"
   | "create-example"
   | "create-exercise"
+  | "create-lesson"
   | "reorganize";
 
 export type StudioAssistRequest = {
@@ -47,6 +48,7 @@ const instructions: Record<StudioAssistAction, string> = {
   simplify: "Simplifique a linguagem deste texto para um estudante iniciante, sem perder a precisão conceitual.",
   "create-example": "Crie um exemplo prático e didático que ilustre o conceito deste texto.",
   "create-exercise": "Crie um exercício sobre este conteúdo, com enunciado, resposta esperada e justificativa.",
+  "create-lesson": "Crie uma única aula em Markdown. Inclua objetivos, conceitos fundamentais, explicação progressiva, analogia útil, exemplos práticos, exercícios graduais, resumo de revisão e verificação de compreensão. Respeite a metodologia e as quantidades quando especificadas. Não invente referências. Se o autor pedir um fluxograma, use o subconjunto flowchart TD com nós e setas, sem diretivas.",
   reorganize: "Reorganize este conteúdo em uma sequência didática mais lógica, preservando todo o conteúdo original.",
 };
 
@@ -73,7 +75,7 @@ export const StudioAssistService = {
     return `${instruction}\n\n${wrapUntrustedMaterialData(untrustedBlocks)}`;
   },
 
-  async assist(request: StudioAssistRequest, authorizedRequest?: AIManagerRequest): Promise<StudioAssistResponse> {
+  async assist(request: StudioAssistRequest, authorizedRequest?: AIManagerRequest, signal?: AbortSignal): Promise<StudioAssistResponse> {
     const response = await AIService.generate({
       ...authorizedRequest,
       history: [],
@@ -81,6 +83,8 @@ export const StudioAssistService = {
       systemPrompt: STUDIO_SYSTEM_PROMPT,
       mode: authorizedRequest?.mode ?? "manual",
       stream: false,
+      signal,
+      ...(request.action === "create-lesson" ? { maxOutputTokens: 2_048 } : {}),
       apiKeys: authorizedRequest?.apiKeys ?? request.apiKeys,
     });
 

@@ -15,6 +15,7 @@ const ALLOWED_ACTIONS: StudioAssistAction[] = [
   "simplify",
   "create-example",
   "create-exercise",
+  "create-lesson",
   "reorganize",
 ];
 
@@ -39,8 +40,8 @@ export async function POST(request: Request) {
     };
     return withAIQuota(
       request,
-      async (_request, aiRequest) => NextResponse.json(
-        await StudioAssistService.assist(input, aiRequest),
+      async (request, aiRequest) => NextResponse.json(
+        await StudioAssistService.assist(input, aiRequest, request.signal),
         { headers: { "Cache-Control": "no-store" } },
       ),
       { history: [], message: StudioAssistService.prompt(input) },
