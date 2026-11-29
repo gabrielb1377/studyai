@@ -35,6 +35,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       ...process.env,
+      STUDYAI_E2E_DEV: "1",
       TRUST_PROXY_HEADERS: process.env.TRUST_PROXY_HEADERS ?? "true",
       TRUSTED_PROXY_HOPS: process.env.TRUSTED_PROXY_HOPS ?? "1",
     },

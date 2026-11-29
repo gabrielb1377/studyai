@@ -3,6 +3,10 @@ const nextConfig = {
   output: "standalone",
   poweredByHeader: false,
   compress: true,
+  // Keep precompiled routes available within the E2E shard's time budget.
+  ...(process.env.STUDYAI_E2E_DEV === "1" && {
+    onDemandEntries: { maxInactiveAge: 30 * 60 * 1000 },
+  }),
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
