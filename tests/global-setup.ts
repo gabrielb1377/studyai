@@ -42,6 +42,10 @@ const apiRoutes = [
   // Anonymous GETs compile the handlers without performing authenticated work.
   "/sync",
   "/sync/history",
+  // Requisitada pelo Dashboard e pela busca global logo após o carregamento. Sem aquecimento,
+  // a compilação sob demanda (~4,4 s) bloqueia a navegação para /configuracoes no `next dev`
+  // (log do servidor e trace da busca, 29/11/2026).
+  "/api/collaboration/rooms",
 ];
 
 export default async function globalSetup(config: FullConfig) {
