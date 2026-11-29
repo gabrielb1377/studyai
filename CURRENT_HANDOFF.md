@@ -1,6 +1,24 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — gate de estabilidade do Lote A (29/11/2026)
+## Estado atual — Lote A encerrado (29/11/2026)
+
+**Fatos confirmados nesta rodada**
+- HEAD `052a2bc8f0b361139b0ecc1caa6f8f709f4f27df` em `v1.3-development`, sincronizado com `origin`. Commits desta etapa: `2c1b173` (aquecimento de `/api/collaboration/rooms`), `8b3209d` (espera pela resposta de `POST /auth/logout`), `052a2bc` (este documento).
+- CI `46320683425` no HEAD `052a2bc`: **6/6 jobs verdes** (`quality`, `postgres`, `e2e` 1, 2, 3 e 4). Retries=0 no `playwright.config.ts`.
+- Gates locais no mesmo HEAD: typecheck (exit 0), lint (0 erros, 44 avisos já existentes), build (54 páginas) e `git diff --check` (exit 0).
+- Causa da intermitência em `foundation` e `45.4` no `next dev` a frio: compilação sob demanda de `/api/collaboration/rooms` (~4,4 s) na mesma fila da navegação RSC para `/configuracoes` (4,47 s). Evidência: log do servidor, trace da busca e comparação de 5 repetições. Antes: `foundation` 1/5, `45.4` 3/5. Depois: 5/5 e 5/5.
+- Build de produção nos mesmos cenários: 20/20 (~45 s por repetição). **Não adotado na CI**: exige PostgreSQL, SMTP e envs de produção em cada shard, e vários testes assumem modo sem banco (`hasPostgres` lança em produção sem `DATABASE_URL`). Patch abandonado em `scratchpad\comparebandonado-modo-producao.patch`.
+
+**Hipóteses (não comprovadas)**
+- Que a falha de logout no shard 2 seja causada só pelo atraso de `/sync` e `/sync/history` e pela espera do escopo `guest`. O ajuste `8b3209d` não foi provado como causa única; a CI verde é a evidência disponível.
+- Que a retenção de 30 min do `next dev` (`af72965`, ativa só com `STUDYAI_E2E_DEV=1`) melhore a estabilidade. Não foi medida isoladamente.
+- Que a falha em `tests/sprint50b1-p1-fixes.spec.ts:91` ("Matrizes") tenha a mesma causa. Não foi reproduzida nesta rodada.
+
+**Limitações**
+- A matriz local completa (~690 testes) não foi rodada. Os cenários pendentes da matriz do Lote A (busca, conta, hidratação, teclado, refresh, A → B → A, sessão suspensa, exclusão em lote, responsividade, Studio, Provas, Workspace) estão cobertos pela CI com retries=0, como definido no próprio escopo.
+- Uma CI verde não comprova ausência de intermitência: a comparação de 5 repetições é a evidência local mais forte disponível.
+
+## Histórico — gate de estabilidade do Lote A (29/11/2026, até o encerramento)
 
 - Medição 29/11 (dev a frio, 5 repetições, retries=0): a causa dos fracassos de `foundation` e `45.4` é a compilação sob demanda de `/api/collaboration/rooms` (~4,4 s), que bloqueava a navegação para `/configuracoes`. Com a rota aquecida (`2c1b173`): 20/20 aprovados, contra 4/20 antes. Build de produção: 20/20 (~45 s por repetição), mas não adotado na CI por exigir PostgreSQL, SMTP e envs de produção em cada shard. Ajuste de logout em `8b3209d`.
 
