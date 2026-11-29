@@ -28,7 +28,9 @@ import type { Exam } from "@/types/exam";
 import type { Flashcard } from "@/types/flashcard";
 import type { QuizQuestion, QuizResult } from "@/types/quiz";
 import type { StudyRecord } from "@/types/study-engine";
+import { ExamService } from "@/features/exam/ExamService";
 import {
+  assertActiveOwner,
   filterOwnedRecords,
   runWithVerifiedAccountSession,
   type OwnedRecord,
@@ -282,6 +284,7 @@ const defaultClientTransformProvider: ToolAccountTransformProvider = {
         existingPlan: null,
       };
     }
+    assertActiveOwner(userId);
     const [studies, profile, flashcards, quizStore, topicReviews, errorEntries, existingPlan] =
       await Promise.all([
         StorageManager.getAll<StudyRecord>("studies"),
@@ -298,7 +301,7 @@ const defaultClientTransformProvider: ToolAccountTransformProvider = {
       flashcards: flashcards.map((c) => ({ ...c, ownerId: userId })),
       quizzes: quizStore.results.map((r) => ({ ...r, ownerId: userId })),
       topicReviews: topicReviews.map((t) => ({ ...t, ownerId: userId })),
-      exams: [],
+      exams: ExamService.load().map((exam) => ({ ...exam, ownerId: userId })),
       errorEntries: errorEntries.map((e) => ({ ...e, ownerId: userId })),
       existingPlan: existingPlan ? { ...existingPlan, ownerId: userId } : null,
     };
@@ -312,12 +315,23 @@ const defaultClientTransformProvider: ToolAccountTransformProvider = {
     if (session.suspended || session.userId !== userId) {
       throw new SessionChangedError("Sessão incompatível no momento da gravação do plano.");
     }
-    const saved = await PlanningStorage.save(plan);
-    return {
-      planId: saved.id,
-      itemCount: saved.items.length,
-      updatedAt: saved.updatedAt,
-    };
+    if (!plan || typeof plan.id !== "string" || plan.id.trim().length === 0 || !Array.isArray(plan.items)) {
+      throw new Error("Plano de estudos inválido para gravação.");
+    }
+    // A gravação só é válida se a mesma geração de sessão continuar ativa antes e depois do await.
+    const operation = SessionOperationManager.start(userId);
+    try {
+      operation.assertCurrent();
+      const saved = await PlanningStorage.save(plan);
+      operation.assertCurrent();
+      return {
+        planId: saved.id,
+        itemCount: saved.items.length,
+        updatedAt: saved.updatedAt,
+      };
+    } finally {
+      operation.release();
+    }
   },
 };
 
