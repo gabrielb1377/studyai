@@ -9,6 +9,12 @@
 - Causa da intermitência em `foundation` e `45.4` no `next dev` a frio: compilação sob demanda de `/api/collaboration/rooms` (~4,4 s) na mesma fila da navegação RSC para `/configuracoes` (4,47 s). Evidência: log do servidor, trace da busca e comparação de 5 repetições. Antes: `foundation` 1/5, `45.4` 3/5. Depois: 5/5 e 5/5.
 - Build de produção nos mesmos cenários: 20/20 (~45 s por repetição). **Não adotado na CI**: exige PostgreSQL, SMTP e envs de produção em cada shard, e vários testes assumem modo sem banco (`hasPostgres` lança em produção sem `DATABASE_URL`). Patch abandonado em `scratchpad\compare\abandonado-modo-producao.patch`.
 
+**Lote B — em andamento (29/11/2026)**
+- **B1 (isolamento), parcial:** auditoria de chaves de armazenamento sem colisão de dados real; repetições são nomes de evento emitidos e escutados; `studyai:tutor-conversations` é migração legítima. Pendente: revisão detalhada de `SessionLocalData` e `SyncPreferences`.
+- **B2 (contextos reais), concluído localmente em `62bcaf8`:** `loadPerformance` lê estudos, perfil, flashcards e quizzes da conta ativa, marcados com o dono; `loadPlanningContext` inclui provas via `ExamService`; `persistStudyPlan` valida o plano e confere a geração de sessão antes e depois da gravação. Testes: `tests/lote-b2-real-contexts.spec.ts` (9/9). Regressões TE-1..TE-5, IE-3 e B2: 43 aprovados e 2 ignorados (PostgreSQL-only). Interpretação registrada: "utilizando AnalyticsEngine" foi lido como usar as mesmas fontes de entrada do motor, porque o provedor devolve dataset, não snapshot.
+- **B3 (Tool Gateway com IndexedDB real em Chromium): não iniciado.** Bloqueio: flags desligadas deixam o Gateway inacessível pela UI; validar exige um harness que não pode existir em produção. Aguarda decisão de quem coordena.
+- **B4 (homologação): não iniciado**, depende de B3.
+
 **Hipóteses (não comprovadas)**
 - Que a falha de logout no shard 2 seja causada só pelo atraso de `/sync` e `/sync/history` e pela espera do escopo `guest`. O ajuste `8b3209d` não foi provado como causa única; a CI verde é a evidência disponível.
 - Que a retenção de 30 min do `next dev` (`af72965`, ativa só com `STUDYAI_E2E_DEV=1`) melhore a estabilidade. Não foi medida isoladamente.
