@@ -7,7 +7,7 @@
 - CI `46320683425` no HEAD `052a2bc`: **6/6 jobs verdes** (`quality`, `postgres`, `e2e` 1, 2, 3 e 4). Retries=0 no `playwright.config.ts`.
 - Gates locais no mesmo HEAD: typecheck (exit 0), lint (0 erros, 44 avisos já existentes), build (54 páginas) e `git diff --check` (exit 0).
 - Causa da intermitência em `foundation` e `45.4` no `next dev` a frio: compilação sob demanda de `/api/collaboration/rooms` (~4,4 s) na mesma fila da navegação RSC para `/configuracoes` (4,47 s). Evidência: log do servidor, trace da busca e comparação de 5 repetições. Antes: `foundation` 1/5, `45.4` 3/5. Depois: 5/5 e 5/5.
-- Build de produção nos mesmos cenários: 20/20 (~45 s por repetição). **Não adotado na CI**: exige PostgreSQL, SMTP e envs de produção em cada shard, e vários testes assumem modo sem banco (`hasPostgres` lança em produção sem `DATABASE_URL`). Patch abandonado em `scratchpad\comparebandonado-modo-producao.patch`.
+- Build de produção nos mesmos cenários: 20/20 (~45 s por repetição). **Não adotado na CI**: exige PostgreSQL, SMTP e envs de produção em cada shard, e vários testes assumem modo sem banco (`hasPostgres` lança em produção sem `DATABASE_URL`). Patch abandonado em `scratchpad\compare\abandonado-modo-producao.patch`.
 
 **Hipóteses (não comprovadas)**
 - Que a falha de logout no shard 2 seja causada só pelo atraso de `/sync` e `/sync/history` e pela espera do escopo `guest`. O ajuste `8b3209d` não foi provado como causa única; a CI verde é a evidência disponível.
