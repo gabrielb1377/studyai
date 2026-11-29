@@ -101,8 +101,10 @@ test("SQLite/WASM, Markdown, Mermaid e HTML funcionam localmente", async ({ page
   await page.getByLabel("Linguagem do Laboratório").selectOption("markdown");
   await expect(page.getByRole("heading", { name: "StudyAI Lab" })).toBeVisible();
   await page.getByLabel("Linguagem do Laboratório").selectOption("mermaid");
-  await expect(page.getByText("Estudar", { exact: true })).toBeVisible();
-  await expect(page.getByText("Receber feedback", { exact: true })).toBeVisible();
+  const diagram = page.getByRole("img", { name: "Diagrama: Fluxograma" });
+  await expect(diagram.getByText("Estudar", { exact: true })).toBeVisible();
+  // O SVG pode quebrar o rótulo em dois tspans sem espaço no textContent.
+  await expect(diagram.locator("text").filter({ hasText: /^Receber\s*feedback$/ })).toBeVisible();
   await page.getByLabel("Linguagem do Laboratório").selectOption("html");
   await expect(page.frameLocator('iframe[title="Preview HTML isolado"]').getByRole("heading", { name: "StudyAI Lab" })).toBeVisible();
 });

@@ -5,7 +5,7 @@ import MarkdownRenderer from "@/features/tutor/MarkdownRenderer";
 import type { LabProject } from "../types";
 import { LabService } from "../services/LabService";
 import { LabChartPreview } from "./LabChartPreview";
-import { MermaidPreview } from "./MermaidPreview";
+import { FlowchartPreview } from "@/features/diagrams/components/FlowchartPreview";
 
 function webDocument(project: LabProject) {
   const html = project.files.html ?? LabService.template("html");
@@ -39,7 +39,7 @@ export function LabPreview({ project }: { project: LabProject }) {
 
         {project.language === "markdown" ? <MarkdownRenderer content={code} /> : null}
 
-        {project.language === "mermaid" ? <MermaidPreview source={code} /> : null}
+        {project.language === "mermaid" ? <FlowchartPreview source={code} /> : null}
 
         {(project.language === "math" || project.language === "data") && (result?.chart || result?.metrics?.length) ? (
           <LabChartPreview chart={result.chart} metrics={result.metrics} />

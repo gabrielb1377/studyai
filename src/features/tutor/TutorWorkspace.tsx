@@ -231,7 +231,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId }: { compa
         setDraft("");
       }} />
     </div>}
-    <div className={compact ? "grid min-h-[34rem] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:grid-rows-1" : "grid h-[calc(100dvh-9rem)] min-h-[38rem] max-h-[58rem] grid-rows-[auto_minmax(0,1fr)] gap-4 overflow-hidden lg:h-[calc(100dvh-12rem)] lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-1"}>
+    <div className={compact ? "grid min-h-[34rem] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:grid-rows-1" : "grid gap-4 lg:h-[calc(100dvh-12rem)] lg:min-h-[38rem] lg:max-h-[58rem] lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-1 lg:overflow-hidden"}>
       <TutorSidebar
         compact={compact}
         conversations={conversations}

@@ -91,8 +91,8 @@ export function TutorMessage({
 
   return (
     <article className={isUser ? "group flex justify-end" : "group flex gap-3"}>
-      {!isUser && <span className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Bot className="size-4" aria-hidden="true" /></span>}
-      <div className={isUser ? "max-w-[92%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm leading-6 text-primary-foreground shadow-sm sm:max-w-[78%]" : "min-w-0 max-w-[92%] rounded-2xl rounded-bl-md border bg-card px-4 py-3 text-sm leading-6 text-card-foreground shadow-sm sm:max-w-[85%]"}>
+      {!isUser && <span className="mt-1 hidden size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm sm:flex"><Bot className="size-4" aria-hidden="true" /></span>}
+      <div className={isUser ? "max-w-[92%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm leading-6 text-primary-foreground shadow-sm sm:max-w-[78%]" : "min-w-0 max-w-full rounded-2xl rounded-bl-md border bg-card px-2 py-3 text-sm leading-6 text-card-foreground shadow-sm sm:max-w-[85%] sm:px-4"}>
         {message.heading && <h3 className="mb-2 font-semibold">{message.heading}</h3>}
         {isUser ? <p className="whitespace-pre-wrap">{message.content}</p> : <MarkdownRenderer content={message.content} />}
         {message.list && <ul className="mt-3 list-disc space-y-1 pl-5">{message.list.map((item) => <li key={item}>{item}</li>)}</ul>}
