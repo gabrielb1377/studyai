@@ -66,8 +66,16 @@ test("dados locais mudam para um banco isolado ao entrar e voltam ao convidado a
   expect(accountScope).toMatch(/^user-/);
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
   expect(databases).toContain(`studyai-db:${accountScope}`);
-  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  const [logoutResponse] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/auth/logout" &&
+      response.request().method() === "POST"
+    ),
+    page.getByRole("button", { name: "Sair", exact: true }).click(),
+  ]);
+  expect(logoutResponse.status()).toBe(200);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("studyai:storage-scope"))).toBe("guest");
+  await expect(page.getByRole("button", { name: "Criar conta" })).toBeVisible();
 });
 
 test("produção possui Object Storage, HTTPS, containers e entrega contínua", async ({ request }) => {
