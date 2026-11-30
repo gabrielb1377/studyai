@@ -1,6 +1,26 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — Lote A encerrado (29/11/2026)
+## Estado atual — Lote B: B2 e B3 concluídos localmente; B4 em andamento (29/11/2026)
+
+**Fatos confirmados nesta rodada**
+- Commits locais de Lote B em `v1.3-development`: `14bfb14` (revisão de B2), `483a760` (correção de `library`), `3b4cbf5` (harness e suítes B3) e o commit deste documento. Enviados a `origin` somente após os gates desta seção.
+- **B3 concluído:** as 7 ferramentas foram testadas com IndexedDB real em Chromium, usando o harness isolado `tests/harness-b3`. Suítes: `b3-tool-gateway-chromium` (3), `-isolation` (14), `-quiz` (3), `-doc-reader` (3), `-plan` (2) e `-library` (3). Resultado local com retries=0: 26/26 nas suítes B3 e 40/40 com B2 e TE-3.
+- **Defeito encontrado pelo teste de `library` e corrigido em `483a760`:** `loadLibrary` chamava `RetrievalService.retrieve("")`. `SearchService` devolve vazio para consulta sem termos, então a ferramenta nunca listava trechos da conta. A correção lê os chunks já indexados do `ChunkStorage` (gravados pelos pipelines de extração e exportação); o filtro por dono continua na ferramenta. Com a versão antiga, os 3 testes de `library` falharam com `execution_failed` (a exceção exata não foi isolada); com a correção, passam.
+- **Exclusão do harness do build de produção:** nenhuma referência em `src/`, `app/`, `next.config.*` ou `package.json`. `npm run build` terminou com exit 0. `.next/static` e `.next/server` não contêm `__studyaiHarness`, `harness.test`, `harness-b3` nem `harness.js`. Única ocorrência: o caminho do arquivo em `.next/cache/.tsbuildinfo` (cache do typecheck, não servido).
+- **Gates locais deste ciclo:** typecheck exit 0; lint 0 erros (um aviso de diretiva sobrando foi removido); `git diff --check` exit 0; build exit 0.
+- **B4, regressão (retries=0):** 79 aprovados nas suítes TE-1..TE-5, IE-3/IE-4, MM-1, AL-2, planejamento e analytics sem navegação. As 8 falhas iniciais vieram de rodar specs E2E com `playwright.41g1b.config.ts`, que não tem `baseURL` nem `webServer`. Rodadas com `playwright.config.ts` e `PLAYWRIGHT_PORT=3917` (analytics, sprint41i-c, sprint45, sprint53a): 19/19 aprovados. Os `ECONNRESET` do servidor de dev são ruído de conexões encerradas, sem falha de asserção.
+- **Concorrência:** não houve encerramento de processos do outro agente (há um processo node de ~3 GB que não é deste trabalho). Porta 3917 usada para não colidir com a 3000. O teste de dev a frio em segundo plano terminou com EXIT=0 e 5/5 em cada suíte.
+
+**Pendências e riscos**
+- **B1 parcial:** falta revisar `SessionLocalData` e `SyncPreferences`. Nenhum risco comprovado até aqui.
+- **`persistStudyPlan`:** a verificação posterior à gravação pode reportar falha depois de uma gravação já feita no armazenamento do próprio dono (falso negativo). Escrita entre contas é barrada pela verificação de geração da transação.
+- **Registros de recuperação sem dono** se acumulam (apenas quarentena).
+- **`library`:** só enxerga conteúdo já indexado. Não há indexação semântica nos testes (sem modelo de embeddings; custo zero).
+- **Lote C:** não iniciado; depende de aprovação formal de B.
+
+**Próxima etapa:** B4 — enviar a branch para `v1.3-development` e confirmar CI 6/6 antes de qualquer decisão sobre o Lote C.
+
+## Histórico — Lote A encerrado (29/11/2026)
 
 **Fatos confirmados nesta rodada**
 - HEAD `052a2bc8f0b361139b0ecc1caa6f8f709f4f27df` em `v1.3-development`, sincronizado com `origin`. Commits desta etapa: `2c1b173` (aquecimento de `/api/collaboration/rooms`), `8b3209d` (espera pela resposta de `POST /auth/logout`), `052a2bc` (este documento).
@@ -9,7 +29,7 @@
 - Causa da intermitência em `foundation` e `45.4` no `next dev` a frio: compilação sob demanda de `/api/collaboration/rooms` (~4,4 s) na mesma fila da navegação RSC para `/configuracoes` (4,47 s). Evidência: log do servidor, trace da busca e comparação de 5 repetições. Antes: `foundation` 1/5, `45.4` 3/5. Depois: 5/5 e 5/5.
 - Build de produção nos mesmos cenários: 20/20 (~45 s por repetição). **Não adotado na CI**: exige PostgreSQL, SMTP e envs de produção em cada shard, e vários testes assumem modo sem banco (`hasPostgres` lança em produção sem `DATABASE_URL`). Patch abandonado em `scratchpad\compare\abandonado-modo-producao.patch`.
 
-**Lote B — em andamento (29/11/2026)**
+**Lote B — histórico (29/11/2026, antes da rodada B3)**
 - **B1 (isolamento), parcial:** auditoria de chaves de armazenamento sem colisão de dados real; repetições são nomes de evento emitidos e escutados; `studyai:tutor-conversations` é migração legítima. Pendente: revisão detalhada de `SessionLocalData` e `SyncPreferences`.
 - **B2 (contextos reais), concluído localmente em `62bcaf8`:** `loadPerformance` lê estudos, perfil, flashcards e quizzes da conta ativa, marcados com o dono; `loadPlanningContext` inclui provas via `ExamService`; `persistStudyPlan` valida o plano e confere a geração de sessão antes e depois da gravação. Testes: `tests/lote-b2-real-contexts.spec.ts` (9/9). Regressões TE-1..TE-5, IE-3 e B2: 43 aprovados e 2 ignorados (PostgreSQL-only). Interpretação registrada: "utilizando AnalyticsEngine" foi lido como usar as mesmas fontes de entrada do motor, porque o provedor devolve dataset, não snapshot.
 - **B3 (Tool Gateway com IndexedDB real em Chromium): não iniciado.** Bloqueio: flags desligadas deixam o Gateway inacessível pela UI; validar exige um harness que não pode existir em produção. Aguarda decisão de quem coordena.
