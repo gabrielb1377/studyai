@@ -21,12 +21,11 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
   const remainingMinutes = record ? Math.max(0, Math.ceil((record.readingTimeMinutes ?? 0) * (100 - record.progress) / 100)) : 0;
   return (
     <section
-      className="surface-raised relative flex min-h-72 flex-col overflow-hidden rounded-2xl border border-primary/15 bg-secondary/55 p-6 sm:p-8"
+      className="relative flex flex-col rounded-xl border bg-card p-4 sm:p-6"
       aria-labelledby="continue-title"
     >
       <div className="relative z-10 max-w-md">
-        <p className="type-eyebrow mb-6 flex items-center gap-2 text-primary">
-          <span className="size-1.5 rounded-full bg-primary" />
+        <p className="type-eyebrow mb-3 text-primary">
           Continue de onde parou
         </p>
         {record ? (
@@ -64,14 +63,13 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
           </>
         ) : (
           <>
-            <p className="mb-2 text-xs text-muted-foreground">Nenhum estudo organizado</p>
             <h2 id="continue-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">
               Seu próximo tema começa aqui
             </h2>
             <p className="mt-3 max-w-80 text-sm leading-6 text-muted-foreground">
               Importe um material para criar automaticamente o primeiro estudo.
             </p>
-            <Button asChild size="lg" className="mt-7">
+            <Button asChild size="lg" className="mt-4">
               <Link href="/importar">Importar material<ArrowRight className="size-4" /></Link>
             </Button>
           </>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { ChevronDown, FolderInput, Grid2X2, List, Rows3, Search, SlidersHorizontal, Star, Tags, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -266,43 +265,56 @@ function LibraryContent() {
 
   return (
     <div className="space-y-6">
-      <Link className="inline-block rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted" href="/tutor#materia-completa">Estudar matéria completa</Link>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <div role="search" aria-label="Pesquisa de materiais" className="relative w-full max-w-xl">
-        <Search
-          className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          ref={searchRef}
-          aria-label="Pesquisar material"
-          placeholder="Título, disciplina, tema ou tag"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="h-11 bg-card pl-10 pr-12 shadow-none"
-        />
-        {query && (
+      <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div role="search" aria-label="Pesquisa de materiais" className="relative w-full max-w-xl">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            ref={searchRef}
+            aria-label="Pesquisar material"
+            placeholder="Título, disciplina, tema ou tag"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-11 bg-card pl-10 pr-12 shadow-none"
+          />
+          {query && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute right-0.5 top-0.5 size-10"
+              aria-label="Limpar pesquisa"
+              onClick={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
+            >
+              <X className="size-4" />
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
-            size="icon"
-            variant="ghost"
-            className="absolute right-0.5 top-0.5 size-10"
-            aria-label="Limpar pesquisa"
-            onClick={() => {
-              setQuery("");
-              searchRef.current?.focus();
-            }}
+            type="button"
+            variant="outline"
+            className="min-h-11 md:hidden"
+            aria-expanded={filtersOpen}
+            aria-controls="library-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
           >
-            <X className="size-4" />
+            <SlidersHorizontal aria-hidden="true" />
+            Filtros{activeFilterCount > 0 && ` (${activeFilterCount} ativos)`}
+            <ChevronDown aria-hidden="true" className={cn("size-4", filtersOpen && "rotate-180")} />
           </Button>
-        )}
-      </div>
-      <div role="group" aria-label="Visualização da biblioteca" className="flex w-fit items-center rounded-xl border bg-card/75 p-1 shadow-sm">
-        {libraryViews.map(({ value, label, icon: Icon }) => (
-          <Button key={value} type="button" size="sm" variant="ghost" aria-label={`Visualização ${label}`} aria-pressed={view === value} onClick={() => selectView(value)} className={cn("h-9 px-3 text-muted-foreground", view === value && "bg-accent text-accent-foreground shadow-sm")}>
-            <Icon className="size-4" /><span className="hidden sm:inline">{label}</span>
-          </Button>
-        ))}
-      </div>
+          <div role="group" aria-label="Visualização da biblioteca" className="flex w-fit items-center rounded-lg border p-0.5">
+            {libraryViews.map(({ value, label, icon: Icon }) => (
+              <Button key={value} type="button" size="sm" variant="ghost" aria-label={`Visualização ${label}`} aria-pressed={view === value} onClick={() => selectView(value)} className={cn("h-10 px-3 text-muted-foreground", view === value && "bg-accent text-accent-foreground")}>
+                <Icon className="size-4" /><span className="hidden sm:inline">{label}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
       </div>
       {selectedIds.size > 0 && (
         <div role="toolbar" aria-label="Ações dos materiais selecionados" className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-lg">
@@ -313,18 +325,6 @@ function LibraryContent() {
           <Button size="sm" variant="destructive" onClick={() => setDeleteIds([...selectedIds])}><Trash2 />Excluir</Button>
         </div>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 md:hidden"
-        aria-expanded={filtersOpen}
-        aria-controls="library-filters"
-        onClick={() => setFiltersOpen((open) => !open)}
-      >
-        <SlidersHorizontal aria-hidden="true" />
-        Filtros{activeFilterCount > 0 && ` (${activeFilterCount} ativos)`}
-        <ChevronDown aria-hidden="true" className={cn("size-4", filtersOpen && "rotate-180")} />
-      </Button>
       <div
         id="library-filters"
         role="group"

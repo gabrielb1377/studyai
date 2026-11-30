@@ -52,16 +52,13 @@ export function LabWorkspace({
 
   if (!lab.active) {
     return (
-      <div className="grid min-h-80 place-items-center rounded-2xl border border-dashed bg-card/50 p-8 text-center">
+      <div className="border-t py-6">
         <div>
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <FlaskConical />
-          </span>
-          <h2 className="mt-4 font-semibold">Comece uma prática</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+          <h2 className="type-section-title">Comece uma prática</h2>
+          <p className="mt-2 max-w-md type-supporting">
             Crie um exercício seguro para código, SQL, Matemática, visualização de dados, Markdown ou diagramas.
           </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             <LabCreateDialog studies={lab.studies} defaultStudyId={studyId} onCreate={lab.create} />
             <LabChallengeDialog studies={lab.studies} defaultStudyId={studyId} onCreate={lab.create} />
           </div>

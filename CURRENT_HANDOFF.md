@@ -1,11 +1,12 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — MM-2A e MM-2B em worktree dedicado (29/11/2026)
+## Estado atual — MM-2A a MM-2C em worktree dedicado (29/11/2026)
 
-- `D:\studyai-mm2`, branch `feature/mm2-learning-experience`, base `de68844`. A integração V1.3 foi pausada por decisão do proprietário. O Lote A continua aberto e os Lotes B–E aguardam retomada.
+- `D:\studyai-mm2`, branch `feature/mm2-learning-experience`, base `de68844`. Os Lotes A–E são conduzidos separadamente em `D:\studyai` na branch `v1.3-development`. Consultar o handoff desse worktree para o estado atual da integração.
 - O ponto de retomada da integração, a auditoria e as dependências da MM-2 estão em [MM2_LEARNING_EXPERIENCE.md](docs/MM2_LEARNING_EXPERIENCE.md). O histórico e os traces da integração permanecem em `D:\studyai`.
 - MM-2A passou a bateria focal com 7/7, incluindo fluxo visual no Tutor em seis larguras, simulação, segurança do parser e isolamento A → B → A. Evidências no diretório `test-results/mm2a-checkpoint-final`. A homologação integrada segue pendente até o fechamento dos Lotes A–E.
-- MM-2B adiciona planejamento de cursos no Studio e assistência por aula sob a quota existente. Os três testes focados passaram com Chromium, IndexedDB real, contas sintéticas locais e respostas de IA simuladas. As evidências estão em `test-results/mm2b-checkpoint`. MM-2C aguarda autorização.
+- MM-2B adiciona planejamento de cursos no Studio e assistência por aula sob a quota existente. Os três testes focados passaram com Chromium, IndexedDB real, contas sintéticas locais e respostas de IA simuladas. As evidências estão em `test-results/mm2b-checkpoint`.
+- MM-2C simplifica a navegação, o Ctrl+K, os resumos e os estados de interface. As evidências visuais e as rodadas de regressão estão em `test-results/mm2c`. MM-2D aguarda autorização.
 
 ## Histórico — estabilização anterior do Lote A e roadmap (28/11/2026)
 
