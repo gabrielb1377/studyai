@@ -22,6 +22,8 @@ import { LearningStorage } from "@/features/learning/LearningStorage";
 import { FlashcardService } from "@/features/flashcards/FlashcardService";
 import { QuizService } from "@/features/quiz/QuizService";
 import { StorageManager } from "@/lib/storage/StorageManager";
+import { KnowledgeStorage } from "@/features/semantic/KnowledgeStorage";
+import type { KnowledgeGraph } from "@/features/semantic/types";
 import type { LongTermMemoryStoreState } from "@/features/learning/memory/types";
 import type { LearningProfile } from "@/features/learning/types";
 import { RetrievalService } from "@/features/retrieval/RetrievalService";
@@ -44,6 +46,8 @@ export interface AccountPerformanceDataset {
   readonly profile: OwnedRecord<LearningProfile> | null;
   readonly flashcards: readonly OwnedRecord<Flashcard>[];
   readonly quizzes: readonly OwnedRecord<QuizResult>[];
+  /** Grafos de conhecimento: entrada necessária para retenção por conceito no AnalyticsEngine. */
+  readonly graphs: readonly OwnedRecord<KnowledgeGraph>[];
 }
 
 /**
@@ -120,15 +124,16 @@ const defaultClientReadProvider: ToolAccountReadProvider = {
 
   async loadPerformance(userId: string): Promise<AccountPerformanceDataset> {
     if (typeof window === "undefined") {
-      return { ownerId: userId, studies: [], profile: null, flashcards: [], quizzes: [] };
+      return { ownerId: userId, studies: [], profile: null, flashcards: [], quizzes: [], graphs: [] };
     }
     assertActiveOwner(userId);
     // Mesmas fontes que a tela de analytics usa como entrada do AnalyticsEngine.
-    const [studies, profile, flashcards, quizStore] = await Promise.all([
+    const [studies, profile, flashcards, quizStore, graphs] = await Promise.all([
       StorageManager.getAll<StudyRecord>("studies"),
       LearningStorage.load(),
       FlashcardService.load(),
       QuizService.load(),
+      KnowledgeStorage.load(),
     ]);
     return {
       ownerId: userId,
@@ -136,6 +141,7 @@ const defaultClientReadProvider: ToolAccountReadProvider = {
       profile: { ...profile, ownerId: userId },
       flashcards: flashcards.map((card) => ({ ...card, ownerId: userId })),
       quizzes: quizStore.results.map((result) => ({ ...result, ownerId: userId })),
+      graphs: graphs.map((graph) => ({ ...graph, ownerId: userId })),
     };
   },
 

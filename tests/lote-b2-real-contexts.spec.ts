@@ -47,7 +47,7 @@ function loadModule(file: string, dependencies: Record<string, unknown>) {
 }
 
 type Owned = { id: string; ownerId?: string; [field: string]: unknown };
-type PerformanceDataset = { ownerId?: string; studies: Owned[]; profile: Owned | null; flashcards: Owned[]; quizzes: Owned[] };
+type PerformanceDataset = { ownerId?: string; studies: Owned[]; profile: Owned | null; flashcards: Owned[]; quizzes: Owned[]; graphs: Owned[] };
 
 function build() {
   const sessionModule = loadModule("src/features/account/SessionOperationManager.ts", {});
@@ -63,6 +63,7 @@ function build() {
     studies: [{ id: "study-a", studyId: "study-a", title: "Estudo A" }] as Owned[],
     flashcards: [{ id: "card-a", studyId: "study-a" }] as Owned[],
     quizResults: [{ id: "quiz-a", studyId: "study-a" }] as Owned[],
+    graphs: [{ id: "graph-a", studyId: "study-a", concepts: [] }] as Owned[],
     exams: [{ id: "exam-a", title: "Prova A" }] as Owned[],
   };
   const profile = { totalStudyMinutes: 42, activities: [], topics: {}, timeBySubject: {} };
@@ -77,6 +78,7 @@ function build() {
     "@/features/learning/LearningStorage": { LearningStorage: { load: async () => profile } },
     "@/features/flashcards/FlashcardService": { FlashcardService: { load: async () => store.flashcards } },
     "@/features/quiz/QuizService": { QuizService: { load: async () => ({ results: store.quizResults }) } },
+    "@/features/semantic/KnowledgeStorage": { KnowledgeStorage: { load: async () => store.graphs } },
     "@/lib/storage/StorageManager": {
       StorageManager: { getAll: async (name: keyof typeof store) => (name === "studies" ? store.studies : []) },
     },
@@ -142,6 +144,8 @@ test.describe("B2 — loadPerformance com dados reais da conta ativa", () => {
     expect(dataset.flashcards.every((c: Owned) => c.ownerId === "conta-a")).toBe(true);
     expect(dataset.quizzes.every((q: Owned) => q.ownerId === "conta-a")).toBe(true);
     expect(dataset.profile).toMatchObject({ totalStudyMinutes: 42, ownerId: "conta-a" });
+    // Grafos de conhecimento são entrada do AnalyticsEngine (retenção por conceito): não podem ficar de fora.
+    expect(dataset.graphs).toEqual([{ id: "graph-a", studyId: "study-a", concepts: [], ownerId: "conta-a" }]);
   });
 
   test("recusa leitura de outra conta (conta B ativa, pedido para A)", async () => {

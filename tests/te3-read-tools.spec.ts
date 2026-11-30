@@ -285,6 +285,7 @@ function createMultiAccountStore(options: {
         profile: profilesByUser[userId] ?? null,
         flashcards: allFlashcards,
         quizzes: allQuizzes,
+        graphs: [],
       };
     },
     async loadErrorsAndMemory(userId) {

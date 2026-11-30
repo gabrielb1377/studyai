@@ -104,7 +104,9 @@ export const executePerformanceTool: ToolExecutorFn = async (args, context): Pro
       knowledge,
       flashcards: studyId ? flashcards.filter((c) => c.studyId === studyId) : flashcards,
       quizzes: studyId ? quizzes.filter((q) => q.studyId === studyId) : quizzes,
-      graphs: [],
+      graphs: studyId
+        ? filterOwnedRecords(dataset.graphs, operation.userId).filter((graph) => graph.studyId === studyId)
+        : filterOwnedRecords(dataset.graphs, operation.userId),
       now,
     });
 
