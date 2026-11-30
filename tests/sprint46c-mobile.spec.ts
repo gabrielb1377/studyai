@@ -35,8 +35,11 @@ test("menu mobile devolve o foco e Provas tem atalho direto", async ({ page }) =
 
   const nav = page.getByRole("navigation", { name: "Navega\u00e7\u00e3o r\u00e1pida" });
   const exams = nav.getByRole("link", { name: "Provas", exact: true });
-  await exams.click();
-  await expect(page).toHaveURL(/\/provas$/);
+  // Observe the route transition before clicking and allow for a pending response.
+  await Promise.all([
+    page.waitForURL(/\/provas$/, { waitUntil: "commit", timeout: 10_000 }),
+    exams.click(),
+  ]);
   await expect(exams).toHaveAttribute("aria-current", "page");
 
   await page.locator("html").evaluate((element) => element.setAttribute("data-density", "compact"));
