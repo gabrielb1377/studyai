@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
-import { ApiKeyService } from "@/server/ai/ApiKeyService";
-import { apiError, jsonBody, requireActiveSession, requireCsrf, requireUser } from "@/server/auth/http";
-import { aiProviderIds, type AIProviderId } from "@/features/ai/AIProvider";
+import { apiError, jsonBody } from "@/server/auth/http";
 import {
   generateAlternativeExplanation,
   generateExerciseCorrection,
   generateNarratedLessonPlan,
+  buildAlternativeExplanationPrompt,
+  buildExerciseCorrectionPrompt,
+  buildNarratedLessonPlanPrompt,
 } from "@/features/teacher/services/TeacherAudioLessonService";
 import type { TeacherRequest } from "@/features/teacher/types";
-import { withAIQuota, createQuotaAwareAIRequest } from "@/server/ai/QuotaMiddleware";
+import { withAIQuota } from "@/server/ai/QuotaMiddleware";
+import { isTeacherRequest } from "@/features/teacher/teacher-validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,48 +27,43 @@ type Body = {
 };
 
 export async function POST(request: Request) {
+  const body = await jsonBody<Body | null>(request.clone()).catch(() => null);
+  if (!body || !["plan", "alternative", "correction"].includes(body.action) ||
+      [body.topic, body.context, body.previousExplanation, body.question, body.studentAnswer]
+        .some((value) => value !== undefined && typeof value !== "string") ||
+      (body.steps !== undefined && (!Number.isInteger(body.steps) || body.steps < 1 || body.steps > 6)) ||
+      (body.teaching !== undefined && !isTeacherRequest(body.teaching))) {
+    return NextResponse.json({ error: "Dados de aula narrada inválidos." }, { status: 400 });
+  }
+  const teaching: TeacherRequest = body.teaching ?? {
+    mode: "teacher",
+    action: "audio_lesson",
+    level: "intermediate",
+    method: "step_by_step",
+    summaryStyle: "medium",
+  };
+  const topic = body.topic ?? teaching.action;
+  const planInput = { topic, context: body.context, teaching, steps: body.steps };
+  const alternativeInput = { topic, previousExplanation: body.previousExplanation ?? "", teaching };
+  const correctionInput = { question: body.question ?? "", studentAnswer: body.studentAnswer ?? "", teaching };
+  const message = body.action === "plan" ? buildNarratedLessonPlanPrompt(planInput)
+    : body.action === "alternative" ? buildAlternativeExplanationPrompt(alternativeInput)
+    : buildExerciseCorrectionPrompt(correctionInput);
   return withAIQuota(request, async (request, aiRequest) => {
     try {
-      requireCsrf(request);
-      const user = requireUser(request);
-      await requireActiveSession(request, user);
-      const body = await jsonBody<Body>(request);
-
-      const teaching = body.teaching ?? {
-        mode: "teacher",
-        action: "audio_lesson",
-        level: "intermediate",
-        method: "step_by_step",
-        summaryStyle: "medium",
-      };
+      const generation = { ...aiRequest, signal: request.signal };
 
       if (body.action === "plan") {
-        const plan = await generateNarratedLessonPlan({
-          topic: body.topic ?? teaching.action,
-          context: body.context,
-          teaching,
-          steps: body.steps,
-          apiKeys: aiRequest.apiKeys as Partial<Record<AIProviderId, string>> | undefined,
-        });
+        const plan = await generateNarratedLessonPlan({ ...planInput, generation });
         return NextResponse.json(plan, { headers: { "Cache-Control": "no-store" } });
       }
 
       if (body.action === "alternative") {
-        const alternative = await generateAlternativeExplanation({
-          topic: body.topic ?? teaching.action,
-          previousExplanation: body.previousExplanation ?? "",
-          teaching,
-          apiKeys: aiRequest.apiKeys as Partial<Record<AIProviderId, string>> | undefined,
-        });
+        const alternative = await generateAlternativeExplanation({ ...alternativeInput, generation });
         return NextResponse.json({ alternative }, { headers: { "Cache-Control": "no-store" } });
       }
 
-      const correction = await generateExerciseCorrection({
-        question: body.question ?? "",
-        studentAnswer: body.studentAnswer ?? "",
-        teaching,
-        apiKeys: aiRequest.apiKeys as Partial<Record<AIProviderId, string>> | undefined,
-      });
+      const correction = await generateExerciseCorrection({ ...correctionInput, generation });
       return NextResponse.json({
         originalText: body.studentAnswer ?? "",
         suggestedText: correction.spoken,
@@ -77,5 +74,5 @@ export async function POST(request: Request) {
     } catch (error) {
       return apiError(error);
     }
-  });
+  }, { history: [], message });
 }

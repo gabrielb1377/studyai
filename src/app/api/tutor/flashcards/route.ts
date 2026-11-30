@@ -53,14 +53,9 @@ export async function POST(request: Request) {
   return withAIQuota(request, async (request, aiRequest) => {
     try {
       const response = await AIService.generate({
-        history: aiRequest.history,
-        message: aiRequest.message,
-        model: aiRequest.model,
-        models: aiRequest.models,
-        mode: aiRequest.mode,
+        ...aiRequest,
+        stream: false,
         signal: request.signal,
-        provider: aiRequest.provider,
-        apiKeys: aiRequest.apiKeys,
       });
       const cards = parseCards(response.text);
       if (!cards) return NextResponse.json({ error: "O provider não retornou flashcards em um formato válido." }, { status: 502 });
