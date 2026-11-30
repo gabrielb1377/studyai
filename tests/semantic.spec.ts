@@ -86,7 +86,8 @@ test("Tutor recebe conceitos e relações antes de consultar a IA", async ({ pag
   await page.getByRole("button", { name: "Nova conversa" }).first().click();
   await page.getByLabel("Mensagem para o Tutor IA").fill("Explique vetores");
   await page.getByRole("button", { name: "Enviar" }).click();
-  await expect(page.getByText("Resposta baseada no grafo.", { exact: true })).toBeVisible();
+  const conversation = page.getByRole("region", { name: "Conversa com o Tutor IA" });
+  await expect(conversation.getByText("Resposta baseada no grafo.", { exact: true })).toBeVisible();
   expect(context?.knowledge?.matchedConcepts.length).toBeGreaterThan(0);
   expect(context?.knowledge?.matchedConcepts.some((concept) => concept.name.toLocaleLowerCase("pt-BR").includes("vetor"))).toBe(true);
 });
