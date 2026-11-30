@@ -51,9 +51,9 @@ export function requireUser(request: Request): AccessClaims {
 
 const activeSessionRequests = new WeakMap<Request, Promise<AccessClaims>>();
 
-export async function requireActiveSession(request: Request, claims?: AccessClaims): Promise<AccessClaims> {
+export async function requireActiveSession(request: Request, claims?: AccessClaims, recheck = false): Promise<AccessClaims> {
   const existing = activeSessionRequests.get(request);
-  if (existing) return existing;
+  if (existing && !recheck) return existing;
   const verification = (async () => {
     const user = claims ?? requireUser(request);
     if (typeof user.sessionId !== "string" || !user.sessionId) {

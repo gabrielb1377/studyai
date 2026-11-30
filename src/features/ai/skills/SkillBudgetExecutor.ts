@@ -20,6 +20,7 @@ import type {
   AIUsageSettlement,
 } from "../AIProvider";
 import { AIResponseCache } from "../AIResponseCache";
+import { AIError } from "../AIErrors";
 import { ContextCompressor, type SkillCompressionResult } from "../ContextCompressor";
 import { TokenCounter } from "../TokenCounter";
 import {
@@ -62,6 +63,7 @@ export interface SkillProviderCallInput {
   readonly model?: string;
   readonly signal?: AbortSignal;
   readonly attempt: "initial" | "repair";
+  readonly reportSettlement: (settlement: AIUsageSettlement) => void;
 }
 
 export interface SkillBudgetExecutionOptions {
@@ -99,6 +101,8 @@ export interface SkillBudgetExecutionOptions {
   readonly quotaAdapter?: SkillQuotaAdapter;
   readonly provider: (request: SkillProviderCallInput) => Promise<AIResponse>;
   readonly repairProvider?: (request: SkillProviderCallInput) => Promise<AIResponse>;
+  readonly propagateProviderErrors?: boolean;
+  readonly instruction?: string;
 }
 
 export interface SkillAttemptLedger {
@@ -116,6 +120,7 @@ export interface SkillBudgetExecutionResult {
   readonly version: string;
   readonly success: boolean;
   readonly output: string;
+  readonly response?: AIResponse;
   readonly parsed?: unknown;
   readonly cached: boolean;
   readonly repaired: boolean;
@@ -289,7 +294,7 @@ export const SkillBudgetExecutor = {
     const providerId: AIProviderId = options.providerId ?? "gemini";
     const baseRequestId = options.requestId?.trim() || randomUUID();
     const systemPrompt = DEFAULT_STUDYAI_SYSTEM_PROMPT;
-    const skillInstructions = buildSkillInstructions(spec);
+    const skillInstructions = [buildSkillInstructions(spec), options.instruction].filter(Boolean).join("\n");
     const inputEntries = Object.entries(options.inputs).map(([k, v]) => `${k}: ${String(v)}`);
     const studentInputsWrapped = wrapUntrustedMaterialData(inputEntries);
     const studyTopic = options.context?.studyContext?.topic || options.context?.studyContext?.title;
@@ -358,7 +363,7 @@ export const SkillBudgetExecutor = {
     }
 
     // 3. Cache hit sem cobrança de cota ou chamada ao provedor
-    if (!options.skipCache) {
+    if (!options.skipCache && !options.signal?.aborted && (!options.useSharedKeys || options.emailVerified === true)) {
       const cachedResponse = AIResponseCache.get(cacheKey);
       if (cachedResponse) {
         const cachedValidation = validateSkillResponse(spec, cachedResponse.text, compression, options.contextualValidator);
@@ -368,6 +373,7 @@ export const SkillBudgetExecutor = {
             version: spec.version,
             success: true,
             output: cachedResponse.text,
+            response: cachedResponse,
             parsed: cachedValidation.parsed,
             cached: true,
             repaired: false,
@@ -398,7 +404,7 @@ export const SkillBudgetExecutor = {
     let totalChargedTokens = 0;
 
     // 4. Gate de e-mail verificado para IA compartilhada (Lote 3B)
-    if (useSharedKeys && options.emailVerified === false) {
+    if (useSharedKeys && options.emailVerified !== true) {
       const fallbackParsed = spec.output.type === "json" ? tryParseJson(spec.fallback.content) : undefined;
       return {
         skillId: spec.id,
@@ -419,6 +425,9 @@ export const SkillBudgetExecutor = {
         totalChargedTokens: 0,
         errors: ["E-mail não verificado para uso de cota compartilhada."],
       };
+    }
+    if (useSharedKeys && !options.quotaAdapter) {
+      throw new AIError("Armazenamento de quota indisponível.", "SHARED_AI_UNAVAILABLE", 503);
     }
 
     // Helper para executar 1 tentativa com reserva atômica e reconciliação idempotente
@@ -460,6 +469,12 @@ export const SkillBudgetExecutor = {
             outcome: "blocked",
           });
           return { blockedBy: quotaStatus.blockedBy };
+        }
+        if (quotaStatus.deduplicated) {
+          throw new AIError("Esta tentativa já foi recebida. Aguarde ou envie uma nova solicitação.", "PROVIDER_ERROR", 409);
+        }
+        if (!quotaStatus.reservationId) {
+          throw new AIError("Reserva de quota indisponível.", "SHARED_AI_UNAVAILABLE", 503);
         }
         reservationId = quotaStatus.reservationId;
       }
@@ -507,6 +522,7 @@ export const SkillBudgetExecutor = {
       }
 
       let response: AIResponse;
+      let providerSettlement: AIUsageSettlement | undefined;
       try {
         response = await params.callFn({
           systemPrompt,
@@ -516,20 +532,22 @@ export const SkillBudgetExecutor = {
           model: options.model,
           signal: options.signal,
           attempt: params.attempt,
+          reportSettlement: (settlement) => { providerSettlement ??= settlement; },
         });
       } catch (err) {
         const aborted = Boolean(options.signal?.aborted) || (err instanceof Error && err.name === "AbortError");
-        await settleAttempt({
+        await settleAttempt(providerSettlement ?? {
           outcome: aborted ? "cancelled" : "failed",
           provider: providerId,
           model: options.model,
           emittedOutput: false,
           providerContacted: true,
         });
+        if (options.propagateProviderErrors) throw err;
         return { error: err instanceof Error ? err.message : String(err) };
       }
 
-      await settleAttempt({
+      await settleAttempt(providerSettlement ?? {
         outcome: "completed",
         provider: providerId,
         model: response.model,
@@ -605,6 +623,7 @@ export const SkillBudgetExecutor = {
         version: spec.version,
         success: true,
         output: initialRun.response.text,
+        response: initialRun.response,
         parsed: initialValidation.parsed,
         cached: false,
         repaired: false,
@@ -663,6 +682,7 @@ export const SkillBudgetExecutor = {
           version: spec.version,
           success: true,
           output: repairRun.response.text,
+          response: repairRun.response,
           parsed: repairValidation.parsed,
           cached: false,
           repaired: true,

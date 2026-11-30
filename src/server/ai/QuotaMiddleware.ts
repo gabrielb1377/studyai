@@ -1,9 +1,9 @@
-"use server";
+import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { estimateReservationTokens, QuotaService, type QuotaStatus } from "./QuotaService";
-import { jsonBody, requireActiveSession, requireCsrf, requireUser } from "@/server/auth/http";
+import { jsonBody, requireActiveSession, requireCsrf, requireSessionOwner, requireUser } from "@/server/auth/http";
 import {
   aiProviderIds,
   type AIFallbackConsent,
@@ -49,44 +49,18 @@ export interface QuotaAwareAIRequest {
   routingDecision?: AIRoutingDecision;
 }
 
-const quotaRuntime = globalThis as typeof globalThis & {
-  __studyAIFallbackQuotaAttempts?: Map<string, { expiresAt: number; promise: Promise<QuotaStatus> }>;
-};
-const fallbackQuotaAttempts = quotaRuntime.__studyAIFallbackQuotaAttempts ?? new Map();
-quotaRuntime.__studyAIFallbackQuotaAttempts = fallbackQuotaAttempts;
-
 function consumeSharedQuota(
   userId: string,
   body: { requestId?: string; fallbackConsent?: AIFallbackConsent },
   reservation: { provider: string; model?: string; reserveTokens: number },
 ): Promise<QuotaStatus> {
-  const execute = () => {
-    if (typeof QuotaService.reserveSharedBudget === "function") {
-      return QuotaService.reserveSharedBudget(userId, {
-        provider: reservation.provider,
-        model: reservation.model,
-        requestId: body.requestId,
-        reserveTokens: reservation.reserveTokens,
-        useSharedKeys: true,
-      });
-    }
+  if (typeof QuotaService.reserveSharedBudget !== "function") {
     return QuotaService.checkAndConsume(userId, { provider: "shared", useSharedKeys: true });
-  };
-
-  const consent = body.fallbackConsent;
-  if (!body.requestId || !consent || consent.requestId !== body.requestId) {
-    return execute();
   }
-  const now = Date.now();
-  for (const [key, attempt] of fallbackQuotaAttempts) {
-    if (attempt.expiresAt <= now) fallbackQuotaAttempts.delete(key);
-  }
-  const key = `${userId}:${body.requestId}:${consent.provider}`;
-  const existing = fallbackQuotaAttempts.get(key);
-  if (existing) return existing.promise;
-  const promise = execute();
-  fallbackQuotaAttempts.set(key, { expiresAt: now + 5 * 60_000, promise });
-  return promise;
+  const requestId = body.fallbackConsent && body.requestId === body.fallbackConsent.requestId
+    ? `fallback:${createHash("sha256").update(JSON.stringify([body.requestId, reservation.provider])).digest("hex")}`
+    : body.requestId;
+  return QuotaService.reserveSharedBudget(userId, { ...reservation, requestId, useSharedKeys: true });
 }
 
 function attachQuotaHeaders(response: Response, status: QuotaStatus) {
@@ -96,7 +70,7 @@ function attachQuotaHeaders(response: Response, status: QuotaStatus) {
   return response;
 }
 
-function quotaBlockedResponse(status: QuotaStatus) {
+export function quotaBlockedResponse(status: QuotaStatus) {
   const headers = quotaRateLimitHeaders(status.quota);
   if (status.retryAfter !== undefined) headers["Retry-After"] = String(status.retryAfter);
   if (status.blockedBy === "global_budget") {
@@ -204,6 +178,7 @@ export async function withAIQuota(
     routingPolicy?: "smart";
     maxBytes?: number;
     validate?: (body: unknown) => string | null;
+    executeSkill?: (aiRequest: QuotaAwareAIRequest, shared: boolean, assertActive: () => Promise<void>) => Promise<Response>;
   }
 ): Promise<NextResponse | Response> {
   let activeReservationId: string | undefined;
@@ -224,6 +199,9 @@ export async function withAIQuota(
     const user = requireUser(request);
     await requireActiveSession(request, user);
     const userId = user.sub;
+    if (prepared?.executeSkill || request.headers.has("x-studyai-session-user")) {
+      requireSessionOwner(request, userId);
+    }
 
     const maxBytes = prepared?.maxBytes ?? 512 * 1024;
     const originalBody = await jsonBody<unknown>(request.clone(), maxBytes);
@@ -301,14 +279,23 @@ export async function withAIQuota(
     aiRequest.strictByok = credentialOrigin === "byok";
     aiRequest.emailVerified = emailVerified;
 
-    if (!needsSharedQuota(providersToCheck, userApiKeys)) {
-      // Usuário usa BYOK ou Ollama local — não consome cota/orçamento compartilhado.
-      return handler(request, aiRequest) as Promise<NextResponse | Response>;
+    const shared = needsSharedQuota(providersToCheck, userApiKeys);
+    if (shared && !emailVerified) {
+      return emailNotVerifiedResponse();
     }
 
-    // Gate Lote 3B: IA compartilhada exige e-mail verificado no servidor antes de qualquer reserva ou chamada ao provedor.
-    if (!emailVerified) {
-      return emailNotVerifiedResponse();
+    // A skill executor owns its attempts, including cache lookup and repair.
+    if (prepared?.executeSkill) {
+      return await prepared.executeSkill(aiRequest, shared, async () => {
+        request.signal.throwIfAborted();
+        await requireActiveSession(request, user, true);
+        request.signal.throwIfAborted();
+      });
+    }
+
+    if (!shared) {
+      // Usuário usa BYOK ou Ollama local — não consome cota/orçamento compartilhado.
+      return handler(request, aiRequest) as Promise<NextResponse | Response>;
     }
 
     const estimate = typeof estimateReservationTokens === "function"
@@ -333,6 +320,9 @@ export async function withAIQuota(
 
     if (!quotaCheck.allowed) {
       return quotaBlockedResponse(quotaCheck);
+    }
+    if (quotaCheck.deduplicated) {
+      throw new AIError("Esta tentativa já foi recebida. Aguarde ou envie uma nova solicitação.", "PROVIDER_ERROR", 409);
     }
 
     activeReservationId = quotaCheck.reservationId;

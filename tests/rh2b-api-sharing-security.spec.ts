@@ -25,7 +25,7 @@ function loadModule(
     },
   }).outputText;
   const compiledModule = { exports: {} as Record<string, unknown> };
-  const fakeRequire = (id: string) => (id in dependencies ? dependencies[id] : testRequire(id));
+  const fakeRequire = (id: string) => id === "server-only" ? {} : (id in dependencies ? dependencies[id] : testRequire(id));
   vm.runInContext(
     js,
     vm.createContext({

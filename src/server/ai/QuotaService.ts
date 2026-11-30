@@ -555,6 +555,7 @@ export const QuotaService = {
 
     return transaction(async (client) => {
       // 1) Idempotência por (user_id, request_id)
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))", [userId, effectiveRequestId]);
       const existingRes = await client.query<{
         id: string;
         reserved_tokens: string;
