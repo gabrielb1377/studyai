@@ -68,7 +68,7 @@ function build() {
   };
   const profile = { totalStudyMinutes: 42, activities: [], topics: {}, timeBySubject: {} };
   const planSaves: Array<{ id: string }> = [];
-  const hooks: { beforeSave?: () => void } = {};
+  const hooks: { beforeSave?: () => void; afterSave?: () => void } = {};
 
   const read = loadModule("src/features/ai/tools/read/AccountReadProvider.ts", {
     "@/features/account/SessionOperationManager": sessionModule,
@@ -98,8 +98,17 @@ function build() {
       PlanningStorage: {
         load: async () => null,
         save: async (plan: { id: string; items: unknown[]; updatedAt?: string }) => {
+          const before = SOM.SessionOperationManager.current();
           hooks.beforeSave?.();
+          // Espelha a transação real: se a sessão mudou antes do commit, nada é gravado.
+          const after = SOM.SessionOperationManager.current();
+          if (after.userId !== before.userId || after.suspended) {
+            const changed = new Error("A sessão mudou durante a operação.");
+            changed.name = "SessionChangedError";
+            throw changed;
+          }
           planSaves.push({ id: plan.id });
+          hooks.afterSave?.();
           return { ...plan, updatedAt: "2026-11-29T00:00:00.000Z" };
         },
       },
@@ -208,5 +217,18 @@ test.describe("B2 — persistStudyPlan na fronteira de armazenamento", () => {
     hooks.beforeSave = () => SOM.beginTransition();
     await expectSessionChanged(transform.getToolAccountTransformProvider().persistStudyPlan("conta-a", plan("plano-race")));
     hooks.beforeSave = undefined;
+  });
+
+  test("gravação concluída antes da mudança de sessão: erro tipado com planId e nenhuma regravação", async () => {
+    const { SOM, transform, planSaves, hooks } = build();
+    SOM.activate("conta-a");
+    hooks.afterSave = () => SOM.beginTransition();
+    const error = (await captureRejection(
+      transform.getToolAccountTransformProvider().persistStudyPlan("conta-a", plan("plano-committed")),
+    )) as Error & { planId?: string };
+    hooks.afterSave = undefined;
+    expect(error.name).toBe("PlanCommittedSessionChangedError");
+    expect(error.planId).toBe("plano-committed");
+    expect(planSaves).toEqual([{ id: "plano-committed" }]);
   });
 });
