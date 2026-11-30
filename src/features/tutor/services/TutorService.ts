@@ -5,9 +5,11 @@ import { AIClient } from "@/features/ai/AIClient";
 import type { AIFallbackConsent, AIProviderId } from "@/features/ai/AIProvider";
 import type { TeacherRequest } from "@/features/teacher/types";
 import type { TutorAdaptation } from "@/server/ai/TutorSkillExecution";
+import { parseChatToolRequest, type ChatToolRequest } from "@/features/ai/tools/ChatToolIntent";
 import { createTutorId, getMessageText } from "../utils/message-utils";
 
 type TutorApiResponse = {
+  toolRequest?: ChatToolRequest;
   provider?: string;
   model?: string;
   text?: string;
@@ -119,7 +121,7 @@ export const TutorService = {
       adaptation?: TutorAdaptation;
       sessionOwner?: string | null;
     },
-  ): Promise<{ model: string; text: string; provider?: string; metadata?: TutorMessage["metadata"] }> {
+  ): Promise<{ model: string; text: string; provider?: string; metadata?: TutorMessage["metadata"]; toolRequest?: ChatToolRequest }> {
     const payload = {
       history: history.map((historyMessage) => ({
         role: historyMessage.role,
@@ -154,6 +156,7 @@ export const TutorService = {
       model: data.model ?? "IA",
       provider: data.provider,
       text: data.text,
+      toolRequest: parseChatToolRequest(data.toolRequest),
       metadata: {
         ...data.usage,
         provider: data.provider,

@@ -25,6 +25,7 @@ import { takeReviewedTutorDraft } from "./services/ReviewedTutorDraft";
 import { useAuth } from "@/features/account/AuthProvider";
 import { TutorComposer } from "./TutorComposer";
 import { TutorConversation } from "./TutorConversation";
+import { ChatToolPanel } from "./ChatToolPanel";
 import { DisciplinePanel } from "./DisciplinePanel";
 import { TutorSidebar } from "./TutorSidebar";
 import { TeacherControls } from "@/features/teacher/components/TeacherControls";
@@ -44,6 +45,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId }: { compa
     context,
     error,
     pendingFallback,
+    chatTool,
     isLoading,
     ready,
     clearError,
@@ -381,6 +383,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId }: { compa
               userScope={auth.session?.user.id ?? "guest"}
               onResponseAction={(action, response) => { void runResponseAction(action, response); }}
             />
+            {chatTool && <ChatToolPanel key={chatTool.identity.turnId} request={chatTool.request} identity={chatTool.identity} />}
             <TutorComposer
               mode={teacher.mode}
               draft={draft}

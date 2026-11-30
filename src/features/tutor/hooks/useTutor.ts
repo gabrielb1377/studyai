@@ -24,6 +24,9 @@ import { ErrorNotebookStorage } from "@/features/learning/errors/ErrorNotebookSt
 import { ConnectivityService, isLikelyNetworkError } from "@/features/platform/ConnectivityService";
 import { isSkillsEnabled } from "@/features/ai/skills/config";
 import type { TutorAdaptation } from "@/server/ai/TutorSkillExecution";
+import type { ChatToolRequest } from "@/features/ai/tools/ChatToolIntent";
+import type { ChatToolTurnIdentity } from "../services/ChatToolTurn";
+import { isToolsEnabled } from "@/features/ai/tools/config";
 
 const TUTOR_OFFLINE_ERROR =
   "Sem conexão com a internet. A geração de respostas do Tutor IA está indisponível offline; suas conversas e materiais salvos continuam acessíveis para consulta.";
@@ -60,6 +63,11 @@ export function useTutor(instanceId?: string, studyId?: string) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingFallback, setPendingFallback] = useState<PendingFallback | null>(null);
+  const [chatTool, setChatTool] = useState<{
+    request: ChatToolRequest;
+    identity: ChatToolTurnIdentity;
+    conversationId: string;
+  } | null>(null);
 
   const updateConversations = (
     updater: (current: TutorConversation[]) => TutorConversation[],
@@ -78,6 +86,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
     setLoadedGeneration(undefined);
     setActiveConversationId("");
     setPendingFallback(null);
+    setChatTool(null);
     setError(null);
     setIsLoading(false);
     if (auth.isLoading || session.suspended || !session.userId) return () => { active = false; };
@@ -101,6 +110,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
   const createConversation = (discipline?: DisciplineSelection) => {
     if (!ready) return;
     setPendingFallback(null);
+    setChatTool(null);
     const conversation = TutorService.createConversation(discipline?.subject);
     if (discipline) conversation.discipline = discipline;
     updateConversations((current) => [conversation, ...current]);
@@ -119,6 +129,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
 
   const deleteConversation = (conversationId: string) => {
     if (pendingFallback?.conversationId === conversationId) setPendingFallback(null);
+    if (chatTool?.conversationId === conversationId) setChatTool(null);
     updateConversations((current) => {
       const nextConversations = TutorService.deleteConversation(current, conversationId);
       if (conversationId === activeConversationId) {
@@ -150,6 +161,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
     const requestId = crypto.randomUUID();
     setError(null);
     setPendingFallback(null);
+    setChatTool(null);
     setIsLoading(true);
 
     if (!activeConversation) setActiveConversationId(conversation.id);
@@ -255,6 +267,16 @@ export function useTutor(instanceId?: string, studyId?: string) {
       );
       sessionOperation.assertCurrent();
       ConnectivityService.reportNetworkSuccess();
+      if (isToolsEnabled() && isSkillsEnabled() && response.toolRequest && auth.session?.sessionId) {
+        setChatTool({
+          request: response.toolRequest,
+          conversationId: conversation.id,
+          identity: {
+            userId: sessionOperation.userId, sessionId: auth.session.sessionId,
+            generation: sessionOperation.generation, turnId: requestId,
+          },
+        });
+      }
       updateConversations((current) =>
         TutorService.replaceMessage(current, conversation.id, assistantMessage.id, {
           content: response.text,
@@ -365,6 +387,16 @@ export function useTutor(instanceId?: string, studyId?: string) {
       );
       sessionOperation.assertCurrent();
       ConnectivityService.reportNetworkSuccess();
+      if (isToolsEnabled() && isSkillsEnabled() && response.toolRequest && auth.session?.sessionId) {
+        setChatTool({
+          request: response.toolRequest,
+          conversationId: pending.conversationId,
+          identity: {
+            userId: sessionOperation.userId, sessionId: auth.session.sessionId,
+            generation: sessionOperation.generation, turnId: pending.offer.requestId,
+          },
+        });
+      }
       updateConversations((current) => TutorService.replaceMessage(current, pending.conversationId, assistantMessage.id, {
         content: response.text,
         metadata: response.metadata,
@@ -398,6 +430,8 @@ export function useTutor(instanceId?: string, studyId?: string) {
     context: activeConversation?.discipline ? null : context,
     error,
     pendingFallback: pendingFallback?.offer ?? null,
+    chatTool: ready && chatTool?.conversationId === activeConversation?.id &&
+      chatTool?.identity.userId === session.userId && chatTool?.identity.generation === session.generation ? chatTool : null,
     isLoading,
     ready,
     clearError: () => setError(null),
@@ -407,6 +441,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
     deleteConversation,
     selectConversation: (conversationId: string) => {
       setPendingFallback(null);
+      setChatTool(null);
       setActiveConversationId(conversationId);
       void TutorStorage.saveActive(conversationId, instanceId);
     },
