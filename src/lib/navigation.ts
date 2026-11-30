@@ -105,3 +105,14 @@ export const navigation = [
     description: "Sincronização e segurança",
   },
 ] satisfies NavigationItem[];
+
+export const navigationGroups = [
+  { label: "Estudar", routes: ["/", "/biblioteca", "/estudo", "/academy", "/importar"] },
+  { label: "Praticar e acompanhar", routes: ["/provas", "/lab", "/planejamento", "/aprendizagem"] },
+  { label: "Assistência e colaboração", routes: ["/tutor", "/salas"] },
+  { label: "Preferências e dados", routes: ["/configuracoes", "/conta", "/organizar", "/storage"] },
+];
+
+export function isNavigationCurrent(pathname: string, href: string) {
+  return href === "/" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}

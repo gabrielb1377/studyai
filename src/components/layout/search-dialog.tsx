@@ -1,169 +1,169 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowUpRight, BookOpen, Bot, BrainCircuit, CircleHelp, FileText, FlaskConical, GraduationCap, MessageSquare, Network, NotebookPen, Search, Settings, Sparkles, Upload, UsersRound } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { BookOpen, BrainCircuit, CircleHelp, GraduationCap, LayoutTemplate, Search } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { navigation } from "@/lib/navigation";
+import { navigation, type NavigationItem } from "@/lib/navigation";
 import { GlobalSearchService, type GlobalSearchResult } from "@/features/search/GlobalSearchService";
 import { useExperiencePreferences } from "@/features/preferences/ExperiencePreferences";
+import { useAuth } from "@/features/account/AuthProvider";
+import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import { helpTopics } from "@/features/help/help-content";
 
-const quickCommands = [
-  { title: "Importar material", description: "Adicionar PDF, documento, áudio ou vídeo", href: "/importar", icon: Upload },
-  { title: "Abrir Tutor", description: "Continuar uma conversa contextual", href: "/tutor", icon: Bot },
-  { title: "Criar Flashcards", description: "Abrir a ferramenta no Workspace", href: "/estudo", icon: BrainCircuit },
-  { title: "Fazer Quiz", description: "Praticar o tema atual", href: "/estudo", icon: BookOpen },
-  { title: "Criar estudo livre", description: "Gerar uma trilha ou material na Academy", href: "/academy", icon: GraduationCap },
-  { title: "Abrir Laboratório", description: "Praticar código, SQL, Markdown e Mermaid", href: "/lab", icon: FlaskConical },
-  { title: "Configurar o StudyAI", description: "Interface, IA, armazenamento e conta", href: "/configuracoes", icon: Settings },
-] as const;
+const tools = [
+  { href: "/tutor?modo=professor", label: "Professor", description: "Aulas guiadas no Tutor", icon: GraduationCap },
+  { href: "/academy/studio", label: "Academy Studio", description: "Planejar cursos e editar documentos", icon: LayoutTemplate },
+  { href: "/estudo?aba=flashcards", label: "Flashcards", description: "Revisar cartões do estudo atual", icon: BrainCircuit },
+  { href: "/estudo?aba=quiz", label: "Quiz", description: "Praticar questões do estudo atual", icon: BookOpen },
+] satisfies NavigationItem[];
+
+const categoryLabels = {
+  material: "Material", note: "Nota", summary: "Resumo", flashcard: "Flashcard", quiz: "Quiz",
+  concept: "Conceito", knowledge: "Relação", room: "Sala", comment: "Comentário",
+};
+
+const itemClass = "flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-offset-[-2px]";
+const sectionClass = "type-eyebrow px-3 pb-1 pt-3";
+
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
 
 export function SearchDialog() {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [workspaceResults, setWorkspaceResults] = useState<GlobalSearchResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [workspaceSearch, setWorkspaceSearch] = useState<{ generation: number; query: string; results: GlobalSearchResult[]; failed?: boolean }>();
   const preferences = useExperiencePreferences();
-  const normalize = (value: string) =>
-    value
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
+  const auth = useAuth();
+  const scope = SessionOperationManager.current();
+  const generation = !auth.isLoading && !scope.suspended ? scope.generation : null;
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+
   const term = normalize(query);
-  const results = navigation.filter((item) => (!item.advanced || preferences.mode === "advanced") && normalize(`${item.label} ${item.description}`).includes(term));
-  const commands = query.trim().length < 2 ? quickCommands : quickCommands.filter((item) => normalize(`${item.title} ${item.description}`).includes(term));
-  const guides = query.trim().length < 2 ? [] : helpTopics.filter((item) => {
-    const content = normalize(`${item.title} ${item.description} ${item.keywords.join(" ")}`);
-    return term.split(/\s+/).filter(Boolean).every((token) => content.includes(token));
-  }).slice(0, 3);
+  const tokens = term.split(/\s+/).filter(Boolean);
+  const matches = (value: string) => tokens.every((token) => normalize(value).includes(token));
+  const results = [...tools, ...navigation]
+    .filter((item: NavigationItem) => (!item.advanced || preferences.mode === "advanced") && matches(`${item.label} ${item.description}`))
+    .sort((left, right) => Number(normalize(right.label).startsWith(term)) - Number(normalize(left.label).startsWith(term)));
+  const guides = term.length < 2 ? [] : helpTopics
+    .filter((item) => matches(`${item.title} ${item.description} ${item.keywords.join(" ")}`)).slice(0, 3);
+  const snapshot = workspaceSearch?.generation === generation && workspaceSearch?.query === query ? workspaceSearch : undefined;
+  const workspaceResults = snapshot?.results ?? [];
+  const isSearching = open && generation !== null && term.length >= 2 && !snapshot;
+
+  function changeOpen(next: boolean) {
+    if (next) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    else {
+      setQuery("");
+      setWorkspaceSearch(undefined);
+    }
+    setOpen(next);
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen((value) => !value);
-      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      if (!event.repeat) changeOpen(!open);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open]);
 
   useEffect(() => {
-    if (!open || query.trim().length < 2) {
-      setWorkspaceResults([]);
-      setIsSearching(false);
-      return;
-    }
+    if (!open || generation === null || term.length < 2) return;
     let active = true;
-    setIsSearching(true);
+    const canApply = () => {
+      const session = SessionOperationManager.current();
+      return active && !session.suspended && session.generation === generation;
+    };
     const timer = window.setTimeout(() => {
-      void GlobalSearchService.search(query).then((result) => {
-        if (active) setWorkspaceResults(result);
-      }).catch(() => active && setWorkspaceResults([])).finally(() => active && setIsSearching(false));
+      void GlobalSearchService.search(query).then((results) => {
+        if (canApply()) setWorkspaceSearch({ generation, query, results });
+      }).catch(() => {
+        if (canApply()) setWorkspaceSearch({ generation, query, results: [], failed: true });
+      });
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [open, query]);
+  }, [generation, open, query, term]);
+
+  function openHelp(id?: string) {
+    changeOpen(false);
+    window.dispatchEvent(new CustomEvent("studyai:open-help", { detail: { id } }));
+  }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        setOpen(value);
-        if (!value) setQuery("");
-      }}
-    >
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <button
-          className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg border border-transparent px-2 text-sm text-muted-foreground transition-colors hover:border-border hover:bg-muted sm:w-72 sm:px-3"
-          aria-label="Pesquisar no workspace"
-        >
+        <button ref={trigger} type="button" className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted sm:w-72 sm:px-3" aria-label="Pesquisar no workspace">
           <Search className="size-[18px] shrink-0" aria-hidden="true" />
-          <span className="hidden truncate sm:block">
-            Pesquisar no workspace...
-          </span>
-          <kbd className="ml-auto hidden shrink-0 whitespace-nowrap rounded border bg-card px-1.5 py-0.5 text-xs sm:block">
-            Ctrl K
-          </kbd>
+          <span className="hidden truncate sm:block">Pesquisar no workspace</span>
+          <kbd className="ml-auto hidden shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs sm:block">Ctrl K</kbd>
         </button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogTitle>Pesquisa Global</DialogTitle>
-        <DialogDescription>
-          Encontre materiais, conteúdos gerados, exercícios do Lab, notas, flashcards, quizzes, conceitos, salas e comentários.
-        </DialogDescription>
-        <Input
-          aria-label="Pesquisar páginas"
-          placeholder="Pesquisar em todo o StudyAI..."
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowDown") return;
+      <DialogContent
+        className="gap-2 bg-background pr-5"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          input.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          (previousFocus.current?.isConnected && previousFocus.current !== document.body ? previousFocus.current : trigger.current)?.focus();
+        }}
+        onKeyDown={(event) => {
+          const items = Array.from(list.current?.querySelectorAll<HTMLElement>("[data-command-item]") ?? []);
+          if (event.key === "Enter" && event.target === input.current && term && items.length) {
             event.preventDefault();
-            document.querySelector<HTMLElement>("[data-command-item]")?.focus();
-          }}
-        />
-        <div className="space-y-1" aria-live="polite">
-          {commands.length > 0 && <p className="type-eyebrow px-3 pt-1">Ações rápidas</p>}
-          {commands.map(({ href, title, description, icon: Icon }) => (
-            <Link key={title} data-command-item href={href} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-lg p-3 hover:bg-accent focus:bg-accent">
-              <Icon className="size-5 text-muted-foreground" /><div className="flex-1"><p className="text-sm font-medium">{title}</p><p className="text-xs text-muted-foreground">{description}</p></div><ArrowUpRight className="size-4 text-muted-foreground" />
-            </Link>
-          ))}
-          {results.length > 0 && <p className="type-eyebrow px-3 pt-3">Páginas</p>}
+            items[0].click();
+            return;
+          }
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          const index = items.indexOf(document.activeElement as HTMLElement);
+          if (index < 0 && event.target !== input.current) return;
+          event.preventDefault();
+          const next = index + (event.key === "ArrowDown" ? 1 : -1);
+          if (next < 0) (index < 0 ? items.at(-1) : input.current)?.focus();
+          else (items[next] ?? input.current)?.focus();
+        }}
+      >
+        <DialogTitle className="pr-10">Pesquisa Global</DialogTitle>
+        <DialogDescription>Encontre páginas, ferramentas e materiais desta sessão.</DialogDescription>
+        <Input ref={input} aria-label="Pesquisar páginas" placeholder="Ex.: Professor, revisão ou nome do material" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <div ref={list} className="max-h-[min(52dvh,28rem)] min-w-0 overflow-y-auto pr-1">
+          {results.length > 0 && <p className={sectionClass}>{term ? "Páginas e ferramentas" : "Ações rápidas"}</p>}
           {results.map(({ href, label, description, icon: Icon }) => (
-            <Link
-              key={href}
-              data-command-item
-              href={href}
-              onClick={(event) => {
-                event.preventDefault();
-                setOpen(false);
-                router.push(href);
-              }}
-              className="flex items-center gap-3 rounded-lg p-3 hover:bg-accent"
-            >
-              <Icon className="size-5 text-muted-foreground" />
-              <div className="flex-1">
-                <p className="text-sm font-medium">{label}</p>
-                <p className="text-xs text-muted-foreground">{description}</p>
-              </div>
-              <ArrowUpRight className="size-4 text-muted-foreground" />
+            <Fragment key={href}>
+              {!term && href === "/" && <p className={sectionClass}>Páginas</p>}
+              <Link data-command-item href={href} onNavigate={() => changeOpen(false)} className={itemClass}>
+                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-xs text-muted-foreground">{description}</span></span>
+              </Link>
+            </Fragment>
+          ))}
+          {(guides.length > 0 || !term) && <p className={sectionClass}>Ajuda</p>}
+          {!term && <button data-command-item type="button" onClick={() => openHelp()} className={itemClass}><CircleHelp className="size-4" aria-hidden="true" />Central de Ajuda</button>}
+          {guides.map((guide) => (
+            <button key={guide.id} data-command-item type="button" onClick={() => openHelp(guide.id)} className={itemClass}>
+              <CircleHelp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="min-w-0"><span className="block text-sm font-medium">{guide.title}</span><span className="block text-xs text-muted-foreground">{guide.description}</span></span>
+            </button>
+          ))}
+          {workspaceResults.length > 0 && <p className={sectionClass}>Resultados do workspace</p>}
+          {workspaceResults.map((result) => (
+            <Link key={`${result.category}:${result.id}`} data-command-item href={result.href} onNavigate={() => changeOpen(false)} className={itemClass}>
+              <span className="min-w-0"><span className="block truncate text-sm font-medium">{result.title}</span><span className="block truncate text-xs text-muted-foreground">{categoryLabels[result.category]}{result.preview ? ` · ${result.preview}` : ""}</span></span>
             </Link>
           ))}
-          {guides.length > 0 && <p className="type-eyebrow px-3 pt-3">Ajuda</p>}
-          {guides.map((guide) => <button key={guide.id} data-command-item type="button" onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent("studyai:open-help", { detail: { id: guide.id } })); }} className="flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-accent focus:bg-accent"><CircleHelp className="size-5 text-muted-foreground" /><span className="flex-1"><span className="block text-sm font-medium">{guide.title}</span><span className="block text-xs text-muted-foreground">{guide.description}</span></span><ArrowUpRight className="size-4 text-muted-foreground" /></button>)}
-          {workspaceResults.length > 0 && <p className="type-eyebrow px-3 pt-3">Conhecimento encontrado</p>}
-          {workspaceResults.map((result) => {
-            const category = { material: [FileText, "Material"], note: [NotebookPen, "Nota"], summary: [Sparkles, "Resumo"], flashcard: [BrainCircuit, "Flashcard"], quiz: [BookOpen, "Quiz"], concept: [Network, "Conceito"], knowledge: [Network, "Relação"], room: [UsersRound, "Sala"], comment: [MessageSquare, "Comentário"] }[result.category] as [typeof FileText, string];
-            const Icon = category[0];
-            return (
-            <Link
-              key={`${result.category}:${result.id}`}
-              data-command-item
-              href={result.href}
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-3 rounded-lg p-3 hover:bg-accent"
-            >
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{result.title}</p><p className="line-clamp-1 text-xs text-muted-foreground">{category[1]} · {result.preview || `${Math.round(result.score)}% de correspondência`}</p></div>
-              <ArrowUpRight className="size-4 text-muted-foreground" />
-            </Link>
-          );})}
-          {isSearching && <p className="py-6 text-center text-sm text-muted-foreground">Pesquisando em todo o workspace…</p>}
-          {!isSearching && results.length === 0 && workspaceResults.length === 0 && commands.length === 0 && guides.length === 0 && (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Nenhuma página encontrada. Tente “Biblioteca”.
-            </p>
+          {isSearching && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Pesquisando no workspace…</p>}
+          {snapshot?.failed && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Não foi possível pesquisar materiais. Páginas e ferramentas continuam disponíveis.</p>}
+          {!isSearching && !snapshot?.failed && results.length + workspaceResults.length + guides.length === 0 && (
+            <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Nenhum resultado. Tente outro termo ou pesquise por “Biblioteca”.</p>
           )}
         </div>
       </DialogContent>

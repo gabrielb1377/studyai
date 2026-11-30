@@ -34,7 +34,7 @@ import type { TeacherAudioLessonPreferences, RateOption } from "@/features/teach
 import { ConnectivityService, isLikelyNetworkError } from "@/features/platform/ConnectivityService";
 import { useConnectivity } from "@/features/platform/useConnectivity";
 
-export function TutorWorkspace({ compact = false, instanceId, studyId }: { compact?: boolean; instanceId?: string; studyId?: string } = {}) {
+export function TutorWorkspace({ compact = false, instanceId, studyId, requestedMode }: { compact?: boolean; instanceId?: string; studyId?: string; requestedMode?: "tutor" | "teacher" } = {}) {
   const auth = useAuth();
   const { isOnline } = useConnectivity();
   const {
@@ -84,8 +84,8 @@ export function TutorWorkspace({ compact = false, instanceId, studyId }: { compa
   }, [compact, auth.isLoading, auth.session?.user.id, ready, studyId, createConversation]);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("modo") === "professor") setTeacherMode("teacher");
-  }, [setTeacherMode]);
+    if (requestedMode) setTeacherMode(requestedMode);
+  }, [requestedMode, setTeacherMode]);
 
   const startNewConversation = () => {
     createConversation();
@@ -243,13 +243,12 @@ export function TutorWorkspace({ compact = false, instanceId, studyId }: { compa
         onRenameConversation={openRename}
         onDeleteConversation={deleteConversation}
       />
-      <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border bg-card/45 p-3 shadow-[var(--shadow-card)] sm:p-4">
+      <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-card p-3 sm:p-4">
         <div className="mb-4 flex min-w-0 flex-col items-start gap-3 px-1 sm:flex-row sm:items-center">
           <div className="min-w-0 w-full sm:flex-1">
             <h2 className="text-lg font-semibold tracking-tight">
               {activeConversation?.title ?? "Nova conversa"}
             </h2>
-            <p className="text-sm text-muted-foreground">{teacher.mode === "teacher" ? "Professor IA · Aula adaptada ao seu progresso" : "Tutor IA · Conversas salvas neste navegador"}</p>
             {context && (
               <p className="mt-1 text-xs font-medium text-primary">
                 Utilizando contexto do tema atual
