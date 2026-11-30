@@ -155,7 +155,15 @@ function statistics(): AIProviderStatistics {
 export const ProviderManager = {
   async generate(request: AIManagerRequest): Promise<AIResponse> {
     const preferred = request.provider ?? "gemini";
-    const authorized = await authorizedProvider(request, preferred);
+    const authorized = await authorizedProvider(request, preferred).catch(async (error: unknown) => {
+      await settle(request, {
+        outcome: request.signal?.aborted ? "cancelled" : "failed",
+        provider: request.fallbackConsent?.provider ?? preferred,
+        model: request.fallbackConsent?.model,
+        providerContacted: false,
+      });
+      throw error;
+    });
     const attemptedProviders: AIProviderId[] = authorized.fallback ? [preferred, authorized.provider] : [preferred];
 
     const execute = async (): Promise<AIResponse> => {
@@ -175,7 +183,7 @@ export const ProviderManager = {
       const effectiveSystemPrompt = resolveEffectiveSystemPrompt(request.systemPrompt);
       const requestWithSystem = { ...request, systemPrompt: effectiveSystemPrompt };
       const cacheKey = AIResponseCache.keyFor(requestWithSystem, providerId, selectedModel);
-      const cached = AIResponseCache.get(cacheKey);
+      const cached = request.skipResponseCache ? undefined : AIResponseCache.get(cacheKey);
       if (cached) {
         await settle(request, {
           outcome: "cached",
@@ -238,7 +246,7 @@ export const ProviderManager = {
             routing: request.routingDecision,
           },
         };
-        if (!request.validateResponse || request.validateResponse(response.text)) {
+        if (!request.skipResponseCache && (!request.validateResponse || request.validateResponse(response.text))) {
           AIResponseCache.set(cacheKey, response);
         }
         return response;
@@ -265,7 +273,7 @@ export const ProviderManager = {
       return await requireFallbackConsent(request, preferred, measured.error);
     };
 
-    if (!authorized.fallback || !request.requestOwner || !request.requestId) return execute();
+    if (!authorized.fallback || request.skipResponseCache || !request.requestOwner || !request.requestId) return execute();
     const key = `${request.requestOwner}:${request.requestId}:${authorized.provider}`;
     const now = Date.now();
     for (const [attemptKey, attempt] of fallbackAttempts) {
@@ -295,7 +303,7 @@ export const ProviderManager = {
       const effectiveSystemPrompt = resolveEffectiveSystemPrompt(request.systemPrompt);
       const requestWithSystem = { ...request, systemPrompt: effectiveSystemPrompt };
       const cacheKey = AIResponseCache.keyFor(requestWithSystem, providerId, selectedModel);
-      const cached = AIResponseCache.get(cacheKey);
+      const cached = request.skipResponseCache ? undefined : AIResponseCache.get(cacheKey);
       if (cached) {
         await settle(request, {
           outcome: "cached",
@@ -341,7 +349,7 @@ export const ProviderManager = {
               ...event.response,
               execution: { attemptedProviders, fallbackUsed: fallback, latencyMs, routing: request.routingDecision },
             };
-            if (!request.validateResponse || request.validateResponse(response.text)) {
+            if (!request.skipResponseCache && (!request.validateResponse || request.validateResponse(response.text))) {
               AIResponseCache.set(cacheKey, response);
             }
             const tokens = response.usage?.totalTokens ?? TokenCounter.messages(request.history) + TokenCounter.estimate(request.message) + TokenCounter.estimate(response.text);
@@ -368,7 +376,7 @@ export const ProviderManager = {
           }
           const latencyMs = Math.round(performance.now() - startedAt);
           const completed = { ...response, execution: { attemptedProviders, fallbackUsed: fallback, latencyMs, routing: request.routingDecision } };
-          if (!request.validateResponse || request.validateResponse(completed.text)) {
+          if (!request.skipResponseCache && (!request.validateResponse || request.validateResponse(completed.text))) {
             AIResponseCache.set(cacheKey, completed);
           }
           const tokens = response.usage?.totalTokens ?? TokenCounter.messages(request.history) + TokenCounter.estimate(request.message) + TokenCounter.estimate(response.text);

@@ -39,6 +39,7 @@ export type TutorMessage = {
     chunkTokens?: number;
     routingSelection?: "manual" | "automatic";
     routingReason?: string;
+    adaptiveReason?: string;
     maxOutputTokens?: number;
     contextLimited?: boolean;
   };

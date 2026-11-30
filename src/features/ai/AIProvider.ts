@@ -68,6 +68,7 @@ export type AIRequest = {
   model?: string;
   signal?: AbortSignal;
   stream?: boolean;
+  requireCompleteStream?: boolean;
   maxOutputTokens?: number;
   timeoutMs?: number;
   apiKey?: string;
@@ -169,6 +170,8 @@ export type AIManagerRequest = AIRequest & {
   skill?: AISkillIdentity;
   /** Predicado server-side opcional: quando retorna false, impede gravação de saída inválida no AIResponseCache. */
   validateResponse?: (text: string) => boolean;
+  /** Server-only. Structured skill results are cached after validation by the executor. */
+  skipResponseCache?: boolean;
   fallbackPolicy?: "consent";
   fallbackConsent?: AIFallbackConsent;
   task?: AITaskDescription;

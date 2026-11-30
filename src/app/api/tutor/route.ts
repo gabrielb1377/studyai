@@ -22,6 +22,7 @@ import type { TeacherRequest } from "@/features/teacher/types";
 import { isTeacherRequest } from "@/features/teacher/teacher-validation";
 import { withAIQuota } from "@/server/ai/QuotaMiddleware";
 import { AIRouter } from "@/features/ai/AIRouter";
+import { isTutorAdaptation, prepareTutorSkill, type TutorAdaptation } from "@/server/ai/TutorSkillExecution";
 
 export const runtime = "nodejs";
 
@@ -38,6 +39,7 @@ type TutorRequest = {
   teaching?: TeacherRequest;
   requestId: string;
   fallbackConsent?: AIFallbackConsent;
+  adaptation?: TutorAdaptation;
 };
 
 function isFallbackConsent(value: unknown, requestId: string) : value is AIFallbackConsent {
@@ -57,6 +59,7 @@ function isTutorRequest(value: unknown): value is TutorRequest {
   return typeof request.message === "string" && request.message.trim().length > 0 &&
     typeof request.requestId === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(request.requestId) &&
     isFallbackConsent(request.fallbackConsent, request.requestId) &&
+    isTutorAdaptation(request.adaptation) &&
     (request.model === undefined || (typeof request.model === "string" && request.model.trim().length > 0)) &&
     isAIModelPreferences(request.models) &&
     (request.mode === undefined || isAISelectionMode(request.mode)) &&
@@ -107,10 +110,14 @@ export async function POST(request: Request) {
     try {
       if (body.stream) {
         const encoder = new TextEncoder();
+        const cancellation = new AbortController();
+        const signal = AbortSignal.any([request.signal, cancellation.signal]);
         const stream = new ReadableStream<Uint8Array>({
+          cancel() { cancellation.abort(); },
           async start(controller) {
             try {
-              for await (const event of AIService.stream({ ...aiRequest, fallbackPolicy: "consent" })) {
+              for await (const event of AIService.stream({ ...aiRequest, signal, fallbackPolicy: "consent" })) {
+                if (signal.aborted) break;
                 const payload = event.type === "done"
                   ? {
                       ...event,
@@ -134,9 +141,9 @@ export async function POST(request: Request) {
               }
             } catch (error) {
               const normalized = normalizeAIError(error, "Erro inesperado ao consultar o Tutor IA.");
-              controller.enqueue(encoder.encode(`${JSON.stringify({ type: "error", ...normalized.body })}\n`));
+              if (!signal.aborted) controller.enqueue(encoder.encode(`${JSON.stringify({ type: "error", ...normalized.body })}\n`));
             } finally {
-              controller.close();
+              if (!cancellation.signal.aborted) controller.close();
             }
           },
         });
@@ -147,7 +154,7 @@ export async function POST(request: Request) {
           },
         });
       }
-      const response = await AIService.generate({ ...aiRequest, fallbackPolicy: "consent" });
+      const response = await AIService.generate({ ...aiRequest, signal: request.signal, fallbackPolicy: "consent" });
       const outputTokens = response.usage?.outputTokens ?? TokenCounter.estimate(response.text);
       return NextResponse.json({
         ...response,
@@ -172,5 +179,6 @@ export async function POST(request: Request) {
     message: prompt.message,
     task,
     routingPolicy: "smart",
+    executeSkill: prepareTutorSkill(body, request.signal),
   });
 }

@@ -10,14 +10,15 @@ import { TutorContextService } from "../services/TutorContextService";
 
 export function useTutorContext(studyId?: string) {
   const auth = useAuth();
-  const [context, setContext] = useState<TutorStudyContext | null>(null);
+  const [snapshot, setSnapshot] = useState<{ context: TutorStudyContext | null; generation: number; studyId?: string } | null>(null);
   const requestVersion = useRef(0);
+  const session = SessionOperationManager.current();
 
   useEffect(() => {
     let active = true;
     const version = ++requestVersion.current;
     const session = SessionOperationManager.current();
-    setContext(null);
+    setSnapshot(null);
     if (auth.isLoading || session.suspended || !session.userId) {
       return () => {
         active = false;
@@ -35,7 +36,7 @@ export function useTutorContext(studyId?: string) {
         current.userId === session.userId &&
         current.generation === session.generation
       ) {
-        setContext(next);
+        setSnapshot({ context: next, generation: session.generation, studyId });
       }
     };
     const handleReload = () => { void reload(); };
@@ -59,7 +60,8 @@ export function useTutorContext(studyId?: string) {
       window.removeEventListener(ERROR_NOTEBOOK_UPDATED_EVENT, handleReload);
       window.removeEventListener(LONG_TERM_MEMORY_UPDATED_EVENT, handleReload);
     };
-  }, [auth.isLoading, auth.session?.user.id, studyId]);
+  }, [auth.isLoading, auth.session?.user.id, session.generation, studyId]);
 
-  return context;
+  return !auth.isLoading && !session.suspended &&
+    snapshot?.generation === session.generation && snapshot.studyId === studyId ? snapshot.context : null;
 }

@@ -108,6 +108,7 @@ export function TutorMessage({
             {message.metadata.chunkTokens !== undefined ? ` · Chunks ${message.metadata.chunkTokens}` : ""}
             {message.metadata.routingSelection ? ` · escolha ${message.metadata.routingSelection === "automatic" ? "automática" : "manual"}` : ""}
             {message.metadata.routingReason ? ` · ${message.metadata.routingReason}` : ""}
+            {message.metadata.adaptiveReason ? ` · ${message.metadata.adaptiveReason}` : ""}
             {message.metadata.maxOutputTokens !== undefined ? ` · Limite de saída ${message.metadata.maxOutputTokens}` : ""}
             {message.metadata.contextLimited ? " · contexto reduzido aos trechos mais relevantes" : ""}
             {message.metadata.cached ? " · cache" : ""}

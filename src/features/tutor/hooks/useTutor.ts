@@ -22,6 +22,8 @@ import { LongTermMemoryStorage } from "@/features/learning/memory/LongTermMemory
 import { MemoryRetrievalEngine } from "@/features/learning/memory/MemoryRetrievalEngine";
 import { ErrorNotebookStorage } from "@/features/learning/errors/ErrorNotebookStorage";
 import { ConnectivityService, isLikelyNetworkError } from "@/features/platform/ConnectivityService";
+import { isSkillsEnabled } from "@/features/ai/skills/config";
+import type { TutorAdaptation } from "@/server/ai/TutorSkillExecution";
 
 const TUTOR_OFFLINE_ERROR =
   "Sem conexão com a internet. A geração de respostas do Tutor IA está indisponível offline; suas conversas e materiais salvos continuam acessíveis para consulta.";
@@ -40,6 +42,7 @@ type PendingFallback = {
   context?: TutorStudyContext | null;
   chunks: readonly RetrievedChunk[];
   teaching?: TeacherRequest;
+  adaptation?: TutorAdaptation;
 };
 
 export function useTutor(instanceId?: string, studyId?: string) {
@@ -160,6 +163,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
     let streamedText = "";
     let requestContext: TutorStudyContext | null | undefined = context;
     let requestChunks: readonly RetrievedChunk[] = [];
+    let adaptation: TutorAdaptation | undefined;
     try {
       const discipline = conversation.discipline;
       const query = options?.teaching?.selection?.text ?? nextContent;
@@ -198,20 +202,28 @@ export function useTutor(instanceId?: string, studyId?: string) {
           }
         : requestContext;
       requestContext = contextualized;
-      if (requestContext) {
+      if (requestContext || isSkillsEnabled()) {
         const [memoryState, rawErrors] = await Promise.all([
           LongTermMemoryStorage.load(),
-          ErrorNotebookStorage.load(),
+          requestContext ? ErrorNotebookStorage.load() : Promise.resolve([]),
         ]);
         sessionOperation.assertCurrent();
-        const memory = MemoryRetrievalEngine.selectForTutor({
-          state: memoryState,
-          errorEntries: rawErrors,
-          studyId: discipline ? undefined : requestContext.studyId,
-          subject: requestContext.subject,
-          query,
-        });
-        requestContext = { ...requestContext, memory };
+        if (requestContext) {
+          const memory = MemoryRetrievalEngine.selectForTutor({
+            state: memoryState,
+            errorEntries: rawErrors,
+            studyId: discipline ? undefined : requestContext.studyId,
+            subject: requestContext.subject,
+            query,
+          });
+          requestContext = { ...requestContext, memory };
+        }
+        if (isSkillsEnabled()) {
+          adaptation = {
+            enabled: memoryState.settings.adaptivePersonalizationEnabled !== false,
+            level: memoryState.settings.enabled ? memoryState.settings.explanationLevel : undefined,
+          };
+        }
       }
       requestChunks = retrieval.chunks;
       const response = await TutorService.requestReply(
@@ -236,6 +248,9 @@ export function useTutor(instanceId?: string, studyId?: string) {
           },
           teaching: options?.teaching,
           requestId,
+          sessionOwner: sessionOperation.userId,
+          signal: sessionOperation.signal,
+          adaptation,
         },
       );
       sessionOperation.assertCurrent();
@@ -273,6 +288,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
           context: requestContext,
           chunks: requestChunks,
           teaching: options?.teaching,
+          adaptation,
         });
         setError(null);
       } else if (isLikelyNetworkError(requestError)) {
@@ -342,6 +358,9 @@ export function useTutor(instanceId?: string, studyId?: string) {
             model: alternative.model,
           },
           teaching: pending.teaching,
+          adaptation: pending.adaptation,
+          sessionOwner: sessionOperation.userId,
+          signal: sessionOperation.signal,
         },
       );
       sessionOperation.assertCurrent();

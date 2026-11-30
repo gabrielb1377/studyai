@@ -60,7 +60,8 @@ export function validateTutorBeginnerOutput(outputStr: string): SkillValidationR
     errors.push("A propriedade 'definedTerms' deve definir ao menos um termo antes de utilizá-lo.");
   } else {
     parsed.definedTerms.forEach((item, idx) => {
-      if (!item?.term || !item?.definition) {
+      if (typeof item?.term !== "string" || !item.term.trim() ||
+          typeof item.definition !== "string" || !item.definition.trim()) {
         errors.push(`Termo ${idx + 1} deve conter 'term' e 'definition' não vazios.`);
       }
     });
@@ -70,6 +71,8 @@ export function validateTutorBeginnerOutput(outputStr: string): SkillValidationR
     errors.push("A propriedade 'shortSteps' deve conter ao menos um passo curto.");
   } else if (parsed.shortSteps.length > 5) {
     errors.push(`A propriedade 'shortSteps' deve manter no máximo 5 passos curtos (recebido ${parsed.shortSteps.length}).`);
+  } else if (parsed.shortSteps.some((step) => typeof step !== "string" || !step.trim())) {
+    errors.push("Cada passo deve ser um texto não vazio.");
   }
 
   if (!parsed.concreteExample || typeof parsed.concreteExample !== "string" || !parsed.concreteExample.trim()) {
@@ -80,7 +83,8 @@ export function validateTutorBeginnerOutput(outputStr: string): SkillValidationR
     errors.push("A propriedade 'comprehensionCheck' deve conter uma pergunta de checagem de compreensão.");
   }
 
-  if (!Array.isArray(parsed.sourceRefs)) {
+  if (!Array.isArray(parsed.sourceRefs) ||
+      parsed.sourceRefs.some((ref) => typeof ref !== "string" || !ref.trim())) {
     errors.push("A propriedade 'sourceRefs' deve ser uma lista de referências (ou ['sem apoio no material']).");
   }
 

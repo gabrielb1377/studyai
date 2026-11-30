@@ -103,7 +103,7 @@ export interface AdaptiveSelectionInput {
   >;
   readonly manualPreference?: AdaptiveManualPreference;
   readonly study?: Pick<StudyRecord, "studyId" | "title" | "subject" | "progress">;
-  readonly knowledge?: KnowledgeScore;
+  readonly knowledge?: KnowledgeScore | Pick<KnowledgeScore, "knowledge" | "mastery" | "classification">;
   readonly difficultyItem?: DifficultyMapItem;
   readonly priority?: StudyPriority;
   readonly observedPerformance?: AdaptiveObservedPerformance;

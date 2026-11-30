@@ -26,7 +26,7 @@ let lastWorkingModel: string | undefined;
 
 type GeminiContent = { role: "model" | "user"; parts: Array<{ text: string }> };
 type GeminiResponse = {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
   error?: { message?: string };
   usageMetadata?: {
     promptTokenCount?: number;
@@ -185,7 +185,7 @@ export const GeminiProvider: AIProvider = {
     }
   },
 
-  async generate({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok }): Promise<AIResponse> {
+  async generate({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok, requireCompleteStream }): Promise<AIResponse> {
     const apiKey = strictByok
       ? apiKeyOverride?.trim()
       : (apiKeyOverride?.trim() || process.env.GEMINI_API_KEY?.trim());
@@ -230,7 +230,7 @@ export const GeminiProvider: AIProvider = {
             generationConfig: { maxOutputTokens: outputLimit },
           }),
           cache: "no-store",
-        }, requestSignal, model?.trim() ? MAX_ATTEMPTS : 1);
+        }, requestSignal, !requireCompleteStream && model?.trim() ? MAX_ATTEMPTS : 1);
         data = await response.json().catch(() => null) as GeminiResponse | null;
         if (response.ok) {
           lastWorkingModel = candidate.name;
@@ -254,6 +254,9 @@ export const GeminiProvider: AIProvider = {
       if (!text) {
         throw new AIError("O provedor retornou uma resposta vazia.", "INVALID_RESPONSE", 502, this.id);
       }
+      if (requireCompleteStream && data?.candidates?.[0]?.finishReason !== "STOP") {
+        throw new AIError("O Gemini interrompeu a resposta antes da conclusão.", "INVALID_RESPONSE", 502, this.id);
+      }
       return {
         provider: this.id,
         model: activeModel.name,
@@ -276,7 +279,7 @@ export const GeminiProvider: AIProvider = {
     }
   },
 
-  async *stream({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok }): AsyncGenerator<AIStreamEvent> {
+  async *stream({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok, requireCompleteStream }): AsyncGenerator<AIStreamEvent> {
     const apiKey = strictByok
       ? apiKeyOverride?.trim()
       : (apiKeyOverride?.trim() || process.env.GEMINI_API_KEY?.trim());
@@ -312,7 +315,7 @@ export const GeminiProvider: AIProvider = {
           generationConfig: { maxOutputTokens: outputLimit },
         }),
         cache: "no-store",
-      }, requestSignal);
+      }, requestSignal, requireCompleteStream ? 1 : MAX_ATTEMPTS);
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => null) as GeminiResponse | null;
         throw new AIError(data?.error?.message ?? "O Gemini não conseguiu iniciar o streaming.", "PROVIDER_ERROR", response.status || 502, this.id);
@@ -321,16 +324,22 @@ export const GeminiProvider: AIProvider = {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let completed = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, "\n");
         const events = buffer.split("\n\n");
         buffer = events.pop() ?? "";
+        if (requireCompleteStream && buffer.length > 128_000) {
+          throw new AIError("O Gemini enviou um fragmento acima do limite.", "INVALID_RESPONSE", 502, this.id);
+        }
         for (const event of events) {
           const payload = event.split("\n").find((line) => line.startsWith("data:"))?.slice(5).trim();
           if (!payload) continue;
           const data = JSON.parse(payload) as GeminiResponse;
+          completed ||= data.candidates?.[0]?.finishReason === "STOP";
           const delta = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
           if (delta) {
             text += delta;
@@ -348,6 +357,9 @@ export const GeminiProvider: AIProvider = {
         }
       }
       if (!text.trim()) throw new AIError("O Gemini retornou uma resposta vazia.", "INVALID_RESPONSE", 502, this.id);
+      if (requireCompleteStream && !completed) {
+        throw new AIError("O Gemini interrompeu a resposta antes da conclusão.", "INVALID_RESPONSE", 502, this.id);
+      }
       yield { type: "done", response: { provider: this.id, model: activeModel.name, text: text.trim(), usage } };
     } catch (error) {
       if (error instanceof AIError) throw error;

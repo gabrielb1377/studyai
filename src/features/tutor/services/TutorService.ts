@@ -4,6 +4,7 @@ import type { RetrievedChunk } from "@/features/retrieval/RetrievalTypes";
 import { AIClient } from "@/features/ai/AIClient";
 import type { AIFallbackConsent, AIProviderId } from "@/features/ai/AIProvider";
 import type { TeacherRequest } from "@/features/teacher/types";
+import type { TutorAdaptation } from "@/server/ai/TutorSkillExecution";
 import { createTutorId, getMessageText } from "../utils/message-utils";
 
 type TutorApiResponse = {
@@ -15,6 +16,7 @@ type TutorApiResponse = {
   execution?: {
     cached?: boolean;
     fallbackUsed?: boolean;
+    adaptiveReason?: string;
     routing?: {
       selection?: "manual" | "automatic";
       reason?: string;
@@ -114,6 +116,8 @@ export const TutorService = {
       fallbackConsent?: AIFallbackConsent;
       provider?: AIProviderId;
       model?: string;
+      adaptation?: TutorAdaptation;
+      sessionOwner?: string | null;
     },
   ): Promise<{ model: string; text: string; provider?: string; metadata?: TutorMessage["metadata"] }> {
     const payload = {
@@ -129,17 +133,21 @@ export const TutorService = {
       fallbackConsent: options?.fallbackConsent,
       provider: options?.provider,
       model: options?.model,
+      adaptation: options?.adaptation,
     };
+    const headers = options?.sessionOwner ? { "x-studyai-session-user": options.sessionOwner } : undefined;
     const data = options?.onDelta
       ? await AIClient.stream<TutorApiResponse>("/api/tutor", payload, {
           onDelta: options.onDelta,
           signal: options.signal,
+          headers,
           fallbackMessage: "Não foi possível obter uma resposta do Tutor IA.",
         })
       : await AIClient.request<TutorApiResponse>(
       "/api/tutor",
       payload,
       "Não foi possível obter uma resposta do Tutor IA.",
+      { signal: options?.signal, headers },
     );
     if (!data.text) throw new TutorRequestError("O provider retornou uma resposta vazia.");
     return {
@@ -154,6 +162,7 @@ export const TutorService = {
         fallbackUsed: data.execution?.fallbackUsed,
         routingSelection: data.execution?.routing?.selection,
         routingReason: data.execution?.routing?.reason,
+        adaptiveReason: data.execution?.adaptiveReason,
         maxOutputTokens: data.execution?.routing?.maxOutputTokens,
       },
     };

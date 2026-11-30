@@ -6,14 +6,14 @@ import { TokenCounter } from "../TokenCounter";
 
 type ModelsResponse = { data?: Array<{ id?: string; created?: number; context_length?: number; active?: boolean }> };
 type ChatResponse = {
-  choices?: Array<{ message?: { content?: string } }>;
+  choices?: Array<{ message?: { content?: string }; finish_reason?: string | null }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   error?: { message?: string };
   model?: string;
 };
 
 type ChatStreamResponse = {
-  choices?: Array<{ delta?: { content?: string } }>;
+  choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
   usage?: ChatResponse["usage"];
   model?: string;
   error?: { message?: string };
@@ -133,7 +133,7 @@ export function createOpenAICompatibleProvider({
         return { provider: id, available: false, latencyMs: 0, models: [], endpoint, error: error instanceof Error ? error.message : `${name} indisponível.` };
       }
     },
-    async generate({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok }): Promise<AIResponse> {
+    async generate({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok, requireCompleteStream }): Promise<AIResponse> {
       const key = strictByok
         ? apiKeyOverride?.trim()
         : (apiKeyOverride?.trim() || apiKey()?.trim());
@@ -166,6 +166,9 @@ export function createOpenAICompatibleProvider({
         if (!response.ok) throw new AIError(data?.error?.message ?? `${name} não conseguiu responder.`, "PROVIDER_ERROR", response.status, id);
         const text = data?.choices?.[0]?.message?.content?.trim();
         if (!text) throw new AIError(`${name} retornou uma resposta vazia.`, "INVALID_RESPONSE", 502, id);
+        if (requireCompleteStream && data?.choices?.[0]?.finish_reason !== "stop") {
+          throw new AIError(`${name} interrompeu a resposta antes da conclusão.`, "INVALID_RESPONSE", 502, id);
+        }
         return {
           provider: id,
           model: data?.model ?? selectedModel,
@@ -176,7 +179,7 @@ export function createOpenAICompatibleProvider({
         throw providerConnectionError(error, id, name);
       }
     },
-    async *stream({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok }): AsyncGenerator<AIStreamEvent> {
+    async *stream({ history, message, systemPrompt, model, signal, maxOutputTokens, timeoutMs, apiKey: apiKeyOverride, strictByok, requireCompleteStream }): AsyncGenerator<AIStreamEvent> {
       const key = strictByok
         ? apiKeyOverride?.trim()
         : (apiKeyOverride?.trim() || apiKey()?.trim());
@@ -216,18 +219,23 @@ export function createOpenAICompatibleProvider({
         let text = "";
         let usage: AIResponse["usage"];
         let responseModel = selectedModel;
+        let completed = false;
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
           buffer = lines.pop() ?? "";
+          if (requireCompleteStream && buffer.length > 128_000) {
+            throw new AIError(`${name} enviou um fragmento acima do limite.`, "INVALID_RESPONSE", 502, id);
+          }
           for (const line of lines) {
             if (!line.startsWith("data:")) continue;
             const payload = line.slice(5).trim();
             if (!payload || payload === "[DONE]") continue;
             const data = JSON.parse(payload) as ChatStreamResponse;
             if (data.error?.message) throw new AIError(data.error.message, "PROVIDER_ERROR", 502, id);
+            completed ||= data.choices?.[0]?.finish_reason === "stop";
             responseModel = data.model ?? responseModel;
             const delta = data.choices?.[0]?.delta?.content ?? "";
             if (delta) {
@@ -246,6 +254,9 @@ export function createOpenAICompatibleProvider({
           }
         }
         if (!text.trim()) throw new AIError(`${name} retornou uma resposta vazia.`, "INVALID_RESPONSE", 502, id);
+        if (requireCompleteStream && !completed) {
+          throw new AIError(`${name} interrompeu a resposta antes da conclusão.`, "INVALID_RESPONSE", 502, id);
+        }
         yield { type: "done", response: { provider: id, model: responseModel, text: text.trim(), usage } };
       } catch (error) {
         throw providerConnectionError(error, id, name);

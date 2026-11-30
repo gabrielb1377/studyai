@@ -6,6 +6,13 @@ import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
 import { AIResponseCache } from "../src/features/ai/AIResponseCache";
+import { AIError } from "../src/features/ai/AIErrors";
+import * as skills from "../src/features/ai/skills";
+import * as adaptive from "../src/features/ai/skills/adaptive/AdaptiveSkillSelector";
+import * as diagrams from "../src/features/diagrams/parse/mermaid";
+import { TUTOR_BEGINNER_FALLBACK_JSON } from "../src/features/ai/skills/foundation/tutorBeginner";
+import type { AIManagerRequest, AIStreamEvent } from "../src/features/ai/AIProvider";
+import type { prepareTutorSkill } from "../src/server/ai/TutorSkillExecution";
 import { ContextCompressor } from "../src/features/ai/ContextCompressor";
 import {
   ACTIVE_RECALL_FIXTURES,
@@ -843,5 +850,149 @@ test.describe("IE-3: PostgreSQL Real Local (Reserva, Reconciliação, Concorrên
       await rt.postgresPool().end().catch(() => undefined);
       await adminPool.end().catch(() => undefined);
     }
+  });
+
+  test("PG-IE3-3: instâncias concorrentes e replay chamam o provedor uma única vez", async () => {
+    test.skip(!hasLocalPg, "Requer PostgreSQL local descartável.");
+    const pg = testRequire("pg") as typeof import("pg");
+    const admin = new pg.Pool({ connectionString: databaseUrl, ssl: false });
+    const first = createPgQuotaRuntime(databaseUrl!);
+    const second = createPgQuotaRuntime(databaseUrl!);
+    const userId = `ie3_replay_${randomUUID()}`;
+    const requestId = randomUUID();
+    let contactCount = 0;
+    const execute = (quotaAdapter: SkillQuotaAdapter) => SkillBudgetExecutor.execute({
+      skillId: "technique.socratic",
+      userId,
+      requestId,
+      useSharedKeys: true,
+      emailVerified: true,
+      skipCache: true,
+      quotaAdapter,
+      inputs: SOCRATIC_FIXTURES.step1Reasoning.inputs,
+      provider: async () => {
+        contactCount += 1;
+        return {
+          provider: "gemini",
+          model: "mock",
+          text: SOCRATIC_FIXTURES.step1Reasoning.simulatedOutput,
+          usage: { inputTokens: 50, outputTokens: 30, totalTokens: 80, source: "provider" },
+        };
+      },
+    });
+    try {
+      await admin.query("INSERT INTO users (id, email, password_hash) VALUES ($1, $2, 'test')",
+        [userId, `${userId}@example.com`]);
+      const outcomes = await Promise.allSettled([execute(first.QuotaService), execute(second.QuotaService)]);
+      expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const replay = outcomes.find((result) => result.status === "rejected");
+      expect(replay?.reason).toBeInstanceOf(AIError);
+      expect(replay?.reason).toMatchObject({ status: 409 });
+      await expect(execute(second.QuotaService)).rejects.toMatchObject({ status: 409 });
+      expect(contactCount).toBe(1);
+      const { rows } = await admin.query(
+        "SELECT reserved_tokens::int, tokens_count::int, requests_count::int FROM usage_quotas WHERE user_id = $1 AND minute_bucket = 0",
+        [userId],
+      );
+      expect(rows).toEqual([{ reserved_tokens: 0, tokens_count: 80, requests_count: 1 }]);
+    } finally {
+      await admin.query("DELETE FROM users WHERE id = $1", [userId]).catch(() => undefined);
+      await Promise.allSettled([first.postgresPool().end(), second.postgresPool().end(), admin.end()]);
+    }
+  });
+});
+
+test.describe("Lote C: execução de skills na rota de conversas", () => {
+  function setup(stream: (request: AIManagerRequest) => AsyncGenerator<AIStreamEvent>) {
+    const reservations: string[] = [];
+    const settlements: string[] = [];
+    const quota: SkillQuotaAdapter = {
+      async reserveSharedBudget(_userId, options) {
+        reservations.push(options.requestId!);
+        return {
+          allowed: true,
+          reservationId: options.requestId,
+          remaining: 4,
+          limit: 5,
+          resetAt: "",
+          quota: {
+            daily: { limit: 5, remaining: 4, used: 1, resetAt: "" },
+            minute: { limit: 5, remaining: 4, used: 1, resetAt: "" },
+            sharedKeysUsed: true,
+          },
+        };
+      },
+      async reconcileReservation(id, settlement) {
+        settlements.push(`${id}:${settlement.outcome}`);
+        return { reconciled: true, chargedTokens: 7, releasedTokens: 100, usageSource: "provider", status: "reconciled" };
+      },
+    };
+    const executionModule = loadServerModule("src/server/ai/TutorSkillExecution.ts", {
+      "@/features/ai/AIErrors": { AIError },
+      "@/features/ai/AIService": { AIService: { stream } },
+      "@/features/ai/skills": { ...skills, isSkillsEnabled: () => true },
+      "@/features/ai/skills/adaptive/AdaptiveSkillSelector": adaptive,
+      "@/features/ai/skills/SkillBudgetExecutor": { SkillBudgetExecutor },
+      "@/features/diagrams/parse/mermaid": diagrams,
+      "./QuotaMiddleware": { quotaBlockedResponse: () => new Response(null, { status: 429 }) },
+      "./QuotaService": { QuotaService: quota },
+    }, { AbortSignal, AbortController });
+    return { prepare: executionModule.prepareTutorSkill as typeof prepareTutorSkill, reservations, settlements };
+  }
+
+  const auth = { requestOwner: "synthetic-user", emailVerified: true, provider: "gemini" as const, apiKeys: {}, history: [], message: "" };
+  const active = async () => {};
+  const input = () => ({
+    requestId: randomUUID(),
+    message: "O que é uma fila?",
+    history: [],
+    adaptation: { enabled: true, level: "basic" as const },
+    chunks: [makeChunk({ id: "local-chunk", text: "Uma fila segue a ordem de chegada." })],
+  });
+
+  test("valida a resposta completa, repara em outra reserva e devolve cache sem nova cobrança", async () => {
+    let calls = 0;
+    const { prepare, reservations, settlements } = setup(async function* (request) {
+      expect(request.skipResponseCache).toBe(true);
+      expect(request.requireCompleteStream).toBe(true);
+      expect(request.maxOutputTokens).toBeLessThanOrEqual(600);
+      calls += 1;
+      const text = calls === 1 ? '{"incompleto":true}' : TUTOR_BEGINNER_FALLBACK_JSON;
+      yield { type: "delta", text };
+      const response = { provider: "gemini" as const, model: "mock", text };
+      await request.onSettlement?.({ outcome: "completed", provider: "gemini", providerContacted: true });
+      yield { type: "done", response };
+    });
+    const body = input();
+    const owner = { ...auth, requestOwner: randomUUID() };
+    const run = prepare(body, AbortSignal.timeout(5_000))!;
+    const result = await (await run(owner, true, active)).json();
+    expect(result.text).toContain("Conceito base");
+    expect(result.text).not.toContain("incompleto");
+    expect(result.execution.adaptiveReason).toContain("Histórico insuficiente");
+    expect(reservations).toHaveLength(2);
+    expect(reservations[1]).toBe(`${reservations[0]}:repair:1`);
+    expect(settlements).toEqual(reservations.map((id) => `${id}:completed`));
+    const repeat = await (await run(owner, true, active)).json();
+    expect(repeat.execution.cached).toBe(true);
+    expect(repeat.usage.totalTokens).toBe(0);
+    expect(calls).toBe(2);
+    await run({ ...owner, requestOwner: randomUUID() }, true, active);
+    expect(calls).toBe(3);
+  });
+
+  test("descarta fragmentos interrompidos e não faz reserva para BYOK ou opt-out do Tutor", async () => {
+    const { prepare, reservations } = setup(async function* (request) {
+      expect(request.apiKeys?.gemini).toBe("fake-byok");
+      yield { type: "delta", text: TUTOR_BEGINNER_FALLBACK_JSON };
+    });
+    const body = input();
+    expect(prepare({ ...body, adaptation: { enabled: false } }, AbortSignal.timeout(5_000))).toBeUndefined();
+    const response = prepare(body, AbortSignal.timeout(5_000))!({
+      ...auth,
+      apiKeys: { gemini: "fake-byok" },
+    }, false, active);
+    await expect(Promise.resolve(response)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    expect(reservations).toEqual([]);
   });
 });
