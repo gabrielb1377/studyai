@@ -1,28 +1,27 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
+import { feedbackFixtureAccounts as accounts, feedbackFixtureAdmin as adminId, feedbackFixturePassword as password } from "./helpers/mm2e-feedback-fixtures";
+
 const endpoint = "/api/feedback/reports";
-const password = "Feedback-fixture-2026!";
 const local = process.env.MM2E_PG_FIXTURE === "1";
-const adminId = "mm2e-admin-fixture";
 test.skip(!local, "Requer PostgreSQL descartável da MM-2E em loopback e o administrador sintético.");
 test.beforeEach(({ baseURL }) => {
-  expect(baseURL).toBe("http://127.0.0.1:3208");
+  expect(new URL(baseURL ?? "about:blank").origin).toBe(`http://127.0.0.1:${process.env.PLAYWRIGHT_PORT ?? "3208"}`);
 });
 
-async function authenticate(request: APIRequestContext, email: string, register: boolean) {
-  const response = await request.post(register ? "/auth/register" : "/auth/login", { data: {
-    email, password, name: "Conta de teste", deviceId: crypto.randomUUID(), deviceName: "Chromium local",
+async function authenticate(request: APIRequestContext, email: string) {
+  const response = await request.post("/auth/login", { data: {
+    email, password, deviceId: crypto.randomUUID(), deviceName: "Chromium local",
   } });
-  expect(response.status()).toBe(register ? 201 : 200);
+  expect(response.status()).toBe(200);
   const session = await request.get("/auth/session");
   expect(session.ok()).toBe(true);
   const data = await session.json();
   return { "x-csrf-token": data.csrfToken, "x-studyai-session-user": data.user.id };
 }
 
-async function register(page: Page) {
-  const email = `mm2e-${crypto.randomUUID()}@example.com`;
-  const headers = await authenticate(page.request, email, true);
+async function login(page: Page, email: string) {
+  const headers = await authenticate(page.request, email);
   return { email, headers };
 }
 
@@ -33,9 +32,9 @@ function report(title: string) {
 test("API limita acesso, protege histórico, registra atualização administrativa e permite retirada", async ({ browser }) => {
   const [a, b, admin, guest] = await Promise.all(Array.from({ length: 4 }, () => browser.newContext()));
   try {
-    const aHeaders = await authenticate(a.request, `mm2e-a-${crypto.randomUUID()}@example.com`, true);
-    const bHeaders = await authenticate(b.request, `mm2e-b-${crypto.randomUUID()}@example.com`, true);
-    const staff = await authenticate(admin.request, "mm2e-admin@example.com", false);
+    const aHeaders = await authenticate(a.request, accounts.apiA);
+    const bHeaders = await authenticate(b.request, accounts.apiB);
+    const staff = await authenticate(admin.request, accounts.admin);
     expect(staff["x-studyai-session-user"]).toBe(adminId);
     const first = report(`Problema Alfa ${crypto.randomUUID()}`);
     expect((await guest.request.get(endpoint)).status()).toBe(401);
@@ -53,12 +52,17 @@ test("API limita acesso, protege histórico, registra atualização administrati
     const lookup = `${endpoint}?id=${first.id}`;
     expect((await b.request.get(lookup)).status()).toBe(404);
     expect((await b.request.delete(lookup, { headers: bHeaders })).status()).toBe(404);
+    expect((await b.request.post(endpoint, { data: body, headers: bHeaders })).status()).toBe(409);
     expect((await b.request.get(`${endpoint}?scope=admin`, { headers: { "x-admin": "true" } })).status()).toBe(403);
     const second = report("Relato para relacionar");
     expect((await admin.request.post(endpoint, { data: second, headers: staff })).status()).toBe(201);
     const update = { id: first.id, revision: 1, status: "review", priority: "high", privateNote: "Nota sintética privada", reply: "Resposta pública da equipe.", duplicateOf: second.id };
     expect((await b.request.patch(endpoint, { data: { ...update, admin: true }, headers: bHeaders })).status()).toBe(403);
-    expect((await admin.request.patch(endpoint, { data: update, headers: staff })).status()).toBe(200);
+    const revisions = await Promise.all([
+      admin.request.patch(endpoint, { data: update, headers: staff }),
+      admin.request.patch(endpoint, { data: update, headers: staff }),
+    ]);
+    expect(revisions.map((response) => response.status()).sort()).toEqual([200, 409]);
     expect((await admin.request.patch(endpoint, { data: update, headers: staff })).status()).toBe(409);
     const mine = await a.request.get(lookup);
     expect(mine.headers()["cache-control"]).toContain("no-store");
@@ -71,6 +75,7 @@ test("API limita acesso, protege histórico, registra atualização administrati
     expect(userReport.events[0]).not.toHaveProperty("duplicateOf");
     expect((await a.request.delete(lookup, { headers: aHeaders })).status()).toBe(404);
     const staffReport = (await (await admin.request.get(`${lookup}&scope=admin`)).json()).report;
+    expect(staffReport.events).toHaveLength(1);
     expect(staffReport.events[0]).toMatchObject({ privateNote: update.privateNote, priority: "high", duplicateOf: second.id, previousStatus: "received" });
     const filtered = (await (await admin.request.get(`${endpoint}?scope=admin&q=${encodeURIComponent(first.title)}&status=review`)).json());
     expect(filtered.reports.map((item: { id: string }) => item.id)).toEqual([first.id]);
@@ -89,7 +94,7 @@ test("API limita acesso, protege histórico, registra atualização administrati
 });
 
 test("formulário recupera falha, omite contexto por padrão e troca contas", async ({ page }, testInfo) => {
-  const accountA = await register(page);
+  const accountA = await login(page, accounts.browserA);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/feedback?categoria=ai&origem=professor&tela=/tutor");
@@ -148,20 +153,20 @@ test("formulário recupera falha, omite contexto por padrão e troca contas", as
     page.getByRole("button", { name: "Enviar relato" }).click(),
   ]);
   expect((await page.request.post("/auth/logout", { headers: accountA.headers })).ok()).toBe(true);
-  const accountB = await register(page);
+  const accountB = await login(page, accounts.browserB);
   await page.goto("/feedback");
   release();
   await expect(page.getByText("Nenhum relato para os filtros atuais.")).toBeVisible();
   await expect(page.getByText("Relato privado de Alfa")).toHaveCount(0);
   await expect(page.getByText("Relato recebido.")).toHaveCount(0);
   expect((await page.request.post("/auth/logout", { headers: accountB.headers })).ok()).toBe(true);
-  await authenticate(page.request, accountA.email, false);
+  await authenticate(page.request, accountA.email);
   await page.goto("/feedback");
   await expect(page.getByRole("button", { name: /Relato privado de Alfa/ })).toBeVisible();
 });
 
 test("administração em tema escuro registra atualização pela interface", async ({ page }, testInfo) => {
-  const headers = await authenticate(page.request, "mm2e-admin@example.com", false);
+  const headers = await authenticate(page.request, accounts.admin);
   const input = report(`Relato administrativo ${crypto.randomUUID()}`);
   expect((await page.request.post(endpoint, { headers, data: input })).status()).toBe(201);
   await page.setViewportSize({ width: 1366, height: 900 });
