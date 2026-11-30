@@ -1,10 +1,13 @@
 import { expect, test, type Download, type Page } from "@playwright/test";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
+import { STORAGE_DATABASE_NAME, STORAGE_DATABASE_VERSION } from "../src/lib/storage/StorageVersion";
 import type { AcademyStudy } from "../src/features/academy/types";
 import type { StudioDocument, StudioDocumentType } from "../src/features/academy/studio/types";
 import { extractPdfText } from "./helpers/pdf-text";
 import { readIndexedDBStore } from "./helpers/indexed-db";
+
+test.use({ trace: "retain-on-failure" });
 
 const generationResponses = {
   outline: {
@@ -137,29 +140,39 @@ function deckFixture(studyId: string, contentId: string): StudioDocument {
 async function seedDocument(page: Page, document: StudioDocument) {
   // Garante que o aplicativo já criou o banco completo antes do fixture.
   await page.goto("/storage");
-  await expect(page.getByText("studyai-db", { exact: true })).toBeVisible();
-  await page.evaluate(async (record) => {
+  await expect(page.getByText(STORAGE_DATABASE_NAME, { exact: true })).toBeVisible();
+  await page.evaluate(async ({ record, baseName, version }) => {
     const scope = localStorage.getItem("studyai:storage-scope") || "guest";
-    const databaseName = scope === "guest" ? "studyai-db" : `studyai-db:${scope}`;
-    const version = 5;
+    const databaseName = scope === "guest" ? baseName : `${baseName}:${scope}`;
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.open(databaseName, version);
       request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("O banco do fixture está bloqueado."));
       request.onupgradeneeded = () => {
-        const database = request.result;
-        if (!database.objectStoreNames.contains("studio-documents")) {
-          database.createObjectStore("studio-documents", { keyPath: "id" });
-        }
+        request.transaction?.abort();
+        reject(new Error("O aplicativo ainda não inicializou o banco do Studio."));
       };
       request.onsuccess = () => {
         const database = request.result;
+        if (!database.objectStoreNames.contains("studio-documents")) {
+          database.close();
+          reject(new Error("O banco do aplicativo não contém o armazenamento de documentos do Studio."));
+          return;
+        }
         const transaction = database.transaction("studio-documents", "readwrite");
-        transaction.objectStore("studio-documents").put(record);
         transaction.oncomplete = () => { database.close(); resolve(); };
-        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => { database.close(); reject(transaction.error); };
+        transaction.objectStore("studio-documents").put(record);
       };
     });
-  }, document as unknown as Record<string, unknown>);
+  }, { record: document, baseName: STORAGE_DATABASE_NAME, version: STORAGE_DATABASE_VERSION });
+  const stored = await readIndexedDBStore<StudioDocument>(page, "studio-documents");
+  expect(stored).toContainEqual(expect.objectContaining({
+    id: document.id,
+    studyId: document.studyId,
+    contentId: document.contentId,
+    type: document.type,
+  }));
 }
 
 function studioUrl(studyId: string, contentId: string, type: StudioDocumentType = "document") {
@@ -168,7 +181,22 @@ function studioUrl(studyId: string, contentId: string, type: StudioDocumentType 
 
 async function openStudio(page: Page, studyId: string, contentId: string, type: StudioDocumentType = "document") {
   await page.goto(studioUrl(studyId, contentId, type));
-  await expect(page.locator('section[aria-label="Editor"]')).toBeVisible();
+  const editor = page.getByRole("region", { name: "Editor", exact: true });
+  const studioError = page.getByRole("heading", { name: /^(Conteúdo não encontrado|Nenhum documento aberto)$/ })
+    .or(page.locator('#conteudo > p[role="alert"]')).filter({ visible: true }).first();
+  const terminalState = editor.or(studioError).filter({ visible: true }).first();
+  // A sessão atrasada no cenário controlado liberou o editor 5,79 s após a navegação.
+  try {
+    await expect(terminalState).toBeVisible({ timeout: 10_000 });
+  } catch (error) {
+    const preparing = await page.getByText("Preparando seu espaço de estudos…", { exact: true }).isVisible();
+    const phase = preparing ? "preparação da sessão pendente" : "editor e erro de abertura ausentes";
+    throw new Error(`Studio não ficou pronto em 10 s: ${phase}.`, { cause: error });
+  }
+  if (await studioError.isVisible()) {
+    throw new Error(`O Studio exibiu um erro de abertura: ${await studioError.innerText()}.`);
+  }
+  await expect(editor).toBeVisible();
 }
 
 async function exportDocument(page: Page, label: "Exportar PDF" | "Exportar PowerPoint"): Promise<Download> {
