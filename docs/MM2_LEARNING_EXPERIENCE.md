@@ -184,3 +184,5 @@ Capturas representativas em `test-results/mm2f/visual`, métricas em `visual/met
 - Os testes de geração com respostas sintéticas exercitaram erro, cancelamento e retomada. As sondagens de navegação não mediram renderizações React, duração de geração de um provedor real nem vazamentos de memória.
 
 **Parecer:** homologação local concluída com ressalvas. A validação integrada continua pendente até o fechamento dos Lotes A–E. Os commits e o HEAD estão no histórico de `feature/mm2-learning-experience`. O spike de anexos e a Onda 5 ficam fora deste checkpoint.
+
+**Prioridade aprovada em 29/11/2026:** após a homologação definitiva da MM-2, EX-1 a EX-3 precedem a Onda 5. A decisão preserva os gates do plano de integração descrito acima. A sequência oficial e a auditoria de dependências estão no [roadmap futuro](STUDYAI_FUTURE_ROADMAP.md#71-ordem-obrigatória-de-execução).

@@ -7,6 +7,7 @@
 - O checkpoint da fixture de feedback é `d701db1`. O runner dedicado prepara contas sintéticas em loopback e testa login com os limites reais. Aplicar explicitamente `0004_mm2e_feedback_reports.sql` após o schema base em banco descartável antes de repetir o cenário.
 - O relatório e o plano de integração estão em [MM2_LEARNING_EXPERIENCE.md](docs/MM2_LEARNING_EXPERIENCE.md), com logs e capturas locais em `test-results/mm2f`. Anexos particulares, leitor de tela, dispositivo físico, validação de sessão e revisão visual integradas seguem pendentes.
 - A homologação integrada espera o fechamento dos Lotes A–E. Conferir os HEADs e a sequência das migrações quando houver autorização para integrar. Manter as flags de skills e ferramentas desativadas. O próximo passo é validar a integração após esse gate.
+- Em 29/11/2026, o proprietário aprovou executar EX-1, EX-2 e EX-3 após a homologação definitiva da MM-2 e antes da Onda 5. MON-1 continua por último. A ordem oficial e a auditoria de dependências estão no [roadmap futuro](docs/STUDYAI_FUTURE_ROADMAP.md#71-ordem-obrigatória-de-execução). A decisão altera o planejamento. A frente independente da MM-2 continua congelada.
 
 ## Histórico — estabilização anterior do Lote A e roadmap (28/11/2026)
 
@@ -17,7 +18,7 @@ Ciclo funcional em execução na branch **`v1.3-development`** sob restrição p
   - **Onda 3 (`TE-1`..`TE-5`, `40ed368`, CI `45918219371` 6/6 VERDE)**: **10 ferramentas canônicas** registradas; `tools.enabled = false`.
   - **Onda 4 — Etapas Obrigatórias FORMALMENTE ENCERRADAS (`MM-1` `c06f77b` CI `46058793413` · `AL-1` `d53dfcb` CI `46062817873` · `AL-2` `650109f`/`cb57d77` CI `46084803360`, todas 6/6 VERDES)**.
 - **Decisões de roadmap aprovadas pelo owner registradas em `docs/STUDYAI_FUTURE_ROADMAP.md` §7 (planejamento futuro, NÃO iniciar sem autorização)**:
-  - Ordem obrigatória: **1. Integração V1.3 (`Lotes A–E`)** → **2. `MM-2` ampliada (`MM-2A`..`MM-2F`)** → **3. `Onda 5`** → **4. Exam Studio (`EX-1`..`EX-3`)** → **5. Monetização (`MON-1`)**.
+  - Ordem histórica de 28/11, revisada em 29/11: **1. Integração V1.3 (`Lotes A–E`)** → **2. `MM-2` ampliada (`MM-2A`..`MM-2F`)** → **3. `Onda 5`** → **4. Exam Studio (`EX-1`..`EX-3`)** → **5. Monetização (`MON-1`)**.
 - **Integração V1.3 — Lote A (`758b207`, `ce03ce9`, `fd0af1b`, `156f9a9`, `711a591`) — NÃO encerrado formalmente**:
   - **CI `46093686725`** (`fd0af1b`): `5/6` verdes; falha única em `e2e (4)` (`tests/sprint51c2-conflict.spec.ts:16`, corrida de boot de sessão no Studio). **Rodada 1/2 (`156f9a9`)**: `StudioPage.tsx` e `StudioEditor.tsx` aguardam estabilização de `useAuth()` e recuperam falhas transitórias; `e2e (4)` voltou a **verde**.
   - **CI `46177017744`** (`156f9a9`): `5/6` verdes (`e2e (4)` verde); falha única em `e2e (1)` (`tests/al2-ai-usage-budget.spec.ts:640`, overflow `322px` vs `<= 321px` a `320px` em `/configuracoes` → IA). **Rodada 2/2 (`711a591`)**: corrigido `min-w-[240px]` em `api-key-settings.tsx` e `grid-cols-1`/`min-w-0` em `SettingsHub.tsx`, `ai-settings-panel.tsx` e `AIUsageBudgetPanel.tsx`; `e2e (1)` voltou a **verde**.
