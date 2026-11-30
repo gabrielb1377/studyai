@@ -11,14 +11,21 @@
 - **B4, regressão (retries=0):** 79 aprovados nas suítes TE-1..TE-5, IE-3/IE-4, MM-1, AL-2, planejamento e analytics sem navegação. As 8 falhas iniciais vieram de rodar specs E2E com `playwright.41g1b.config.ts`, que não tem `baseURL` nem `webServer`. Rodadas com `playwright.config.ts` e `PLAYWRIGHT_PORT=3917` (analytics, sprint41i-c, sprint45, sprint53a): 19/19 aprovados. Os `ECONNRESET` do servidor de dev são ruído de conexões encerradas, sem falha de asserção.
 - **Concorrência:** não houve encerramento de processos do outro agente (há um processo node de ~3 GB que não é deste trabalho). Porta 3917 usada para não colidir com a 3000. O teste de dev a frio em segundo plano terminou com EXIT=0 e 5/5 em cada suíte.
 
-**Pendências e riscos**
-- **B1 parcial:** falta revisar `SessionLocalData` e `SyncPreferences`. Nenhum risco comprovado até aqui.
-- **`persistStudyPlan`:** a verificação posterior à gravação pode reportar falha depois de uma gravação já feita no armazenamento do próprio dono (falso negativo). Escrita entre contas é barrada pela verificação de geração da transação.
-- **Registros de recuperação sem dono** se acumulam (apenas quarentena).
-- **`library`:** só enxerga conteúdo já indexado. Não há indexação semântica nos testes (sem modelo de embeddings; custo zero).
-- **Lote C:** não iniciado; depende de aprovação formal de B.
+**B1 concluído (auditoria de `SessionLocalData` e `SyncPreferences`; nenhum defeito comprovado, nenhum código alterado)**
+- Namespaces: IndexedDB por conta (`studyai-db:user-<id>`; convidado em `studyai-db`); `session-local-preferences:v1` é único por banco e só é restaurado quando `record.owner === userId`. O consentimento de voz é chaveado pelo escopo de armazenamento. Troca, suspensão e retomada são serializadas em `AuthProvider.runTransition`, que limpa os dados privados antes de qualquer gravação.
+- Prefixos privados limpos na troca: workspace, ai-settings, experience-settings, exams, teacher, audio-lesson, quality-lab, studio-editor, workspace-note, last-cloud-backup. Fora deles: library-view, settings-category, sidebar, last-review-notification e voice-recognition-preferences (preferências de interface do aparelho, sem conteúdo de estudo).
+- Colisões e escritas assíncronas: cobertas pelas suítes B3 (IDs iguais entre contas, leitura e escrita durante a troca).
+- Registros sem dono (`session-local-recovery:v1:*`) são apenas gravados e nunca lidos: não são atribuídos a ninguém nem restaurados. Cada suspensão sem dono com preferências privadas cria um registro; nada é apagado automaticamente. O acúmulo é limitado a essas transições, mas não tem teto.
+- Riscos não comprovados, mantidos: (a) `suspend` limpa o localStorage antes de gravar, então uma falha na gravação perde as preferências (escolha intencional contra exposição); (b) o escopo inicial do banco vem do localStorage antes da restauração da sessão, e não foi reproduzida nem descartada leitura de dados da conta anterior durante o boot; (c) a revisão de migrações legadas cobre só `studyai:tutor-conversations` e os itens acima.
 
-**Próxima etapa:** B4 — enviar a branch para `v1.3-development` e confirmar CI 6/6 antes de qualquer decisão sobre o Lote C.
+**B2, correção final**
+- `persistStudyPlan` diferencia agora: falha antes do commit (`SessionChangedError`, sem gravação) e gravação concluída no armazenamento do dono com sessão trocada depois (`PlanCommittedSessionChangedError`, com `planId`). A proposta fica `failed`, e o gateway nega repetir o commit. A proteção entre contas (revalidação de geração na transação) não mudou. Resta a interface informar "falha" apesar de o plano estar salvo na conta de origem.
+
+**B3, preservação:** `library` depende de os materiais já terem sido indexados pelos pipelines de extração/exportação; conteúdo não indexado não aparece. Nenhum pipeline novo foi criado e não há endpoint de teste no aplicativo.
+
+**B4:** CI `46336144493` (HEAD `28749b5`) consultada pela API pública. Gates locais após a correção da B2: typecheck e lint sem erros, `git diff --check` limpo, B2+B3+TE-1..5+IE-3 com 70 aprovados e 2 skips (exigem PostgreSQL), build exit 0 sem marcadores do harness em `.next/static` e `.next/server`. O Lote B só é encerrado com CI 6/6 no HEAD final. Custo adicional: R$ 0.
+
+**Lote C:** não iniciado até o encerramento formal do B.
 
 ## Histórico — Lote A encerrado (29/11/2026)
 
