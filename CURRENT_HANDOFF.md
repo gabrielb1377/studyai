@@ -1,11 +1,20 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — Lote B encerrado (30/11/2026)
+## Estado atual — Lote C em validação (30/11/2026)
+
+- A rota conversacional `/api/tutor`, usada por Tutor e Professor, seleciona skills no servidor quando `skills.enabled` está ativa. O Professor mantém a ação, o nível e o método escolhidos. AL-1 utiliza a preferência persistida da conta e o resumo do estudo ativo para escolher explicação introdutória ou diálogo socrático quando compatíveis. Contextos insuficientes e opt-out mantêm o Tutor livre, com streaming. O catálogo de 33 skills permanece integral. As demais skills especializadas continuam sujeitas aos próprios fluxos e requisitos de contexto.
+- No caminho de skills, `withAIQuota` autentica, autoriza e resolve o provedor. `SkillBudgetExecutor` reserva e reconcilia no `QuotaService` uma vez por tentativa compartilhada. PostgreSQL serializa a mesma identidade de tentativa por conta. Reparo tem identidade própria, cache validado não reserva e BYOK/local seguem fora da cota compartilhada. O caminho legado conserva o middleware como responsável. A mesma identidade recebida novamente não abre outra chamada compartilhada.
+- Cada provedor precisa confirmar o fim da geração da skill. O servidor limita o conteúdo e a duração, valida o resultado completo antes de responder e revalida a sessão antes de liberar a resposta. Os fragmentos estruturados ficam no servidor. Nenhuma ferramenta é disparada no Lote C. A suíte com provedor loopback habilita skills exclusivamente no processo de teste. As flags de produção continuam desativadas por padrão, 10 ferramentas preservadas.
+- Resumos, quizzes, flashcards e aula narrada do Professor continuam nos contratos próprios. Eles repassam ao provedor a reconciliação, identidade e credencial escolhidas no middleware.
+- O Lote D depende da CI completa do HEAD do C. Provedores externos ficam fora da homologação de custo zero. O cache de respostas permanece em memória do processo; a exclusão mútua das reservas compartilhadas é persistida no PostgreSQL.
+- Gate local sem retries: contratos, AL-1, AL-2, quotas e PostgreSQL 18 com 120 aprovados e três testes de UI fora do runner unitário. Chromium com provedor loopback passou o caso de Tutor/Professor, stream interrompido, cache e logout com troca A→B→A. Regressões A/B, Tutor, Professor, consentimento e segurança com flags desligadas passaram 34/34. Typecheck, lint (0 erros, 41 avisos), build e diff check passaram. O PostgreSQL descartável foi encerrado. Logs em `test-results/lote-c`.
+
+### Lote B encerrado
 
 - HEAD homologado: `1527f1d0ee8de50a83d56717c2b3d96f535f639d` em `v1.3-development`. A [CI 46505083580](https://github.com/gabrielb1377/studyai/actions/runs/46505083580) concluiu **6/6**. Os quatro shards de Chromium em Linux registraram 727 aprovados, 30 skips e zero falhas. PostgreSQL registrou 40 aprovados e Quality passou. Próximo trabalho autorizado: Lote C, integração do Intelligence Engine ao Tutor e Professor.
 - Parte dos logs e traces locais citados abaixo foi removida pela limpeza automática do diretório padrão do Playwright ao iniciar C1. Os resultados registrados aqui e os [relatórios dos quatro shards](https://github.com/gabrielb1377/studyai/actions/runs/46505083580#artifacts) permanecem como evidência. As execuções seguintes usam um `--output` exclusivo para cada bateria.
 
-### Lote C1 — Reserva e reconciliação
+### Checkpoint anterior — Reserva e reconciliação
 
 - `withAIQuota` resolve CSRF, autenticação, sessão, roteamento, BYOK e exigência de e-mail verificado. No caminho legado, essa camada continua reservando e reconciliando via callback de `ProviderManager`. Para skills estruturadas, a decisão de encaminhamento deve ser do servidor, antes da reserva legada. O executor fica responsável por reservar e reconciliar cada tentativa via o mesmo `QuotaService`, com identidade de execução e sufixo independente para o reparo. A identidade de consentimento continua separada da identidade de cobrança. Uma reserva reaproveitada requer deduplicar a chamada ao provedor ou devolver o resultado anterior. BYOK e local ficam fora da cota compartilhada.
 - Para C2/C3, a saída estruturada deve ser validada integralmente e limitada antes de ser devolvida ou entrar no cache. O cache versionado do executor deve ser o único para esse caminho, com escopo da conta, credencial, contexto e modelo. O streaming livre continua no fluxo legado. A integração precisa confinar sinal de cancelamento, preservar o resultado real da tentativa, distinguir erro de reconciliação de falha do provedor e encaminhar ofertas de fallback consentido sem convertê-las em reparo.
@@ -56,7 +65,7 @@
 
 **B4:** CI `46336144493` (HEAD `28749b5`) consultada pela API pública. Gates locais após a correção da B2: typecheck e lint sem erros, `git diff --check` limpo, B2+B3+TE-1..5+IE-3 com 70 aprovados e 2 skips (exigem PostgreSQL), build exit 0 sem marcadores do harness em `.next/static` e `.next/server`. O Lote B só é encerrado com CI 6/6 no HEAD final. Custo adicional: R$ 0.
 
-**Lote C:** iniciado por C1. Integração das skills e seleção adaptativa seguem pendentes.
+**Lote C:** implementação e evidências correntes no topo.
 
 ## Histórico — Lote A encerrado (29/11/2026)
 

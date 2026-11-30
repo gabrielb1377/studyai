@@ -80,6 +80,18 @@ jobs:
         env:
           DATABASE_URL: postgresql://studyai_test:local-ci-only@127.0.0.1:5432/studyai_test
           STUDYAI_ALLOW_LOCAL_DB_TESTS: "1"
+      - run: npx playwright install --with-deps chromium
+      - name: Tutor and Teacher with a loopback provider
+        run: npm run test:e2e -- tests/v13-integration-c-browser.spec.ts --retries=0 --output=test-results/lote-c
+        env:
+          APP_URL: http://localhost:3928
+          AUTH_SECRET: local-ci-only-studyai-not-a-production-key
+          DATABASE_URL: postgresql://studyai_test:local-ci-only@127.0.0.1:5432/studyai_test
+          DATABASE_SSL: "false"
+          NEXT_PUBLIC_ENABLE_AI_SKILLS: "true"
+          OLLAMA_URL: http://127.0.0.1:49229
+          PLAYWRIGHT_PORT: "3928"
+          STUDYAI_TEST_OLLAMA_PORT: "49229"
 
   e2e:
     runs-on: ubuntu-latest
