@@ -210,6 +210,18 @@ export function parseToolIntent(raw: unknown, maxBytes = 16_384): ParseIntentRes
     }
   }
 
+  if (typeof raw !== "string") {
+    let serialized: string;
+    try {
+      serialized = JSON.stringify(candidate);
+    } catch {
+      return { ok: false, reason: "invalid_intent_format", error: "A intenção precisa ser serializável como JSON." };
+    }
+    if (byteLengthUtf8(serialized) > maxBytes) {
+      return { ok: false, reason: "invalid_intent_format", error: "Intenção excede o limite máximo de bytes permitido." };
+    }
+  }
+
   return {
     ok: true,
     intent: {

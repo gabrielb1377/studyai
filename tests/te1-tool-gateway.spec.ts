@@ -9,11 +9,22 @@ import {
   computeArgsFingerprint,
   defaultToolGateway,
   isToolsEnabled,
+  parseToolIntent,
   setToolsEnabledForTesting,
   type ToolAuditEvent,
   type ToolSpec,
   type ToolTrustedContext,
 } from "../src/features/ai/tools";
+
+test("o limite UTF-8 da intenção vale antes e depois de decodificar o JSON", () => {
+  const intent = { tool: "library", args: { query: "revisão" } };
+  const json = JSON.stringify(intent);
+  const bytes = new TextEncoder().encode(json).length;
+  for (const input of [json, intent]) {
+    expect(parseToolIntent(input, bytes)).toMatchObject({ ok: true });
+    expect(parseToolIntent(input, bytes - 1)).toMatchObject({ ok: false, reason: "invalid_intent_format" });
+  }
+});
 
 function makeSyntheticReadTool(overrides: Partial<ToolSpec> = {}): ToolSpec {
   return {

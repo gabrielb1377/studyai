@@ -1,6 +1,12 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — Lote C encerrado (30/11/2026)
+## Estado atual — Lote D iniciado (30/11/2026)
+
+- D1 começou pela fronteira entre a resposta validada do chat e o Tool Gateway. A intenção mantém o protocolo `{tool,args}` e o mesmo limite UTF-8 na forma textual e na forma decodificada. Identidade, turno, versão da skill, escopos e permissões precisam vir da sessão e do catálogo, fora da intenção. Fragmentos do provedor não entram no executor.
+- A ligação com Tutor/Professor deve reutilizar `defaultToolGateway` no cliente para IndexedDB e `ToolConfirmationService` para preparar, exibir e confirmar propostas. A confirmação será um evento explícito de UI vinculado à geração de sessão. A autorização de qualquer recurso remoto permanece na API proprietária. As flags continuam desligadas e `js_execution` não entra no fluxo de chat.
+- O teste de limite falhou antes da correção para a intenção já decodificada. Após a correção, passaram 25 casos de TE-1, TE-4 e B3 sem retries, incluindo isolamento e confirmação. As evidências estão em `test-results/lote-d`. O gate do D e a ligação de execução com o chat ainda estão pendentes.
+
+### Lote C encerrado
 
 - HEAD homologado: `75985e9230de45090cb0dfd37c8319b006693dbb` em `v1.3-development`. A [CI 46533252976](https://github.com/gabrielb1377/studyai/actions/runs/46533252976) passou **6/6**. Os quatro shards somaram 730 aprovados, 32 skips e zero falhas. O job PostgreSQL 17 passou 45 testes, incluindo o cenário de conversas com provedor loopback.
 
