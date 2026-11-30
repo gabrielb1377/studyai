@@ -21,7 +21,7 @@ export const PlanningStorage = {
     return sanitizeStudyPlan(record?.value);
   },
 
-  async save(plan: StudyPlan): Promise<StudyPlan> {
+  async save(plan: StudyPlan, onCommitted?: (planId: string) => void): Promise<StudyPlan> {
     const sanitized = sanitizeStudyPlan(plan);
     if (!sanitized) {
       throw new Error("O plano de estudos possui dados inválidos para salvar.");
@@ -43,6 +43,7 @@ export const PlanningStorage = {
             updatedAt: updated.updatedAt,
           };
         },
+        onCommitted ? () => onCommitted(updated.id) : undefined,
       );
       operation.assertCurrent();
       if (typeof window !== "undefined") {

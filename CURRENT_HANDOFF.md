@@ -1,9 +1,14 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — Lote B: B2 e B3 concluídos localmente; B4 em andamento (29/11/2026)
+## Estado atual — Lote B: gate remoto em andamento (30/11/2026)
 
-**Fatos confirmados nesta rodada**
-- Commits locais de Lote B em `v1.3-development`: `14bfb14` (revisão de B2), `483a760` (correção de `library`), `3b4cbf5` (harness e suítes B3) e o commit deste documento. Enviados a `origin` somente após os gates desta seção.
+- O Codex recuperou os commits `8045c4e` e `1258167` sem reescrever o histórico. A CI anterior `46336144493`, no HEAD `28749b5`, terminou com 6/6. Os dois commits foram enviados para `v1.3-development` e dispararam a CI `46478862776`.
+- Na auditoria de B2, foi reproduzida a perda do resultado tipado quando a própria camada de armazenamento detecta troca de sessão depois do commit. A correção registra o ID normalizado somente após `IDBTransaction.oncomplete`, preserva as verificações de geração e distingue gravação concluída de mudança anterior ao commit. No Chromium, o plano ficou exclusivamente na conta A, o Gateway omitiu o resultado durante a transição e o replay da mesma confirmação foi recusado.
+- A regressão local B2/B3/TE-1–5/IE-3 registrou 71 aprovados e dois skips de banco com zero retries. Os dois casos de banco passaram em execução própria com PostgreSQL 18 descartável. Typecheck, lint (44 avisos preexistentes), build e diff check passaram. Logs em `test-results/lote-b-codex`.
+- A MM-2 permanece em `D:/studyai-mm2` no commit `58cb19f`, incluindo a ordem oficial: Lotes A–E, integração e homologação da MM-2, EX-1, EX-2, EX-3, Onda 5 e MON-1. O próximo passo nesta frente continua condicionado ao gate final do Lote B.
+
+**Evidências recuperadas da rodada de 29/11/2026**
+- Commits anteriores do Lote B em `v1.3-development`: `14bfb14` (revisão de B2), `483a760` (correção de `library`), `3b4cbf5` (harness e suítes B3) e `28749b5` (handoff).
 - **B3 concluído:** as 7 ferramentas foram testadas com IndexedDB real em Chromium, usando o harness isolado `tests/harness-b3`. Suítes: `b3-tool-gateway-chromium` (3), `-isolation` (14), `-quiz` (3), `-doc-reader` (3), `-plan` (2) e `-library` (3). Resultado local com retries=0: 26/26 nas suítes B3 e 40/40 com B2 e TE-3.
 - **Defeito encontrado pelo teste de `library` e corrigido em `483a760`:** `loadLibrary` chamava `RetrievalService.retrieve("")`. `SearchService` devolve vazio para consulta sem termos, então a ferramenta nunca listava trechos da conta. A correção lê os chunks já indexados do `ChunkStorage` (gravados pelos pipelines de extração e exportação); o filtro por dono continua na ferramenta. Com a versão antiga, os 3 testes de `library` falharam com `execution_failed` (a exceção exata não foi isolada); com a correção, passam.
 - **Exclusão do harness do build de produção:** nenhuma referência em `src/`, `app/`, `next.config.*` ou `package.json`. `npm run build` terminou com exit 0. `.next/static` e `.next/server` não contêm `__studyaiHarness`, `harness.test`, `harness-b3` nem `harness.js`. Única ocorrência: o caminho do arquivo em `.next/cache/.tsbuildinfo` (cache do typecheck, não servido).
@@ -19,7 +24,7 @@
 - Riscos não comprovados, mantidos: (a) `suspend` limpa o localStorage antes de gravar, então uma falha na gravação perde as preferências (escolha intencional contra exposição); (b) o escopo inicial do banco vem do localStorage antes da restauração da sessão, e não foi reproduzida nem descartada leitura de dados da conta anterior durante o boot; (c) a revisão de migrações legadas cobre só `studyai:tutor-conversations` e os itens acima.
 
 **B2, correção final**
-- `persistStudyPlan` diferencia agora: falha antes do commit (`SessionChangedError`, sem gravação) e gravação concluída no armazenamento do dono com sessão trocada depois (`PlanCommittedSessionChangedError`, com `planId`). A proposta fica `failed`, e o gateway nega repetir o commit. A proteção entre contas (revalidação de geração na transação) não mudou. Resta a interface informar "falha" apesar de o plano estar salvo na conta de origem.
+- `persistStudyPlan` distingue falha anterior ao commit (`SessionChangedError`) de gravação já concluída no banco do dono seguida de troca de sessão (`PlanCommittedSessionChangedError`, com `planId`). A proposta fica terminal e o Gateway nega repetir o commit. O identificador fica interno. A interface real do Gateway será integrada no Lote D e deverá tratar a sessão alterada sem entregar à nova conta detalhes da anterior nem sugerir reenviar a mesma confirmação.
 
 **B3, preservação:** `library` depende de os materiais já terem sido indexados pelos pipelines de extração/exportação; conteúdo não indexado não aparece. Nenhum pipeline novo foi criado e não há endpoint de teste no aplicativo.
 

@@ -318,23 +318,23 @@ const defaultClientTransformProvider: ToolAccountTransformProvider = {
     if (!plan || typeof plan.id !== "string" || plan.id.trim().length === 0 || !Array.isArray(plan.items)) {
       throw new Error("Plano de estudos inválido para gravação.");
     }
-    // A gravação só é válida se a mesma geração de sessão continuar ativa antes e depois do await.
-    // Resultados distintos: (1) falha antes da escrita -> SessionChangedError sem gravação;
-    // (2) `PlanningStorage.save` só retorna após commit no armazenamento do proprietário original
-    //     (a transação revalida a geração); se a sessão mudar depois disso, a gravação permanece e
-    //     o erro tipado informa o `planId`, para que o chamador não repita a persistência.
     const operation = SessionOperationManager.start(userId);
+    let committedPlanId: string | undefined;
     try {
       operation.assertCurrent();
-      const saved = await PlanningStorage.save(plan);
-      if (!isOperationCurrent(operation)) {
-        throw new PlanCommittedSessionChangedError(saved.id);
-      }
+      const saved = await PlanningStorage.save(plan, (planId) => { committedPlanId = planId; });
+      operation.assertCurrent();
       return {
         planId: saved.id,
         itemCount: saved.items.length,
         updatedAt: saved.updatedAt,
       };
+    } catch (error) {
+      if (!isOperationCurrent(operation)) {
+        if (committedPlanId !== undefined) throw new PlanCommittedSessionChangedError(committedPlanId);
+        throw new SessionChangedError();
+      }
+      throw error;
     } finally {
       operation.release();
     }

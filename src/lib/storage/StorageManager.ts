@@ -131,14 +131,18 @@ export const StorageManager = {
     }
   },
 
-  async updateMetadata<T extends { key: string }>(key: string, update: (current: T | undefined) => T) {
+  async updateMetadata<T extends { key: string }>(
+    key: string,
+    update: (current: T | undefined) => T,
+    onCommitted?: () => void,
+  ) {
     assertGeneration(await readyForOperation());
     try {
       const value = await IndexedDB.transaction(["metadata"], "readwrite", async (storage) => {
         const next = update(await storage.get<T>("metadata", key));
         await storage.put("metadata", next);
         return next;
-      });
+      }, onCommitted);
       emit("metadata", key);
       return value;
     } catch (error) {

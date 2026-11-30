@@ -70,6 +70,7 @@ export const IndexedDB = {
     stores: readonly StorageStoreName[],
     mode: IDBTransactionMode,
     operation: (storage: StorageTransaction) => Promise<T>,
+    onCommitted?: () => void,
   ) {
     const generation = currentDatabaseGeneration();
     const database = await openStudyDatabase();
@@ -77,7 +78,8 @@ export const IndexedDB = {
       throw new Error("A conta mudou durante a abertura do armazenamento local. Tente novamente.");
     }
     const transaction = database.transaction([...stores], mode);
-    const completion = transactionDone(transaction);
+    const done = transactionDone(transaction);
+    const completion = onCommitted ? done.then(onCommitted) : done;
     try {
       const result = await operation(createTransactionApi(transaction));
       if (generation !== currentDatabaseGeneration()) {

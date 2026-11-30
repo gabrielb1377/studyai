@@ -96,5 +96,40 @@ test.describe("ferramenta plan com IndexedDB real", () => {
     expect(r.inA).toContain("Plano de redes");
     expect(r.inB).not.toContain("Plano de redes");
   });
+
+  test("troca após o commit não entrega o plano à nova sessão nem permite repetir a confirmação", async ({ page }) => {
+    await openHarness(page);
+    const result = await page.evaluate(async ({ prepare, planArgs }) => {
+      const h = window.__studyaiHarness;
+      const p = await (0, eval)(prepare)({ account: "account-a", turn: "turn-plan-late", planArgs });
+      const intent = { tool: "plan", args: { mode: "commit", proposalId: p.proposalId } };
+      const context = { ...p.ctx, confirmation: p.confirmation };
+      const suspendAfterCommit = (event: Event) => {
+        if ((event as CustomEvent).detail?.key === "study-plan-v1") h.suspendSession();
+      };
+      window.addEventListener("studyai:storage-updated", suspendAfterCommit);
+      try {
+        const outcome = await p.flow.execute(intent, context);
+        await h.switchAccount("account-b");
+        const inB = (await h.readStore("metadata")).filter(
+          (entry) => (entry as { key?: string }).key === "study-plan-v1",
+        );
+        await h.switchAccount("account-a");
+        const inA = (await h.readStore("metadata")).filter(
+          (entry) => (entry as { key?: string }).key === "study-plan-v1",
+        );
+        const replay = await p.flow.execute(intent, context);
+        return { outcome, inA, inB, replayOk: replay.ok };
+      } finally {
+        window.removeEventListener("studyai:storage-updated", suspendAfterCommit);
+      }
+    }, { prepare: PREPARE_PLAN, planArgs: PLAN_ARGS });
+    expect(result.outcome.denialReason).toBe("session_changed");
+    expect(result.outcome).not.toHaveProperty("output");
+    expect(result.inA).toHaveLength(1);
+    expect(JSON.stringify(result.inA)).toContain("Plano de redes");
+    expect(result.inB).toHaveLength(0);
+    expect(result.replayOk).toBe(false);
+  });
 });
 
