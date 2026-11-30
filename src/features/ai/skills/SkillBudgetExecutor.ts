@@ -103,6 +103,8 @@ export interface SkillBudgetExecutionOptions {
   readonly repairProvider?: (request: SkillProviderCallInput) => Promise<AIResponse>;
   readonly propagateProviderErrors?: boolean;
   readonly instruction?: string;
+  /** Undefined means ordinary skill output. False rejects a tool envelope. */
+  readonly validateToolIntent?: (text: string) => boolean | undefined;
 }
 
 export interface SkillAttemptLedger {
@@ -121,6 +123,7 @@ export interface SkillBudgetExecutionResult {
   readonly success: boolean;
   readonly output: string;
   readonly response?: AIResponse;
+  readonly toolIntent?: boolean;
   readonly parsed?: unknown;
   readonly cached: boolean;
   readonly repaired: boolean;
@@ -613,9 +616,16 @@ export const SkillBudgetExecutor = {
       };
     }
 
-    const initialValidation = validateSkillResponse(spec, initialRun.response.text, compression, options.contextualValidator);
+    const validateOutput = (text: string) => {
+      const tool = options.validateToolIntent?.(text);
+      if (tool === undefined) {
+        return { ...validateSkillResponse(spec, text, compression, options.contextualValidator), toolIntent: false };
+      }
+      return { valid: tool, parsed: undefined, toolIntent: tool, errors: tool ? [] : ["Intenção de ferramenta inválida."] };
+    };
+    const initialValidation = validateOutput(initialRun.response.text);
     if (initialValidation.valid) {
-      if (!options.skipCache) {
+      if (!options.skipCache && !initialValidation.toolIntent) {
         AIResponseCache.set(cacheKey, initialRun.response);
       }
       return {
@@ -624,6 +634,7 @@ export const SkillBudgetExecutor = {
         success: true,
         output: initialRun.response.text,
         response: initialRun.response,
+        toolIntent: initialValidation.toolIntent,
         parsed: initialValidation.parsed,
         cached: false,
         repaired: false,
@@ -672,9 +683,9 @@ export const SkillBudgetExecutor = {
     }
 
     if (repairRun.response) {
-      const repairValidation = validateSkillResponse(spec, repairRun.response.text, compression, options.contextualValidator);
+      const repairValidation = validateOutput(repairRun.response.text);
       if (repairValidation.valid) {
-        if (!options.skipCache) {
+        if (!options.skipCache && !repairValidation.toolIntent) {
           AIResponseCache.set(cacheKey, repairRun.response);
         }
         return {
@@ -683,6 +694,7 @@ export const SkillBudgetExecutor = {
           success: true,
           output: repairRun.response.text,
           response: repairRun.response,
+          toolIntent: repairValidation.toolIntent,
           parsed: repairValidation.parsed,
           cached: false,
           repaired: true,

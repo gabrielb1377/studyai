@@ -7,6 +7,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { AIResponseCache } from "../src/features/ai/AIResponseCache";
 import { AIError } from "../src/features/ai/AIErrors";
+import * as chatToolIntent from "../src/features/ai/tools/ChatToolIntent";
 import * as skills from "../src/features/ai/skills";
 import * as adaptive from "../src/features/ai/skills/adaptive/AdaptiveSkillSelector";
 import * as diagrams from "../src/features/diagrams/parse/mermaid";
@@ -903,7 +904,7 @@ test.describe("IE-3: PostgreSQL Real Local (Reserva, Reconciliação, Concorrên
 });
 
 test.describe("Lote C: execução de skills na rota de conversas", () => {
-  function setup(stream: (request: AIManagerRequest) => AsyncGenerator<AIStreamEvent>) {
+  function setup(stream: (request: AIManagerRequest) => AsyncGenerator<AIStreamEvent>, toolsEnabled = false) {
     const reservations: string[] = [];
     const settlements: string[] = [];
     const quota: SkillQuotaAdapter = {
@@ -933,6 +934,8 @@ test.describe("Lote C: execução de skills na rota de conversas", () => {
       "@/features/ai/skills": { ...skills, isSkillsEnabled: () => true },
       "@/features/ai/skills/adaptive/AdaptiveSkillSelector": adaptive,
       "@/features/ai/skills/SkillBudgetExecutor": { SkillBudgetExecutor },
+      "@/features/ai/tools/ChatToolIntent": chatToolIntent,
+      "@/features/ai/tools/config": { isToolsEnabled: () => toolsEnabled },
       "@/features/diagrams/parse/mermaid": diagrams,
       "./QuotaMiddleware": { quotaBlockedResponse: () => new Response(null, { status: 429 }) },
       "./QuotaService": { QuotaService: quota },
@@ -994,5 +997,25 @@ test.describe("Lote C: execução de skills na rota de conversas", () => {
     }, false, active);
     await expect(Promise.resolve(response)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
     expect(reservations).toEqual([]);
+  });
+
+  test("oferece somente intenção completa e gera reserva única sem guardar a proposta no cache", async () => {
+    const text = JSON.stringify({ tool: "library", args: { query: "filas" } });
+    const { prepare, reservations, settlements } = setup(async function* () {
+      yield { type: "delta", text: text.slice(0, 12) };
+      yield { type: "delta", text: text.slice(12) };
+      yield { type: "done", response: { provider: "gemini", model: "mock", text } };
+    }, true);
+    const body = input();
+    const owner = { ...auth, requestOwner: randomUUID() };
+    for (const requestId of [body.requestId, randomUUID()]) {
+      const generate = prepare({ ...body, requestId }, AbortSignal.timeout(5_000))!;
+      const result = await (await generate(owner, true, active)).json();
+      expect(result.toolRequest).toMatchObject({ skillId: "tutor.beginner", intent: JSON.parse(text) });
+      expect(result.execution.cached).toBe(false);
+      expect(result.text).not.toContain("filas");
+    }
+    expect(reservations).toHaveLength(2);
+    expect(settlements).toEqual(reservations.map((id) => `${id}:completed`));
   });
 });

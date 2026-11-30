@@ -9,6 +9,8 @@ import { selectAdaptiveSkill } from "@/features/ai/skills/adaptive/AdaptiveSkill
 import { SkillBudgetExecutor, type SkillProviderCallInput } from "@/features/ai/skills/SkillBudgetExecutor";
 import type { RetrievedChunk } from "@/features/retrieval/RetrievalTypes";
 import { parseMermaid } from "@/features/diagrams/parse/mermaid";
+import { chatToolInstructions, getChatToolIntent } from "@/features/ai/tools/ChatToolIntent";
+import { isToolsEnabled } from "@/features/ai/tools/config";
 import type { ExplanationLevel } from "@/features/learning/memory/types";
 import type { TeacherRequest } from "@/features/teacher/types";
 import type { TutorStudyContext } from "@/types/tutor-context";
@@ -48,8 +50,18 @@ function validDiagram(text: string, action: TeacherRequest["action"]) {
 }
 
 export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
-  if (!isSkillsEnabled() || (!body.teaching && !body.adaptation?.enabled)) return undefined;
+  if (!isSkillsEnabled()) return undefined;
   const teaching = body.teaching;
+  const toolsEnabled = isToolsEnabled();
+  const flashcardsRequested = toolsEnabled && !teaching && Boolean(body.context) &&
+    /^\s*(?:criar|gerar|preparar)\s+flashcards?\b/i.test(body.message);
+  let readRequest: "performance" | "errors" | "doc_reader" | undefined;
+  if (toolsEnabled && !teaching) {
+    if (/^\s*(?:consultar|mostrar|ver)\s+(?:(?:meu|o)\s+)?desempenho\b/i.test(body.message)) readRequest = "performance";
+    else if (/^\s*(?:consultar|mostrar|ver)\s+(?:(?:meu|o)\s+)?caderno de erros\b/i.test(body.message)) readRequest = "errors";
+    else if (/^\s*ler\s+(?:a\s+)?página\s+\d+/i.test(body.message) && body.chunks?.length) readRequest = "doc_reader";
+  }
+  if (!teaching && !body.adaptation?.enabled && !flashcardsRequested && !readRequest) return undefined;
   const learning = body.context?.learning;
   const selection = selectAdaptiveSkill({
     personalizationEnabled: body.adaptation?.enabled ?? false,
@@ -68,9 +80,17 @@ export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
       ...(teaching?.selection ? ["selection" as const] : []),
     ],
   });
-  const spec = SkillRegistry.get(selection.skillId, selection.skillVersion);
-  if (!spec || (!teaching && spec.id !== "tutor.beginner" && spec.id !== "technique.socratic")) return undefined;
-  const reason = selection.reasons.join(" ");
+  const readSkill = readRequest === "doc_reader" ? "doc.analysis" : "gap.detection";
+  const spec = flashcardsRequested
+    ? SkillRegistry.get("technique.active-recall")
+    : readRequest ? SkillRegistry.get(readSkill)
+    : SkillRegistry.get(selection.skillId, selection.skillVersion);
+  if (!spec || (!teaching && !flashcardsRequested && !readRequest && spec.id !== "tutor.beginner" && spec.id !== "technique.socratic")) return undefined;
+  const reason = flashcardsRequested ? "Pedido de flashcards ou recordação ativa no estudo atual."
+    : readRequest ? "Pedido explícito de consulta local." : selection.reasons.join(" ");
+  const allowedTools = readRequest ? spec.allowedTools.filter((id) => id === readRequest) : spec.allowedTools;
+  const toolInstructions = toolsEnabled ? chatToolInstructions(allowedTools) : "";
+  const toolIntentFor = (text: string) => toolInstructions ? getChatToolIntent(text, allowedTools) : null;
   const instruction = teaching
     ? spec.buildInstruction?.({ request: teaching, options: { omitSelection: true } })
     : [
@@ -84,6 +104,11 @@ export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
         ...(teaching.selection && spec.allowedContext.includes("selection")
           ? { selection: teaching.selection.text } : {}),
       }
+    : flashcardsRequested
+      ? { studyId: body.context?.studyId, topic: body.context?.topic, question: body.message.slice(0, 1000) }
+    : readRequest
+      ? { question: body.message.slice(0, 1000), referenceDate: new Date().toISOString(),
+          ...(readRequest === "doc_reader" && { documentTitle: body.chunks?.[0]?.metadata.sourceName.slice(0, 200) }) }
     : spec.id === "technique.socratic"
       ? { topic: (body.context?.topic || body.message).slice(0, 200), currentQuestion: body.message.slice(0, 1000) }
       : { concept: (body.context?.topic || body.context?.title || body.message).slice(0, 200), question: body.message.slice(0, 1000) };
@@ -151,8 +176,18 @@ export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
       useSharedKeys: shared,
       emailVerified: ai.emailVerified,
       providerOutputLimit: ai.routingDecision?.maxOutputTokens ?? ai.task?.maxOutputTokens,
-      instruction,
-      inputs,
+      instruction: [instruction, toolInstructions, readRequest && "Para este pedido, devolva somente a intenção da consulta local."].filter(Boolean).join("\n"),
+      inputs: {
+        ...inputs,
+        ...(toolInstructions && body.context && spec.allowedContext.includes("study")
+          ? { studyId: body.context.studyId } : {}),
+        ...(toolInstructions && body.chunks?.length && spec.allowedContext.includes("chunks")
+          ? { materialIds: [...new Set(body.chunks.map((chunk) => chunk.fileId))].slice(0, 10).join(", ") } : {}),
+      },
+      validateToolIntent: toolInstructions ? (text) => {
+        if (toolIntentFor(text)) return true;
+        if (/^\s*(?:\x60{3}json\s*)?\{/.test(text) && /"(?:tool|args)"\s*:/.test(text)) return false;
+      } : undefined,
       context: { studyContext: body.context, chunks: body.chunks, history: body.history },
       signal,
       skipCache: Boolean(ai.fallbackConsent),
@@ -169,12 +204,13 @@ export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
       },
       provider: async (attempt) => {
         const response = await callProvider(attempt);
-        if (teaching && spec.output.type === "mermaid" && !validDiagram(response.text, teaching.action)) {
+        if (teaching && spec.output.type === "mermaid" && !toolIntentFor(response.text) && !validDiagram(response.text, teaching.action)) {
           return { ...response, text: "" };
         }
         return response;
       },
       contextualValidator: (parsed, compression) => {
+        if (readRequest) return { valid: false, errors: ["Este pedido exige uma intenção de consulta local."] };
         if (spec.id !== "tutor.beginner" || compression.chunks.length) return { valid: true, errors: [] };
         const sources = (parsed as { sourceRefs?: string[] } | undefined)?.sourceRefs ?? [];
         return sources.every((source) => source.trim().toLowerCase() === "sem apoio no material")
@@ -188,6 +224,7 @@ export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
       throw new AIError("A pergunta e o contexto excedem o limite desta habilidade. Envie uma solicitação mais curta.", "INVALID_RESPONSE", 413);
     }
     const response = result.response;
+    const toolIntent = result.toolIntent ? toolIntentFor(result.output) : null;
     if (!response && !result.fallbackUsed) {
       throw new AIError("Não foi possível validar a resposta desta habilidade. Tente novamente.", "INVALID_RESPONSE", 502, provider);
     }
@@ -204,13 +241,16 @@ export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
       : dialogue
         ? [dialogue.understandingAssessment, dialogue.guidingQuestion, dialogue.hint].filter(Boolean).join("\n\n")
         : result.output;
-    const text = result.success ? content : `A resposta do modelo não passou pela validação.\n\n${content}`;
+    const text = toolIntent ? "O assistente sugeriu usar uma ferramenta."
+      : readRequest ? "A consulta local ficou indisponível. Você pode continuar a conversa ou consultar o conteúdo no seu espaço de estudos."
+      : result.success ? content : `A resposta do modelo não passou pela validação.\n\n${content}`;
     return NextResponse.json({
       provider: response?.provider ?? provider,
       model: response?.model ?? model,
       text,
       usage: result.cached ? { inputTokens: 0, outputTokens: 0, totalTokens: 0 } : response?.usage,
       execution: { ...response?.execution, cached: result.cached, adaptiveReason: reason },
+      ...(toolIntent && { toolRequest: { intent: toolIntent, skillId: spec.id, skillVersion: spec.version } }),
     }, { headers: { "cache-control": "no-store" } });
   };
 }
