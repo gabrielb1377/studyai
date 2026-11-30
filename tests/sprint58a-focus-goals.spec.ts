@@ -320,6 +320,8 @@ test.describe("Sprint 58A — Modo Foco e Metas Semanais E2E", () => {
 
     // 9. Verify weekly goals integration in /planejamento & /
     await page.goto("/planejamento");
+    // The heading renders after session restoration and the weekly goal data load.
+    await expect(page.getByRole("heading", { name: "Meta semanal de estudo", exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("Nenhuma meta semanal configurada")).toBeVisible();
     await expect(page.getByText(/Sessões contabilizadas na semana:\s*1\s*\(15 min efetivos\)/)).toBeVisible();
 
