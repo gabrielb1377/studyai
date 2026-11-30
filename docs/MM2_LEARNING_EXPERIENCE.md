@@ -78,3 +78,14 @@ Da busca aberta, uma seleção vai ao Professor, Studio, Flashcards ou Quiz. O f
 - As falhas de Fundação e da MM-2B no runner visual ocorreram durante o preparo de sessão, antes do conteúdo em teste. Os traces registraram requisições de autenticação ainda pendentes ou cadastro concluído perto do limite da asserção. Fundação passou isoladamente. O teste autenticado A → B → A da MM-2B passou com o runner padrão e o warm-up do projeto, sem mudar a asserção ou habilitar retries. Os traces originais estão preservados em `test-results/mm2c/regressions` e `test-results/mm2c/recheck`.
 - A varredura final reuniu 140 medições de 10 áreas, 7 larguras (320, 360, 390, 768, 1024, 1280 e 1440 px) e 2 temas. Nenhum overflow horizontal do documento ou exceção de página foi observado. O Chromium emulou movimento reduzido. Há 20 pares de capturas offline e duas capturas adicionais da busca. Dispositivos físicos e leitores de tela permanecem fora desta validação.
 - Typecheck, lint (44 avisos preexistentes, zero erros), build e `git diff --check` aprovados. Navegação e busca estão em `e03edd91ebc97209b0314834df421d043d0e774c`. A simplificação de páginas e as evidências acompanham o commit que introduz esta seção.
+
+## MM-2D — Ajuda e primeiros passos
+
+- A Central mostra o guia da tela atual dentro do diálogo. O conteúdo vem do mesmo catálogo usado na busca do Ctrl+K. A pesquisa encontra títulos, termos e instruções, ignora acentos e permite limpar a consulta. O foco acompanha a abertura do artigo e a volta ao índice.
+- Novos guias descrevem planejamento de curso no Studio, aula com o Professor e práticas no Laboratório. Flashcards, Quiz e Mentor abrem a ferramenta no estudo atual. A FAQ esclarece armazenamento local, sincronização, modo offline e o uso de texto como contexto de IA.
+- O onboarding pode ser reaberto pela Ajuda ou pelas Configurações. Adiar ou fechar descarta alterações pendentes. Concluir grava as preferências da sessão ativa e oferece caminhos para importar um material ou começar pela Academy.
+- Guias e FAQ são locais. Um assistente de ajuda baseado nos novos contextos segue dependente dos Lotes A–E. O formulário existente de feedback continua acessível na Central.
+
+Chromium com `--retries=0`: 10 aprovações na bateria final de Ajuda, onboarding e regressões, mais 1 teste de perfil com sessão e API simuladas. O cenário de perfil verificou as preferências preexistentes, o escopo da conta e AMOLED aplicado apenas no dispositivo. A bateria principal verificou rolagem a 390 e 1280 px, navegação por teclado, recuperação do foco, primeira entrada offline, importação inicial e Academy. As capturas inspecionadas a 320 e 360 px estão em `test-results/mm2d/final`. Custo adicional de R$ 0.
+
+Typecheck, lint (zero erros, 44 avisos preexistentes), build e `git diff --check` aprovados. O checkpoint da MM-2D é o commit que introduz esta seção. A MM-2E permanece pendente.

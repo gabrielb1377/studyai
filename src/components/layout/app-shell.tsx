@@ -3,7 +3,6 @@ import { Sidebar } from "./sidebar";
 import { ConnectivityBanner } from "./connectivity-banner";
 import { HelpCenter } from "@/features/help/HelpCenter";
 import { Onboarding } from "@/features/help/Onboarding";
-import { ContextualGuide } from "@/features/help/ContextualGuide";
 import { MobileNavigation } from "./mobile-navigation";
 import { AppEntryGate } from "@/features/account/AppEntryGate";
 
@@ -28,7 +27,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
-      <ContextualGuide />
       <HelpCenter />
       <Onboarding />
       <MobileNavigation />

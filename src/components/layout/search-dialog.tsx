@@ -10,7 +10,7 @@ import { GlobalSearchService, type GlobalSearchResult } from "@/features/search/
 import { useExperiencePreferences } from "@/features/preferences/ExperiencePreferences";
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
-import { helpTopics } from "@/features/help/help-content";
+import { searchHelpTopics } from "@/features/help/help-content";
 
 const tools = [
   { href: "/tutor?modo=professor", label: "Professor", description: "Aulas guiadas no Tutor", icon: GraduationCap },
@@ -43,6 +43,7 @@ export function SearchDialog() {
   const list = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const nextHelp = useRef<{ id?: string } | null>(null);
 
   const term = normalize(query);
   const tokens = term.split(/\s+/).filter(Boolean);
@@ -50,8 +51,7 @@ export function SearchDialog() {
   const results = [...tools, ...navigation]
     .filter((item: NavigationItem) => (!item.advanced || preferences.mode === "advanced") && matches(`${item.label} ${item.description}`))
     .sort((left, right) => Number(normalize(right.label).startsWith(term)) - Number(normalize(left.label).startsWith(term)));
-  const guides = term.length < 2 ? [] : helpTopics
-    .filter((item) => matches(`${item.title} ${item.description} ${item.keywords.join(" ")}`)).slice(0, 3);
+  const guides = term.length < 2 ? [] : searchHelpTopics(query).slice(0, 3);
   const snapshot = workspaceSearch?.generation === generation && workspaceSearch?.query === query ? workspaceSearch : undefined;
   const workspaceResults = snapshot?.results ?? [];
   const isSearching = open && generation !== null && term.length >= 2 && !snapshot;
@@ -93,8 +93,8 @@ export function SearchDialog() {
   }, [generation, open, query, term]);
 
   function openHelp(id?: string) {
+    nextHelp.current = { id };
     changeOpen(false);
-    window.dispatchEvent(new CustomEvent("studyai:open-help", { detail: { id } }));
   }
 
   return (
@@ -115,6 +115,9 @@ export function SearchDialog() {
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           (previousFocus.current?.isConnected && previousFocus.current !== document.body ? previousFocus.current : trigger.current)?.focus();
+          const help = nextHelp.current;
+          nextHelp.current = null;
+          if (help) window.dispatchEvent(new CustomEvent("studyai:open-help", { detail: help }));
         }}
         onKeyDown={(event) => {
           const items = Array.from(list.current?.querySelectorAll<HTMLElement>("[data-command-item]") ?? []);
