@@ -89,3 +89,29 @@ Da busca aberta, uma seleção vai ao Professor, Studio, Flashcards ou Quiz. O f
 Chromium com `--retries=0`: 10 aprovações na bateria final de Ajuda, onboarding e regressões, mais 1 teste de perfil com sessão e API simuladas. O cenário de perfil verificou as preferências preexistentes, o escopo da conta e AMOLED aplicado apenas no dispositivo. A bateria principal verificou rolagem a 390 e 1280 px, navegação por teclado, recuperação do foco, primeira entrada offline, importação inicial e Academy. As capturas inspecionadas a 320 e 360 px estão em `test-results/mm2d/final`. Custo adicional de R$ 0.
 
 Typecheck, lint (zero erros, 44 avisos preexistentes), build e `git diff --check` aprovados. O checkpoint da MM-2D é o commit que introduz esta seção. A MM-2E permanece pendente.
+
+## MM-2C — pendências transferidas à MM-2F
+
+A implementação da MM-2C está concluída, com homologação parcial. Permanecem preservados os commits `e03edd9` e `9d5a8ea` e as evidências em `test-results/mm2c`.
+
+- Reexecutar integralmente a bateria de 39 testes, sem retries.
+- Validar as intermitências de preparação de sessão após integração com os Lotes A–E.
+- Testar com leitor de tela.
+- Validar em aparelho físico, quando disponível.
+- Revisar visualmente as telas modificadas no ambiente integrado.
+
+## MM-2E — Central de Feedback
+
+A auditoria encontrou o formulário Beta ligado a SMTP, a Central de Ajuda e as ações compartilhadas de resposta do Tutor e Professor. O canal Beta não grava histórico. Os papéis de administração encontrados são de salas e não dão acesso global. A nova central reutiliza cookies, sessão ativa, CSRF, confirmação de dono e rate limiting do projeto. Usa a conexão PostgreSQL existente, sem chamar IA ou SMTP. Os relatos do canal Beta seguem separados e não aparecem em Meus relatos. Nesse canal, a inclusão da tela passa a ser opcional e vem desmarcada.
+
+O fluxo autenticado aceita sete categorias, campos opcionais de reprodução e rota reconhecida com consentimento. A ação “Avaliar resposta” usa o mesmo formulário para Tutor e Professor, com avaliação positiva ou negativa, motivo e comentário. A ação leva somente o rótulo do assistente. Conversas, respostas, IDs de mensagens, arquivos, URL completa, dispositivo e navegador ficam fora do payload estruturado. O usuário pode consultar, filtrar e retirar relatos ainda recebidos.
+
+A migração `migrations/0004_mm2e_feedback_reports.sql` cria as tabelas de relatos e eventos. Deve ser aplicada explicitamente depois do schema base. `FEEDBACK_ADMIN_USER_IDS` aceita IDs de contas separados por vírgula e deve ser configurada somente no backend. Com a lista vazia, nenhuma conta administra relatos. A consulta administrativa tem busca, filtros, indicadores, prioridade, status, nota privada, resposta e vínculo manual de duplicidade. Controle de revisão e transação preservam o histórico. O proprietário recebe somente status e respostas públicas. Retirar exclui o relato recebido; exclusão da conta remove seus relatos e eventos por cascata. Não há expiração automática nem integração com backups do Workspace.
+
+Anexos permanecem pendentes. A rota de arquivos atual exige o proprietário autenticado e não autoriza a equipe a acessar um arquivo vinculado a um relato. Antes de oferecer anexos, é necessário homologar acesso privado por vínculo, validação dos formatos e remoção do objeto com a retirada e exclusão. O novo backend precisa da migração explícita, PostgreSQL e configuração administrativa no ambiente alvo. A homologação integrada depende dos Lotes A–E. Nenhuma alteração remota foi realizada.
+
+Três testes focados passaram sem retries, com Chromium e PostgreSQL 18 descartável. Verificaram criação idempotente, CSRF, contas distintas, autorização administrativa, limites de corpo e frequência, campos de diagnóstico, renderização de texto, resposta pública e nota privada, retirada, falha e reenvio, logout durante resposta pendente e A → B → A. Uma transação sintética confirmou que excluir a conta remove o relato e os eventos. As capturas de 375 px claro e 1366 px escuro estão em `test-results/mm2e/recheck`. O aviso preexistente de armazenamento foi dispensado pelo botão da interface nos testes, sem alterar o componente compartilhado.
+
+As regressões selecionadas do Tutor, Lab, Academy e Ajuda tiveram 14 aprovações e uma falha causada por HTTP 429 de cadastro no banco descartável compartilhado pelas baterias. Após limpar apenas a janela de cadastro da fixture, o cenário autenticado da Academy passou isoladamente, sem relaxar a asserção ou repetir a bateria integral da MM-2C. Logs em `test-results/mm2e`. PostgreSQL e servidor Next.js da tarefa foram encerrados. Custo adicional de R$ 0.
+
+Typecheck, lint (zero erros, 44 avisos preexistentes), build e `git diff --check` passaram. Backend e migração em `15d66488b0598739c057c0ca9b40ec2bacf18fbe`. Interface e testes acompanham o commit que introduz esta seção. A MM-2F continua pendente.

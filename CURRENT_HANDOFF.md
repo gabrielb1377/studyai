@@ -1,13 +1,14 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — MM-2A a MM-2D em worktree dedicado (29/11/2026)
+## Estado atual — MM-2A a MM-2E em worktree dedicado (29/11/2026)
 
 - `D:\studyai-mm2`, branch `feature/mm2-learning-experience`, base `de68844`. Os Lotes A–E são conduzidos separadamente em `D:\studyai` na branch `v1.3-development`. Consultar o handoff desse worktree para o estado atual da integração.
 - O ponto de retomada da integração, a auditoria e as dependências da MM-2 estão em [MM2_LEARNING_EXPERIENCE.md](docs/MM2_LEARNING_EXPERIENCE.md). O histórico e os traces da integração permanecem em `D:\studyai`.
 - MM-2A passou a bateria focal com 7/7, incluindo fluxo visual no Tutor em seis larguras, simulação, segurança do parser e isolamento A → B → A. Evidências no diretório `test-results/mm2a-checkpoint-final`. A homologação integrada segue pendente até o fechamento dos Lotes A–E.
 - MM-2B adiciona planejamento de cursos no Studio e assistência por aula sob a quota existente. Os três testes focados passaram com Chromium, IndexedDB real, contas sintéticas locais e respostas de IA simuladas. As evidências estão em `test-results/mm2b-checkpoint`.
-- MM-2C simplifica a navegação, o Ctrl+K, os resumos e os estados de interface. As evidências visuais e as rodadas de regressão estão em `test-results/mm2c`.
-- MM-2D reúne guias por tela na Central de Ajuda, compartilha o catálogo com o Ctrl+K e permite adiar ou rever os primeiros passos. Guias, testes e limites estão em [MM2_LEARNING_EXPERIENCE.md](docs/MM2_LEARNING_EXPERIENCE.md). MM-2E aguarda autorização.
+- MM-2C concluída em implementação, com homologação parcial. A bateria integral de 39 testes, as intermitências de sessão após integração e a revisão em leitor de tela, aparelho físico e telas integradas foram transferidas para a MM-2F. Evidências preservadas em `test-results/mm2c`.
+- MM-2D reúne guias por tela na Central de Ajuda, compartilha o catálogo com o Ctrl+K e permite adiar ou rever os primeiros passos.
+- MM-2E adiciona relatos, histórico por conta, avaliação de respostas e administração autorizada no servidor. A persistência depende da migração explícita `0004_mm2e_feedback_reports.sql` e de PostgreSQL. Anexos seguem pendentes. Evidências e pendências em [MM2_LEARNING_EXPERIENCE.md](docs/MM2_LEARNING_EXPERIENCE.md). MM-2F aguarda autorização.
 
 ## Histórico — estabilização anterior do Lote A e roadmap (28/11/2026)
 

@@ -95,6 +95,7 @@ export function TutorConversation({
           <div key={message.id} className="min-w-0">
             <TutorMessage
               message={message}
+              feedbackAssistant={assistantLabel === "Professor" ? "professor" : "tutor"}
               onResponseAction={onResponseAction}
               speech={{
                 isActive: isCurrent && (status.isSpeaking || status.isPaused || Boolean(speechError)),

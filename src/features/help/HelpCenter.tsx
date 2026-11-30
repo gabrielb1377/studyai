@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import { ArrowLeft, ArrowRight, Bug, CircleHelp, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -9,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { findHelpTopic, searchHelpTopics, type HelpTopic } from "./help-content";
 import { ContextualGuide } from "./ContextualGuide";
 import { BetaFeedbackDialog, type BetaFeedbackKind } from "./BetaFeedbackDialog";
+import { useAuth } from "@/features/account/AuthProvider";
+import { feedbackContextPath } from "@/features/feedback/contracts";
 
 const categories = [
   { title: "Primeiros passos e conta", ids: ["conta", "importar", "biblioteca", "sincronizacao"] },
@@ -18,6 +21,8 @@ const categories = [
 
 export function HelpCenter() {
   const router = useRouter();
+  const contextPath = feedbackContextPath(usePathname());
+  const { session } = useAuth();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<HelpTopic>();
@@ -134,8 +139,18 @@ export function HelpCenter() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2 border-t pt-4">
                   <Button variant="outline" size="sm" onClick={() => openAfterClose("onboarding")}>Rever primeiros passos</Button>
-                  <Button variant="ghost" size="sm" onClick={() => openAfterClose("feedback")}><MessageSquare aria-hidden="true" />Enviar feedback</Button>
-                  <Button variant="ghost" size="sm" onClick={() => openAfterClose("issue")}><Bug aria-hidden="true" />Reportar problema</Button>
+                  {session ? (
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={contextPath ? `/feedback?tela=${encodeURIComponent(contextPath)}` : "/feedback"} onNavigate={() => changeOpen(false)}>
+                        <MessageSquare aria-hidden="true" />Central de Feedback
+                      </Link>
+                    </Button>
+                  ) : (
+                    <>
+                      <Button variant="ghost" size="sm" onClick={() => openAfterClose("feedback")}><MessageSquare aria-hidden="true" />Enviar feedback</Button>
+                      <Button variant="ghost" size="sm" onClick={() => openAfterClose("issue")}><Bug aria-hidden="true" />Reportar problema</Button>
+                    </>
+                  )}
                 </div>
               </>
             )}

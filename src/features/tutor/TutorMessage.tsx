@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState } from "react";
 import { Bot, Check, Copy, Pause, Play, RefreshCcw, Sparkles, Square, StepForward, Volume2 } from "lucide-react";
 import type { TutorMessage as TutorMessageType } from "@/types/tutor";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useVoice } from "@/features/voice/hooks/useVoice";
 import { prepareNarrationText } from "@/features/teacher/services/TeacherNarrationService";
+import type { FeedbackAssistant } from "@/features/feedback/contracts";
 
 const MarkdownRenderer = dynamic(() => import("./MarkdownRenderer"), {
   loading: () => <p className="whitespace-pre-wrap">Carregando resposta…</p>,
@@ -28,10 +30,12 @@ export function TutorMessage({
   message,
   onResponseAction,
   speech,
+  feedbackAssistant,
 }: {
   message: TutorMessageType;
   onResponseAction?: (action: "continue" | "regenerate" | "explain", response: string) => void;
   speech?: TutorMessageSpeechProps;
+  feedbackAssistant?: FeedbackAssistant;
 }) {
   const isUser = message.role === "user";
   const [copied, setCopied] = useState(false);
@@ -142,6 +146,11 @@ export function TutorMessage({
             <MessageAction label="Continuar resposta" icon={StepForward} onClick={() => onResponseAction?.("continue", message.content)} />
             <MessageAction label="Regenerar" icon={RefreshCcw} onClick={() => onResponseAction?.("regenerate", message.content)} />
             <MessageAction label="Explicar diferente" icon={Sparkles} onClick={() => onResponseAction?.("explain", message.content)} />
+            {feedbackAssistant && (
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/feedback?categoria=ai&origem=${feedbackAssistant}`}>Avaliar resposta</Link>
+              </Button>
+            )}
           </div>
         )}
       </div>
