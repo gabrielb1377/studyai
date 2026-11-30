@@ -26,7 +26,7 @@ import { KnowledgeStorage } from "@/features/semantic/KnowledgeStorage";
 import type { KnowledgeGraph } from "@/features/semantic/types";
 import type { LongTermMemoryStoreState } from "@/features/learning/memory/types";
 import type { LearningProfile } from "@/features/learning/types";
-import { RetrievalService } from "@/features/retrieval/RetrievalService";
+import { ChunkStorage } from "@/features/retrieval/ChunkStorage";
 import type { ContentChunk } from "@/features/retrieval/RetrievalTypes";
 import type { Flashcard } from "@/types/flashcard";
 import type { QuizResult } from "@/types/quiz";
@@ -116,9 +116,11 @@ const defaultClientReadProvider: ToolAccountReadProvider = {
     if (typeof window === "undefined") {
       return { chunks: [] };
     }
-    const res = await RetrievalService.retrieve("", { limit: 20 });
+    // Carrega os chunks já indexados pelos pipelines de extração/exportação. A busca com consulta
+    // vazia devolve vazio (SearchService exige termos), então não é usada para listar a biblioteca.
+    const store = await ChunkStorage.load();
     return {
-      chunks: res.chunks.map((chunk) => ({ ...chunk, ownerId: userId })),
+      chunks: store.chunks.map((chunk) => ({ ...chunk, ownerId: userId })),
     };
   },
 

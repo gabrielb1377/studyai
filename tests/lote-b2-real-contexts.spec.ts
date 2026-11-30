@@ -74,7 +74,7 @@ function build() {
     "@/features/account/SessionOperationManager": sessionModule,
     "@/features/learning/errors/ErrorNotebookStorage": { ErrorNotebookStorage: { load: async () => [] } },
     "@/features/learning/memory/LongTermMemoryStorage": { LongTermMemoryStorage: { load: async () => ({}) } },
-    "@/features/retrieval/RetrievalService": { RetrievalService: { retrieve: async () => ({ chunks: [] }) } },
+    "@/features/retrieval/ChunkStorage": { ChunkStorage: { load: async () => ({ version: 1, chunks: [] }) } },
     "@/features/learning/LearningStorage": { LearningStorage: { load: async () => profile } },
     "@/features/flashcards/FlashcardService": { FlashcardService: { load: async () => store.flashcards } },
     "@/features/quiz/QuizService": { QuizService: { load: async () => ({ results: store.quizResults }) } },
