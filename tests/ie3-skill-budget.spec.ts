@@ -488,6 +488,41 @@ test.describe("IE-3: Reserva/Reconciliação por Tentativa, Cache Versionado e F
     expect(outcomes).toEqual(["failed:true", "cancelled:false"]);
   });
 
+  test("falha de reconciliação não reclassifica nem reconcilia novamente a chamada concluída", async () => {
+    const outcomes: string[] = [];
+    const settlementError = new Error("Falha no armazenamento da reconciliação");
+    const execution = SkillBudgetExecutor.execute({
+      skillId: "technique.socratic",
+      userId: "user-settlement-failure",
+      useSharedKeys: true,
+      emailVerified: true,
+      skipCache: true,
+      inputs: SOCRATIC_FIXTURES.step1Reasoning.inputs,
+      quotaAdapter: {
+        reserveSharedBudget: async () => ({
+          allowed: true,
+          remaining: 499,
+          limit: 500,
+          resetAt: "",
+          reservationId: "settlement-failure-reservation",
+          quota: {
+            daily: { used: 1, limit: 500, remaining: 499, resetAt: "" },
+            minute: { used: 1, limit: 20, remaining: 19, resetAt: "" },
+            sharedKeysUsed: true,
+          },
+        }),
+        reconcileReservation: async (_id, settlement) => {
+          outcomes.push(settlement.outcome);
+          throw settlementError;
+        },
+      },
+      provider: async () => ({ provider: "gemini", model: "mock", text: "{}" }),
+    });
+
+    await expect(execution).rejects.toBe(settlementError);
+    expect(outcomes).toEqual(["completed"]);
+  });
+
   test("16-18. AIResponseCache isola por skillId@versão, usuário e não armazena respostas inválidas", async () => {
     const baseReq = {
       history: [],

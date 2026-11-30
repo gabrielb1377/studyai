@@ -506,8 +506,9 @@ export const SkillBudgetExecutor = {
         return { error: "Operação cancelada antes do contato com o provedor." };
       }
 
+      let response: AIResponse;
       try {
-        const response = await params.callFn({
+        response = await params.callFn({
           systemPrompt,
           history: params.callHistory,
           message: params.callMessage,
@@ -516,18 +517,6 @@ export const SkillBudgetExecutor = {
           signal: options.signal,
           attempt: params.attempt,
         });
-
-        await settleAttempt({
-          outcome: "completed",
-          provider: providerId,
-          model: response.model,
-          usage: response.usage,
-          emittedOutput: response.text.length > 0,
-          emittedText: response.text,
-          providerContacted: true,
-        });
-
-        return { response };
       } catch (err) {
         const aborted = Boolean(options.signal?.aborted) || (err instanceof Error && err.name === "AbortError");
         await settleAttempt({
@@ -539,6 +528,17 @@ export const SkillBudgetExecutor = {
         });
         return { error: err instanceof Error ? err.message : String(err) };
       }
+
+      await settleAttempt({
+        outcome: "completed",
+        provider: providerId,
+        model: response.model,
+        usage: response.usage,
+        emittedOutput: response.text.length > 0,
+        emittedText: response.text,
+        providerContacted: true,
+      });
+      return { response };
     };
 
     // 5. Tentativa inicial

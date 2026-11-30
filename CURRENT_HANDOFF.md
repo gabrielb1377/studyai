@@ -2,7 +2,15 @@
 
 ## Estado atual — Lote B encerrado (30/11/2026)
 
-- HEAD homologado: `1527f1d0ee8de50a83d56717c2b3d96f535f639d` em `v1.3-development`. A [CI 46505083580](https://github.com/gabrielb1377/studyai/actions/runs/46505083580) concluiu **6/6**, com Quality, PostgreSQL e os quatro shards de Chromium em Linux. Próximo trabalho autorizado: Lote C, integração do Intelligence Engine ao Tutor e Professor.
+- HEAD homologado: `1527f1d0ee8de50a83d56717c2b3d96f535f639d` em `v1.3-development`. A [CI 46505083580](https://github.com/gabrielb1377/studyai/actions/runs/46505083580) concluiu **6/6**. Os quatro shards de Chromium em Linux registraram 727 aprovados, 30 skips e zero falhas. PostgreSQL registrou 40 aprovados e Quality passou. Próximo trabalho autorizado: Lote C, integração do Intelligence Engine ao Tutor e Professor.
+- Parte dos logs e traces locais citados abaixo foi removida pela limpeza automática do diretório padrão do Playwright ao iniciar C1. Os resultados registrados aqui e os [relatórios dos quatro shards](https://github.com/gabrielb1377/studyai/actions/runs/46505083580#artifacts) permanecem como evidência. As execuções seguintes usam um `--output` exclusivo para cada bateria.
+
+### Lote C1 — Reserva e reconciliação
+
+- `withAIQuota` resolve CSRF, autenticação, sessão, roteamento, BYOK e exigência de e-mail verificado. No caminho legado, essa camada continua reservando e reconciliando via callback de `ProviderManager`. Para skills estruturadas, a decisão de encaminhamento deve ser do servidor, antes da reserva legada. O executor fica responsável por reservar e reconciliar cada tentativa via o mesmo `QuotaService`, com identidade de execução e sufixo independente para o reparo. A identidade de consentimento continua separada da identidade de cobrança. Uma reserva reaproveitada requer deduplicar a chamada ao provedor ou devolver o resultado anterior. BYOK e local ficam fora da cota compartilhada.
+- Para C2/C3, a saída estruturada deve ser validada integralmente e limitada antes de ser devolvida ou entrar no cache. O cache versionado do executor deve ser o único para esse caminho, com escopo da conta, credencial, contexto e modelo. O streaming livre continua no fluxo legado. A integração precisa confinar sinal de cancelamento, preservar o resultado real da tentativa, distinguir erro de reconciliação de falha do provedor e encaminhar ofertas de fallback consentido sem convertê-las em reparo.
+- A auditoria C1 reproduziu duas chamadas de reconciliação para a mesma tentativa concluída quando a primeira rejeitava (`completed`, depois `failed`). O executor agora separa a chamada ao provedor da reconciliação e propaga a falha de armazenamento sem registrar um segundo desfecho. A rota do Tutor ainda usa o fluxo legado e a ativação das skills permanece desabilitada.
+- A validação focada passou **22/22**, com zero retries, incluindo dois casos PostgreSQL 18 local descartável. Typecheck, lint (0 erros, 44 avisos preexistentes), build e diff check passaram. O processo PostgreSQL da validação foi encerrado. Resultados em `test-results/lote-c/`.
 
 ### Evidências das duas rodadas do gate B
 
@@ -48,7 +56,7 @@
 
 **B4:** CI `46336144493` (HEAD `28749b5`) consultada pela API pública. Gates locais após a correção da B2: typecheck e lint sem erros, `git diff --check` limpo, B2+B3+TE-1..5+IE-3 com 70 aprovados e 2 skips (exigem PostgreSQL), build exit 0 sem marcadores do harness em `.next/static` e `.next/server`. O Lote B só é encerrado com CI 6/6 no HEAD final. Custo adicional: R$ 0.
 
-**Lote C:** liberado pelo gate B. Este checkpoint registra apenas a homologação do B.
+**Lote C:** iniciado por C1. Integração das skills e seleção adaptativa seguem pendentes.
 
 ## Histórico — Lote A encerrado (29/11/2026)
 
