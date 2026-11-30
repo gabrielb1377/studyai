@@ -2,9 +2,9 @@
 
 O proprietário pausou a integração V1.3 nos Lotes A–E para executar o recorte independente da MM-2A. O roadmap canônico continua em `docs/STUDYAI_FUTURE_ROADMAP.md`. A MM-2 foi separada no worktree `D:\studyai-mm2`, branch `feature/mm2-learning-experience`, a partir de `de68844b234588ca336d85854cc5945ef686def6`.
 
-## Retomada pelo Claude Code
+## Registro histórico — transferência ao Claude Code
 
-Voltar ao worktree `D:\studyai`, branch `v1.3-development`, no checkpoint `de68844`. Ler o `CURRENT_HANDOFF.md` desse worktree antes de editar. A CI `46298574134` encerrou em 5/6. O shard 2 expirou no logout de `tests/product-polish.spec.ts`; o ajuste de diagnóstico desse teste está local, sem commit. A busca global também falhou localmente com o pedido de `/configuracoes` pendente. Preservar o diff e os traces em `test-results/stability-logout`, `test-results/stability-logout-warm` e `test-results/stability-gate-round3`. As configurações de agentes e a branch experimental de S3 pertencem ao ambiente anterior. Lote A segue aberto, com B–E aguardando o gate e a retomada autorizada.
+Na transferência, o worktree `D:\studyai` estava em `v1.3-development` no checkpoint `de68844`. A CI `46298574134` encerrou em 5/6, com timeout no logout de `tests/product-polish.spec.ts` no shard 2. A busca global também falhou localmente com a requisição a `/configuracoes` pendente. Os rastros da transferência ficaram em `test-results/stability-logout`, `test-results/stability-logout-warm` e `test-results/stability-gate-round3`. O estado atual dos Lotes A–E deve ser consultado no Git e no `CURRENT_HANDOFF.md` daquele worktree.
 
 ## Auditoria e dependências
 
@@ -114,4 +114,73 @@ Três testes focados passaram sem retries, com Chromium e PostgreSQL 18 descart�
 
 As regressões selecionadas do Tutor, Lab, Academy e Ajuda tiveram 14 aprovações e uma falha causada por HTTP 429 de cadastro no banco descartável compartilhado pelas baterias. Após limpar apenas a janela de cadastro da fixture, o cenário autenticado da Academy passou isoladamente, sem relaxar a asserção ou repetir a bateria integral da MM-2C. Logs em `test-results/mm2e`. PostgreSQL e servidor Next.js da tarefa foram encerrados. Custo adicional de R$ 0.
 
-Typecheck, lint (zero erros, 44 avisos preexistentes), build e `git diff --check` passaram. Backend e migração em `15d66488b0598739c057c0ca9b40ec2bacf18fbe`. Interface e testes acompanham o commit que introduz esta seção. A MM-2F continua pendente.
+Typecheck, lint (zero erros, 44 avisos preexistentes), build e `git diff --check` passaram. Backend e migração em `15d66488b0598739c057c0ca9b40ec2bacf18fbe`. Interface e testes acompanham o commit que introduziu esta seção. A homologação desta entrega seguiu para a MM-2F.
+
+## MM-2F — Homologação local
+
+| Etapa | Checkpoint anterior à MM-2F | Evidência local e limites |
+| --- | --- | --- |
+| MM-2A | `28c3b48` | Fluxogramas, alternativa textual e simulação em Chromium. O teste usa conteúdo sintético. |
+| MM-2B | `b30a014` | Planejamento manual, proposta híbrida com confirmação e cancelamento, reload e isolamento com o mesmo ID em IndexedDB. O erro de quota no navegador é simulado. |
+| MM-2C | `e03edd9`, `9d5a8ea` | A bateria histórica de 39 casos passou integralmente em nova execução local. Preparação de sessão e revisão visual no ambiente integrado ainda dependem dos Lotes A–E. |
+| MM-2D | `819247b` | Guias e primeiros passos disponíveis na Central de Ajuda e na busca. Ajuda baseada em contextos de IA depende dos Lotes A–E. |
+| MM-2E | `15d6648`, `4cd5d9a` | Histórico e administração privados usam PostgreSQL. Anexos seguem pendentes. |
+
+### Baterias locais
+
+Cada execução abaixo usou um worker e zero retries. Os resultados são independentes.
+
+| Execução | Aprovados | Falhas | Skips | Evidência |
+| --- | ---: | ---: | ---: | --- |
+| Bateria histórica MM-2C, runner padrão | 39 | 0 | 0 | `mm2c-39.log`. Inclui Academy, Fundação, Biblioteca, MM-2A/B/C, QU-3 e regressões de navegação mobile e Semana de Prova. |
+| MM-2E completa com PostgreSQL | 3 | 0 | 0 | `mm2e.log`. Inclui CSRF, IDOR, ID repetido por outra conta, tentativa administrativa indevida, ausência de nota privada na resposta, limite 429, retirada, isolamento A → B → A e resposta pendente no logout. |
+| MM-2D, Ajuda, Professor e conflito do Studio | 12 | 0 | 0 | `regressions.log`. Inclui primeiro acesso offline, adiamento, reabertura, teclado, preferências e gravação obsoleta. Perfil e assistência usam respostas simuladas. |
+| Contratos de sessão, catálogos e dados não confiáveis | 15 | 0 | 0 | `contracts.log`. Inclui sessão suspensa, mesmo ID de estudo por conta, gravação tardia, opt-out e tratamento de texto não confiável. Casos unitários e de contrato no runner Playwright. |
+| Studio, diagramas, Tutor e isolamento A → B → A, primeira execução | 6 | 1 | 0 | `extended.log` e trace. O cadastro ainda estava pendente quando expirou a asserção da primeira sessão. |
+| Mesma bateria com rotas pré-compiladas | 7 | 0 | 0 | `extended-warm.log`. Inclui Chromium com contas locais autenticadas, PostgreSQL, refresh, nova aba e descarte de resposta atrasada. Foi repetida toda a bateria com as mesmas asserções. |
+
+No primeiro cenário A → B → A, o servidor compilou `/auth/register` durante o teste e registrou 5,7 s para a requisição. O trace encerrou com a requisição pendente e a asserção de “Conta e sincronização” expirou aos 5 s. Com o warm-up pelo GET da rota, o POST chegou a HTTP 201 e o teste percorreu as duas contas. Houve `ECONNRESET` no servidor dev durante a segunda bateria, sem falha do teste. A causa das intermitências de sessão no ambiente integrado continua aberta.
+
+O backend local usou uma role sem DDL. Duas criações concorrentes com mesmo ID retornaram HTTP 201 e 200. Duas atualizações administrativas da mesma revisão retornaram HTTP 200 e 409, com um único evento no histórico. Em uma conta diferente, uma criação com o mesmo ID foi rejeitada e consultas e retirada do relato retornaram 404.
+
+### Fixture de feedback, PostgreSQL e anexos
+
+A regressão anterior recebeu HTTP 429 ao acumular cadastros em baterias que compartilhavam o mesmo banco. A rota limita a origem a cinco cadastros por 15 minutos. O novo runner `playwright.mm2e.config.ts` exige PostgreSQL descartável em loopback, nome de banco `studyai_mm2e_*`, opt-in `MM2E_PG_FIXTURE=1` e servidor Next local. O setup insere contas verificadas sintéticas com hashes distintos, recusa repetir a preparação no mesmo banco e usa login real nos testes. O limite da API continua ativo.
+
+Checkpoint da fixture: `d701db1390f07f38494ce52ca791158c33c1e732`. Para repetir, use banco descartável novo já migrado e Next local na mesma porta definida em `PLAYWRIGHT_PORT`, com o administrador sintético na allowlist. Com `MM2E_PG_FIXTURE=1`, execute `npx playwright test -c playwright.mm2e.config.ts --retries=0`.
+
+PostgreSQL 18.4 descartável. O script `scripts/db-migrate.mjs` aplicou o schema base. Em seguida, `psql -X -v ON_ERROR_STOP=1 -1 -f migrations/0004_mm2e_feedback_reports.sql` aplicou e reaplicou a migração em banco limpo e em banco com usuário e perfil anteriores. Os dados anteriores foram preservados. Os índices de consulta a relatos e eventos estavam presentes e a FK rejeitou dono inexistente. A role de execução recebeu DML e uso das sequências correspondentes. Foram verificadas as ausências de permissão de criar objetos no schema e de truncar a tabela de relatos. Uma transação sintética com essa role demonstrou a exclusão em cascata de relato e evento ao remover o dono, com rollback no encerramento. O script de schema base não aplica a migração numerada automaticamente.
+
+Anexos continuam desativados. A rota privada atual valida o proprietário do arquivo. Para aceitar capturas de tela, é necessário autorizar no servidor o acesso administrativo por vínculo com o relato, validar bytes e quota e garantir a remoção do objeto em retirada, exclusão e falha parcial. Não foi criada uma concessão genérica de acesso a arquivos privados.
+
+### Preparação da integração
+
+Comparação somente leitura pelo ancestral comum `de68844` com `v1.3-development` em `14bfb14`, conferida novamente em `28749b5`. A interseção dos caminhos modificados nas duas branches era apenas `CURRENT_HANDOFF.md`. Os Lotes alteraram provedores de leitura e transformação das ferramentas, setup Playwright e testes, incluindo o harness de navegador do B3. A MM-2 ampliou Tutor/Professor, Academy/Studio, navegação e APIs de assistência e feedback. AuthProvider, StorageManager, SessionLocalData, definições das flags e middleware de quotas não apareceram na interseção, mas seus contratos são compartilhados. A outra branch tinha migrations numeradas até `0003` na comparação; reconferir o número de `0004` antes de integrar.
+
+1. Esperar o gate dos Lotes A–E e comparar novamente os HEADs, incluindo arquivos novos da outra frente.
+2. Conciliar o handoff e verificar em banco integrado descartável o schema base, a migração de feedback, a preservação de dados e as permissões da role de execução.
+3. Testar os contratos de sessão e armazenamento e as fronteiras de Tutor/Professor, Academy/Studio, navegação, gateway, quotas e feedback. Manter os catálogos de 33 skills e 10 ferramentas com flags desativadas.
+4. Revalidar as baterias integradas em Chromium, a preparação de sessão, os estados visuais, o leitor de tela e aparelho físico antes de considerar publicação.
+
+Custo adicional de R$ 0. Evidências desta execução em `test-results/mm2f`, mantidas localmente.
+
+### Evidência visual e acessibilidade
+
+Chromium inspecionou 13 áreas em 320, 360, 375, 390, 768, 1024, 1280 e 1440 px, nos temas Claro, Escuro e AMOLED. Foram 312 medições, sem largura do documento ou do diálogo de Ajuda acima do respectivo limite e sem exceções de página nesta varredura. A Ajuda recebeu foco no campo de busca. Em 320 px, a barra inferior abrevia visualmente “Biblioteca”; a ação permanece disponível. O indicador do Next na barra inferior aparece nas capturas de desenvolvimento. A captura cobre predominantemente estados vazios nas áreas autenticadas; os testes funcionais acrescentam exemplos preenchidos de curso e relatos, cancelamento, erro, carregamento e reenvio.
+
+Razões computadas na ordem **texto principal / texto auxiliar / texto do botão primário**, usando os tokens de primeiro plano e os fundos correspondentes: Claro **13,75 / 5,86 / 6,77**, Escuro **14,58 / 7,48 / 8,06**, AMOLED **19,08 / 9,81 / 11,92**. São pares semânticos amostrados. A bateria da MM-2C também verificou landmarks, títulos, nomes acessíveis, skip link, foco, Ctrl+K, menus e retorno ao disparador.
+
+Todas as amostras ativaram `prefers-reduced-motion: reduce`. Houve uma verificação de foco com escala visual de 2× via CDP. Zoom de página e aumento de fonte independentes, anúncios reais em leitor de tela e dispositivo físico seguem sem validação. A inspeção foi feita em Chromium emulado. Narração por leitor de tela não estava disponível para verificação auditiva na sessão.
+
+Capturas representativas em `test-results/mm2f/visual`, métricas em `visual/metrics.json`. O comparativo visual anterior da MM-2C continua em `test-results/mm2c/before` e `test-results/mm2c/after`.
+
+### Desempenho e gates técnicos
+
+- `npm run typecheck`, `npm run lint` (44 avisos preexistentes, zero erros), `npm run build` e `git diff --check` passaram no Windows. Node 24.18.0, Next 15.5.29, Playwright 1.63.0.
+- A saída de build manteve 104 kB de JavaScript compartilhado. O primeiro carregamento do Studio, Biblioteca e Tutor ficou em 369, 260 e 305 kB nos builds da MM-2C, MM-2D, MM-2E e MM-2F. Da MM-2D para a MM-2E o tamanho específico do Tutor aumentou de 41,1 para 41,2 kB. O Feedback entrou com 5,55 kB próprios e 138 kB no primeiro carregamento, mantidos na MM-2F. Os números arredondados são do compilador. Falta uma linha de base comparável anterior à MM-2A.
+- A primeira sondagem de desenvolvimento observou `Invalid or unexpected token` ao navegar para o Tutor. A causa não foi comprovada. As primeiras sondagens do build via `next start` registraram a exceção da inscrição do Service Worker com bloqueio imposto pelo runner. Essas sondagens ficam separadas da medição com Service Worker permitido.
+- Com Service Worker permitido e rotas pré-compiladas, o desenvolvimento completou as seis rotas sem exceção. A espera até o primeiro título visível variou de 1.370 a 1.997 ms. A amostra foi feita com navegador novo, sessão offline sintética e navegação por recarga completa, sem interação de rede externa.
+- O artefato `standalone` repetiu as seis rotas duas vezes com Service Worker permitido. A primeira rodada ficou entre 159 e 624 ms e a segunda entre 157 e 529 ms, ambas sem exceções de página. As rotas foram Dashboard, Biblioteca, Academy, Studio, Tutor e Feedback. O heap JavaScript amostrado por CDP ficou em 30,7–98,1 MB no dev e 7,0–31,4 MB no standalone. As amostras refletem carga local e um contexto por rodada. Os JSONs estão em `dev-perf-recheck` e `standalone-perf-*`.
+- Os testes de geração com respostas sintéticas exercitaram erro, cancelamento e retomada. As sondagens de navegação não mediram renderizações React, duração de geração de um provedor real nem vazamentos de memória.
+
+**Parecer:** homologação local concluída com ressalvas. A validação integrada continua pendente até o fechamento dos Lotes A–E. Os commits e o HEAD estão no histórico de `feature/mm2-learning-experience`. O spike de anexos e a Onda 5 ficam fora deste checkpoint.
