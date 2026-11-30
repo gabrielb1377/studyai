@@ -1,6 +1,10 @@
 # Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
 
-## Estado atual — Lote B: prontidão do Studio e Planejamento (30/11/2026)
+## Estado atual — Lote B encerrado (30/11/2026)
+
+- HEAD homologado: `1527f1d0ee8de50a83d56717c2b3d96f535f639d` em `v1.3-development`. A [CI 46505083580](https://github.com/gabrielb1377/studyai/actions/runs/46505083580) concluiu **6/6**, com Quality, PostgreSQL e os quatro shards de Chromium em Linux. Próximo trabalho autorizado: Lote C, integração do Intelligence Engine ao Tutor e Professor.
+
+### Evidências das duas rodadas do gate B
 
 - A [CI 46495572363](https://github.com/gabrielb1377/studyai/actions/runs/46495572363), no HEAD `340641d`, ficou em 5/6. Exportação do Studio passou no shard 1 em Linux. O [shard 4](https://github.com/gabrielb1377/studyai/actions/runs/46495572363/job/142119442981) teve 182 testes aprovados e uma falha. O teste de Modo Foco aguardava a ausência de meta semanal em `/planejamento` por 5 s e o snapshot ainda mostrava a preparação da sessão.
 - Em Chromium local, a retenção controlada da resposta de `/auth/session` reproduziu a falha de 5 s no teste de Modo Foco. A seção ficou pronta em 6,18 s após a navegação quando a resposta foi liberada. A espera explícita de até 10 s pelo cabeçalho “Meta semanal de estudo” passou no mesmo cenário, com a meta vazia visível em 5,48 s e todas as asserções originais aprovadas. Essa condição exige restauração da sessão e carregamento das metas. A origem da demora no runner remoto permanece indeterminada. O teste simula `Date`, sem substituir os timers. O código de produção e os timeouts globais ficaram intactos.
@@ -44,7 +48,7 @@
 
 **B4:** CI `46336144493` (HEAD `28749b5`) consultada pela API pública. Gates locais após a correção da B2: typecheck e lint sem erros, `git diff --check` limpo, B2+B3+TE-1..5+IE-3 com 70 aprovados e 2 skips (exigem PostgreSQL), build exit 0 sem marcadores do harness em `.next/static` e `.next/server`. O Lote B só é encerrado com CI 6/6 no HEAD final. Custo adicional: R$ 0.
 
-**Lote C:** não iniciado até o encerramento formal do B.
+**Lote C:** liberado pelo gate B. Este checkpoint registra apenas a homologação do B.
 
 ## Histórico — Lote A encerrado (29/11/2026)
 
