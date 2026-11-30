@@ -2,6 +2,8 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { TUTOR_BEGINNER_FALLBACK_JSON } from "../src/features/ai/skills/foundation/tutorBeginner";
+import { createRealStudy } from "./helpers/real-study";
+import { readIndexedDBStore } from "./helpers/indexed-db";
 
 test("Tutor e Professor validam a geração e descartam resposta após troca de sessão no Chromium", async ({ page }) => {
   const port = Number(process.env.STUDYAI_TEST_OLLAMA_PORT);
@@ -12,6 +14,7 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
   test.setTimeout(120_000);
 
   const calls: string[] = [];
+  let seededStudyId = "";
   let unblock!: () => void;
   const released = new Promise<void>((resolve) => { unblock = resolve; });
   const provider = createServer(async (req, res) => {
@@ -25,7 +28,31 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
     const prompt = messages.at(-1).content as string;
     calls.push(prompt);
     const chart = "flowchart TD\n  A[Início] --> B[Fim]";
-    const text = prompt.includes("teacher.flowchart") ? `\`\`\`mermaid\n${chart}\n\`\`\`` : TUTOR_BEGINNER_FALLBACK_JSON;
+    let text = prompt.includes("teacher.flowchart") ? `\`\`\`mermaid\n${chart}\n\`\`\`` : TUTOR_BEGINNER_FALLBACK_JSON;
+    if (prompt.includes("buscar vetores na biblioteca")) {
+      text = JSON.stringify({ tool: "library", args: { query: "vetores" } });
+    }
+    if (seededStudyId && prompt.includes("technique.active-recall") && prompt.includes(seededStudyId)) {
+      text = JSON.stringify({ tool: "flashcards", args: {
+        mode: "prepare", studyId: seededStudyId, items: [{ question: "O que é um vetor?", answer: "Uma sequência indexada." }],
+      } });
+    }
+    if (seededStudyId && prompt.includes("teacher.lesson_plan")) {
+      text = JSON.stringify({ tool: "plan", args: {
+        mode: "prepare", title: "Revisar vetores", goal: "Praticar índices", selectedStudyIds: [seededStudyId],
+        dailyMinutes: 30, horizonDays: 3,
+      } });
+    }
+    if (seededStudyId && prompt.includes("teacher.exercise")) {
+      text = JSON.stringify({ tool: "quiz", args: {
+        mode: "prepare", studyId: seededStudyId, questions: [{
+          question: "Como se acessa um elemento de um vetor?",
+          alternatives: ["Pelo índice", "Pela URL", "Pelo nome do arquivo", "Pelo relógio"],
+          correctAnswer: 0,
+          explanation: "Explicação privada do gabarito.",
+        }],
+      } });
+    }
     res.writeHead(200, { "content-type": "application/x-ndjson" });
     res.write(`${JSON.stringify({ message: { content: text }, done: false })}\n`);
     if (prompt.includes("atrasada")) await released;
@@ -104,6 +131,69 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
     expect(await account(a, false)).toBe(ownerA);
     const back = await reply(ownerA, "Explique uma fila");
     expect((await back.json()).execution.cached).toBe(true);
+
+    if (process.env.NEXT_PUBLIC_ENABLE_AI_TOOLS === "true") {
+      await test.step("executa leitura local e confirma uma única gravação pela interface do chat", async () => {
+        seededStudyId = await createRealStudy(page);
+        await page.goto("/tutor");
+        await page.getByRole("button", { name: "Nova conversa" }).first().click();
+        await page.evaluate(() => localStorage.setItem("studyai:ai-settings", JSON.stringify({
+          version: 3, mode: "manual", provider: "ollama", models: { ollama: "synthetic" },
+        })));
+        async function send(message: string) {
+          await page.getByLabel("Mensagem para o Tutor IA").fill(message);
+          await page.getByRole("button", { name: "Enviar", exact: true }).click();
+        }
+        await send("buscar vetores na biblioteca");
+        const library = page.getByRole("region", { name: "Ferramenta solicitada: Biblioteca" });
+        await expect(library).toBeVisible();
+        const generated = calls.length;
+        await library.getByRole("button", { name: "Executar consulta" }).click();
+        await expect(library.getByRole("status")).toHaveText("Consulta concluída.");
+        await expect(library).toContainText("fundamentos.txt");
+        expect(calls).toHaveLength(generated);
+
+        const priorCards = await readIndexedDBStore(page, "flashcards");
+        await send("Criar flashcards sobre vetores");
+        const flashcards = page.getByRole("region", { name: "Ferramenta solicitada: Flashcards" });
+        await flashcards.getByRole("button", { name: "Preparar prévia" }).click();
+        await expect(flashcards).toContainText("O que é um vetor?");
+        expect(await readIndexedDBStore(page, "flashcards")).toEqual(priorCards);
+        await flashcards.getByRole("button", { name: "Cancelar" }).click();
+        await expect(flashcards.getByRole("status")).toHaveText("Solicitação cancelada.");
+        expect(await readIndexedDBStore(page, "flashcards")).toEqual(priorCards);
+
+        await send("Criar flashcards de revisão sobre vetores");
+        await flashcards.getByRole("button", { name: "Preparar prévia" }).click();
+        await expect(flashcards).toContainText(seededStudyId);
+        await flashcards.getByRole("button", { name: "Confirmar e salvar" }).click();
+        await expect(flashcards.getByRole("status")).toHaveText("Alterações salvas.");
+        expect(await readIndexedDBStore(page, "flashcards")).toHaveLength(priorCards.length + 1);
+
+        await page.getByRole("button", { name: "Professor", exact: true }).click();
+        await page.locator("summary").filter({ hasText: "Ferramentas de aula" }).click();
+        await page.getByRole("button", { name: "Plano de aula", exact: true }).click();
+        const plan = page.getByRole("region", { name: "Ferramenta solicitada: Plano de estudos" });
+        await plan.getByRole("button", { name: "Preparar prévia" }).click();
+        await expect(plan).toContainText("Revisar vetores");
+        await plan.getByRole("button", { name: "Confirmar e salvar" }).click();
+        await expect(plan.getByRole("status")).toHaveText("Alterações salvas.");
+        expect(await readIndexedDBStore(page, "metadata")).toContainEqual(expect.objectContaining({
+          key: "study-plan-v1", value: expect.objectContaining({ title: "Revisar vetores" }),
+        }));
+
+        const priorQuiz = await readIndexedDBStore(page, "quizzes");
+        await page.getByRole("button", { name: "Exercício", exact: true }).click();
+        const quiz = page.getByRole("region", { name: "Ferramenta solicitada: Quiz" });
+        await quiz.getByRole("button", { name: "Preparar prévia" }).click();
+        await expect(quiz).toContainText("Como se acessa um elemento de um vetor?");
+        await expect(quiz).not.toContainText("Explicação privada do gabarito.");
+        expect(await readIndexedDBStore(page, "quizzes")).toEqual(priorQuiz);
+        await quiz.getByRole("button", { name: "Confirmar e salvar" }).click();
+        await expect(quiz.getByRole("status")).toHaveText("Alterações salvas.");
+        expect(await readIndexedDBStore(page, "quizzes")).toHaveLength(priorQuiz.length + 1);
+      });
+    }
   } finally {
     unblock();
     provider.closeAllConnections();

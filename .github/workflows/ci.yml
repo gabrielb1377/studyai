@@ -89,6 +89,7 @@ jobs:
           DATABASE_URL: postgresql://studyai_test:local-ci-only@127.0.0.1:5432/studyai_test
           DATABASE_SSL: "false"
           NEXT_PUBLIC_ENABLE_AI_SKILLS: "true"
+          NEXT_PUBLIC_ENABLE_AI_TOOLS: "true"
           OLLAMA_URL: http://127.0.0.1:49229
           PLAYWRIGHT_PORT: "3928"
           STUDYAI_TEST_OLLAMA_PORT: "49229"
