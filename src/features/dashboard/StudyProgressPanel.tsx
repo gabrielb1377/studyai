@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Card } from "@/components/ui/card";
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import { ExamService, EXAM_UPDATED_EVENT, formatExamDate } from "@/features/exam/ExamService";
@@ -30,13 +29,13 @@ const examHref = (id: string) => `/provas?prova=${encodeURIComponent(id)}`;
 function Section({ title, href, action, children }: {
   title: string; href: string; action: string; children: ReactNode;
 }) {
-  return <Card className="min-w-0 gap-3 p-4 sm:p-5">
+  return <section className="min-w-0 space-y-2 border-t py-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h3 className="font-semibold">{title}</h3>
       <Link className={linkClass} href={href}>{action}</Link>
     </div>
     {children}
-  </Card>;
+  </section>;
 }
 
 export function StudyProgressPanel(props: Props) {

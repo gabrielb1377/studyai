@@ -7,7 +7,6 @@ import {
   BrainCircuit,
   GitCompareArrows,
   GitFork,
-  GraduationCap,
   ListChecks,
   Mic,
   Network,
@@ -170,21 +169,18 @@ export function TeacherControls({
   }
 
   return (
-    <aside aria-label="Controles do Professor" className="mb-4 rounded-xl border bg-secondary/20 p-3 sm:p-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <GraduationCap className="size-4.5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
+    <aside aria-label="Controles do Professor" className="mb-4 border-y py-3">
+      <div className="flex flex-col items-start gap-3 xl:flex-row">
+        <div className="min-w-0 xl:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold">Professor adaptativo</p>
             {context?.learning && <Badge variant="outline">Nível atual: {context.learning.mastery}</Badge>}
           </div>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            A aula reutiliza o material recuperado, o Learning Engine e o mapa de conhecimento.
+            Use o material do estudo atual para começar uma aula guiada.
           </p>
         </div>
-        <Button type="button" size="sm" onClick={() => onAction("guided_lesson")} disabled={disabled || !context}>
+        <Button type="button" size="sm" className="max-w-full shrink-0" onClick={() => onAction("guided_lesson")} disabled={disabled || !context}>
           <Sparkles aria-hidden="true" />Ensine-me este tema
         </Button>
       </div>

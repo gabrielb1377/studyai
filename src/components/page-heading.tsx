@@ -10,9 +10,9 @@ export function PageHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-5">
-      <div>
-        <p className="type-eyebrow mb-2.5">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
+      <div className="min-w-0">
+        <p className="type-eyebrow mb-2">
           {eyebrow}
         </p>
         <h1 className="type-page-title">

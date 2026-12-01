@@ -17,6 +17,7 @@ import { SessionOperationManager } from "@/features/account/SessionOperationMana
 import { AcademyStorage } from "../storage/AcademyStorage";
 import { getPedagogicalTemplateById, getTemplateById } from "./templates";
 import type { AcademyGeneratedContent, AcademyStudy } from "../types";
+import { buildCourseSections, type CoursePlan } from "./course-plan";
 
 function generateId() {
   return crypto.randomUUID();
@@ -340,6 +341,7 @@ export const StudioService = {
     pedagogicalTemplateId: StudioPedagogicalTemplateId = "structured-lesson",
     visualTemplateId?: StudioDocumentTemplate,
     kind: StudioContentKind = "study-material",
+    course?: { plan: CoursePlan; assertCurrent: () => void },
   ): Promise<StudioDocument> {
     const pedagogical = getPedagogicalTemplateById(pedagogicalTemplateId);
     if (!pedagogical) throw new Error("Template pedagógico não encontrado.");
@@ -351,22 +353,28 @@ export const StudioService = {
 
     const customization = template.defaultCustomization ?? createDefaultCustomization(resolvedVisualTemplate);
     const documentStructure = type === "document" ? createManualDocumentStructure(study, pedagogicalTemplateId) : undefined;
+    if (course && documentStructure) {
+      documentStructure.title = course.plan.title;
+      documentStructure.description = course.plan.objective;
+      documentStructure.sections = buildCourseSections(course.plan, study);
+    }
     const slides = type === "presentation" ? createManualSlides(study, pedagogicalTemplateId) : undefined;
 
     return StudioStorage.create({
       studyId: study.id,
       contentId: undefined,
       sourceMode: "manual",
+      coursePlan: course?.plan,
       pedagogicalTemplate: pedagogicalTemplateId,
       type,
       kind,
-      title: study.title || study.topic,
+      title: documentStructure?.title ?? (study.title || study.topic),
       template: resolvedVisualTemplate,
       customization,
       documentStructure,
       slides,
       status: "draft",
-    });
+    }, course?.assertCurrent);
   },
 
   async getDocument(id: string) {
@@ -584,6 +592,7 @@ export const StudioService = {
   ) {
     const document = await this.getDocument(documentId);
     if (!document) throw new Error("Documento não encontrado.");
+    if (document.coursePlan) throw new Error("Padrões pedagógicos não substituem a estrutura de um curso.");
 
     const pedagogical = getPedagogicalTemplateById(pedagogicalTemplateId);
     if (!pedagogical) throw new Error("Template pedagógico não encontrado.");

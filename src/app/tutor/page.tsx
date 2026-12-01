@@ -4,11 +4,12 @@ import { TutorWorkspace } from "@/features/tutor/TutorWorkspace";
 
 export const metadata: Metadata = { title: "Tutor IA" };
 
-export default function TutorPage() {
+export default async function TutorPage({ searchParams }: { searchParams: Promise<{ modo?: string }> }) {
+  const { modo } = await searchParams;
   return (
     <>
-      <PageHeading eyebrow="Estudo" title="Tutor IA" description="Converse com o provider selecionado mantendo o contexto do histórico salvo neste navegador." />
-      <TutorWorkspace />
+      <PageHeading eyebrow="Estudo" title="Tutor IA" description="Tire dúvidas com o Tutor ou inicie uma aula com o Professor." />
+      <TutorWorkspace requestedMode={modo === "professor" ? "teacher" : "tutor"} />
     </>
   );
 }

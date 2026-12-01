@@ -1,5 +1,4 @@
 import type { LucideIcon } from "lucide-react";
-import { Card } from "@/components/ui/card";
 
 export function EmptyState({
   icon: Icon,
@@ -13,18 +12,15 @@ export function EmptyState({
   children?: React.ReactNode;
 }) {
   return (
-    <Card className="relative items-center overflow-hidden border-dashed px-6 py-14 text-center sm:py-20">
-      <div className="pointer-events-none absolute inset-x-1/4 -top-24 h-48 rounded-full bg-primary/8 blur-3xl" aria-hidden="true" />
-      <div className="relative mb-1 flex size-16 items-center justify-center rounded-2xl border bg-sidebar text-primary shadow-sm">
-        <Icon className="size-7" strokeWidth={1.5} aria-hidden="true" />
-      </div>
-      <div className="relative">
+    <div className="flex flex-col items-start gap-4 border-t px-1 py-6 sm:py-8">
+      <Icon className="size-6 text-primary" aria-hidden="true" />
+      <div>
         <h2 className="type-section-title">{title}</h2>
-        <p className="mx-auto mt-3 max-w-sm type-supporting">
+        <p className="mt-2 max-w-md type-supporting">
           {description}
         </p>
       </div>
       {children}
-    </Card>
+    </div>
   );
 }

@@ -23,6 +23,7 @@ import { useAuth } from "@/features/account/AuthProvider";
 import { AcademyService } from "../services/AcademyService";
 import { academyLabels, type AcademyStudy } from "../types";
 import { StudioEditor } from "./StudioEditor";
+import { CoursePlanDialog } from "./components/CoursePlanDialog";
 import { StudioService } from "./service";
 import { isPedagogicalTemplateId, studioPedagogicalTemplates } from "./templates";
 import type { StudioDocument, StudioDocumentType, StudioPedagogicalTemplateId } from "./types";
@@ -74,6 +75,7 @@ export function StudioPage() {
 
   useEffect(() => {
     if (authLoading) {
+      loadSeqRef.current += 1;
       setIsLoading(true);
       return;
     }
@@ -139,14 +141,16 @@ export function StudioPage() {
   };
 
   if (selection) {
-    if (isLoading) {
+    if (authLoading || isLoading) {
       return (
         <div className="flex h-[70dvh] items-center justify-center" aria-label="Carregando Studio">
           <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
         </div>
       );
     }
-    if (!selectedStudy || (selection.contentId && !selectedContent)) {
+    if (!selectedStudy || (selection.contentId && !selectedContent) ||
+        (selection.documentId && !documents.some((document) =>
+          document.id === selection.documentId && document.studyId === selectedStudy.id))) {
       return (
         <div className="flex h-[70dvh] flex-col items-center justify-center gap-3 p-8 text-center">
           <FileText className="size-10 text-muted-foreground" aria-hidden="true" />
@@ -200,7 +204,7 @@ export function StudioPage() {
 
       {error ? <p role="alert" className="mb-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</p> : null}
 
-      {isLoading ? (
+      {authLoading || isLoading ? (
         <div aria-label="Carregando conteúdos do Studio" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-40 rounded-2xl" />)}
         </div>
@@ -293,6 +297,10 @@ export function StudioPage() {
                       <h3 className="font-semibold">{study.title}</h3>
                       <Badge variant="outline" className="text-[10px]">{academyLabels.contentKinds["study-material"]}</Badge>
                       <span className="text-xs text-muted-foreground">{study.subject} · {study.topic}</span>
+                      <CoursePlanDialog key={`${accountScope}:${study.id}`} study={study} onCreated={(document) => {
+                        setDocuments((current) => [document, ...current]);
+                        open(study.id, document.type, { documentId: document.id });
+                      }} />
                     </header>
                     {study.contents.length > 0 ? (
                       <ul className="mt-3 grid gap-2">

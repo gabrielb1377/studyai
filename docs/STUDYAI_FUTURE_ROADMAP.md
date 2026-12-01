@@ -1,6 +1,6 @@
 # StudyAI — Roadmap futuro (pós-fechamento da V1.2)
 
-> Documento de planejamento (não aprovado para implementação). Data-base: 22/11/2026. **Não substitui** `docs/ROADMAP_V1_2.md` nem o fechamento da V1.2 em andamento. Nada aqui está autorizado para implementação (AGENTS.md §3: não avançar para sprints futuras sem autorização).
+> Documento de planejamento (não aprovado para implementação). Data-base: 22/11/2026. A ordem vigente está na §7.1, atualizada em 29/11/2026. **Não substitui** `docs/ROADMAP_V1_2.md` nem o fechamento da V1.2 em andamento. Nada aqui está autorizado para implementação (AGENTS.md §3: não avançar para sprints futuras sem autorização).
 
 ## 1. Reconciliação com o roadmap vigente
 
@@ -29,7 +29,10 @@ V1.2 fechamento (GO)  ──►  Onda 1: Segurança de prompt + Quality Upgrade
                          Onda 4: Multimodal e Adaptive Learning
                               │
                               ▼
-                         Onda 5: Ecossistema extensível (somente após modelo de segurança aprovado)
+                         Integração V1.3 (Lotes A–E) → MM-2 integrada → EX-1 → EX-2 → EX-3
+                              │
+                              ▼
+                         Onda 5: Ecossistema extensível → MON-1
 ```
 Quality Upgrade e Segurança de prompt podem andar em paralelo (arquivos diferentes). As demais são sequenciais.
 
@@ -67,9 +70,11 @@ Recursos AI-RULES: `context-engineering`, `prompt-engineering-master`, `skill-en
 **AL-2 — Painel de uso e orçamento de IA para o aluno**, após IE-3.
 
 ### Onda 5 — Ecossistema extensível
-Sem sprints detalhadas. Pré-condições: modelo de permissões de ferramentas, revisão de licença e privacidade por pacote, assinatura e sandbox reais (hoje inexistente no servidor). Execução planejada **após MM-2 ampliada**.
+Sem sprints detalhadas. Pré-condições: modelo de permissões de ferramentas, revisão de licença e privacidade por pacote, assinatura e sandbox reais (hoje inexistente no servidor). Execução planejada **após EX-3**, conforme §7.1.
 
 ## 4. Matriz consolidada de prioridade
+
+Registro histórico da avaliação por valor, risco e custo. A ordem vigente de execução a partir dos Lotes A–E é a da §7.1.
 
 | Item | Valor | Risco | Custo | Prioridade |
 |---|---|---|---|---|
@@ -91,16 +96,21 @@ Typecheck, lint e specs relevantes verdes sem retries; CI verde nas quatro parti
 - **Dados no cliente:** ferramentas e skills operam sobre dados locais; qualquer evolução para servidor exige decisão de produto e de privacidade.
 - **Escopo:** manter pequenas as sprints; proibido misturar com o fechamento da V1.2.
 
-## 7. Decisões de roadmap aprovadas pelo owner (28/11/2026 — planejamento futuro)
+## 7. Decisões de roadmap aprovadas pelo owner (28–29/11/2026 — planejamento futuro)
 
 > **Regra de escopo**: os blocos `MM-2`, `Onda 5`, `Exam Studio (EX-1..EX-3)` e `MON-1` abaixo são **planejamento futuro registrado por decisão do owner**. Nada além do lote explicitamente autorizado está liberado para implementação. O estado vivo de execução permanece exclusivamente em `CURRENT_HANDOFF.md`.
 
 ### 7.1 Ordem obrigatória de execução
-1. **Integração V1.3 — Lotes A, B, C, D e E** (tornar os motores entregues nas Ondas 1–4 utilizáveis com segurança, isolamento de contas e feature flags controladas).
-2. **MM-2 ampliada** (`MM-2A`..`MM-2F`).
-3. **Onda 5** (ecossistema extensível após modelo de segurança aprovado).
-4. **Exam Studio — `EX-1`, `EX-2` e `EX-3`**.
-5. **Monetização — `MON-1`**.
+
+Em 29/11/2026, o proprietário aprovou antecipar o Exam Studio em relação à Onda 5. A decisão anterior, de 28/11, colocava a Onda 5 antes de EX-1 a EX-3. A revisão muda a prioridade e preserva o escopo de cada etapa.
+
+1. **Conclusão dos Lotes A–E** da Integração V1.3 (tornar os motores entregues nas Ondas 1–4 utilizáveis com segurança, isolamento de contas e feature flags controladas).
+2. **Integração e homologação definitiva da MM-2** (`MM-2A`..`MM-2F`).
+3. **EX-1 — Exam Studio: criação inteligente de provas.**
+4. **EX-2 — Exam Studio: aplicação, segurança, monitoramento e resultados.**
+5. **EX-3 — Exam Studio: multiplayer, ranking e gamificação.**
+6. **Onda 5 — Ecossistema extensível.**
+7. **MON-1 — Monetização Free e Plus.**
 
 ### 7.2 MM-2 ampliada — Uma sprint com seis checkpoints (planejamento futuro)
 - **MM-2A — Aprendizagem multimodal**: diagramas, mapas mentais, fluxogramas, animações educativas, simulações interativas, gráficos matemáticos, explicações visuais e visualizações 3D quando pedagogicamente justificadas.
@@ -117,13 +127,25 @@ Typecheck, lint e specs relevantes verdes sem retries; CI verde nas quatro parti
 - **MM-2E — Feedback**: sugestões, relatos de bugs, problemas de desempenho, respostas incorretas da IA, anexos opcionais, acompanhamento de status e painel administrativo protegido.
 - **MM-2F — Homologação**: testes funcionais, segurança, isolamento entre contas, acessibilidade, desempenho, Chromium real, mobile, desktop, temas claro/escuro, comparação visual antes/depois e CI.
 
-### 7.3 Exam Studio — Pós-Onda 5, três sprints com checkpoints internos (planejamento futuro)
+### 7.3 Exam Studio — Após a homologação integrada da MM-2, três sprints com checkpoints internos (planejamento futuro)
 - **EX-1 — Criação e inteligência**: editor manual, banco de questões, geração por IA, quantidade de questões por tema, dificuldade, pontos individuais, importação de PDF/Word/Docs/formulários compatíveis, câmera/OCR, questões discursivas, justificativas, rubricas, percentual de adequação ao gabarito e correção assistida por IA.
 - **EX-2 — Aplicação e fiscalização**: salas, convites, participantes, prazos, horários, duração, tentativas, salvamento automático, tela cheia, restrições de copiar/colar, marca-d'água, ocorrências de perda de foco, penalidades configuráveis, denúncias, notas, rankings e dashboard do organizador.
   - *Limite honesto obrigatório*: não prometer bloqueio absoluto de screenshots, identificação de aplicativos externos ou detecção confiável de autoria por IA; sinais de integridade devem sempre permitir revisão humana.
 - **EX-3 — Multiplayer e gamificação**: modo estilo Kahoot, participantes simultâneos, ranking por pergunta, cronômetro sincronizado, pontuação por velocidade, equipes, batalhas, campeonatos, pódio e integração com revisão, flashcards, Tutor e Professor.
 
-### 7.4 MON-1 — Monetização futura (planejamento futuro)
+#### Dependências técnicas verificadas
+
+A auditoria do escopo atual não identificou dependência técnica do Exam Studio em relação à Onda 5. A rota de criação de tentativa protegida já combina geração pelo `AIService`, quota e persistência em PostgreSQL. A correção usa a sessão autenticada e o `ExamAttemptServer`. OCR e presença autenticada em salas já existem como serviços próprios. A associação entre avaliação e tentativa no servidor, a autorização dos participantes e o controle de tempo e pontuação no servidor para multiplayer continuam sendo trabalho da trilha Exam Studio.
+
+Se uma etapa vier a usar extensões executáveis de terceiros, esse uso dependerá dos controles aplicáveis da Onda 5, incluindo permissões, revisão de licença e privacidade, assinatura e sandbox. O escopo registrado para EX-1 a EX-3 admite implementação com componentes próprios, e as flags de skills e ferramentas permanecem desativadas.
+
+Referências internas: [rota de tentativa](../src/app/api/exam/attempt/route.ts), [correção de prova](../src/app/api/exam/grade/route.ts), [OCR](../src/features/extraction/OCRService.ts), [presença em salas](../src/server/collaboration/PresenceService.ts), [vínculo avaliação↔tentativa](SPRINT_45_STATUS.md).
+
+### 7.4 Onda 5 — Ecossistema extensível (planejamento futuro)
+
+Após EX-3, com as pré-condições de segurança da §3.
+
+### 7.5 MON-1 — Monetização futura (planejamento futuro)
 - Planos **Free** e **Plus**, anúncios discretos, anúncios recompensados opcionais para liberar utilizações adicionais e assinatura sem anúncios com limites ampliados.
 - Controle de benefícios, quotas e permissões no servidor; integração futura de pagamentos e assinaturas; painel administrativo de consumo e receita; prevenção de fraude em recompensas; privacidade, consentimento e LGPD.
 - *Restrições obrigatórias*: não inserir anúncios durante provas, aulas narradas, respostas da IA ou competições; não bloquear acesso aos materiais já criados; não definir preços ou limites comerciais definitivos sem aprovação do owner.

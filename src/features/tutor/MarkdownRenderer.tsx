@@ -5,6 +5,7 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import type { ComponentPropsWithoutRef } from "react";
+import { FlowchartPreview } from "@/features/diagrams/components/FlowchartPreview";
 import { blockedImageLabel, isLocalImageSource } from "./markdown-image";
 
 function MarkdownImage({ src, alt }: ComponentPropsWithoutRef<"img">) {
@@ -43,12 +44,18 @@ export default function MarkdownRenderer({ content }: { content: string }) {
           thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
           th: ({ children }) => <th className="border-b px-3 py-2 font-semibold">{children}</th>,
           td: ({ children }) => <td className="border-b px-3 py-2 align-top">{children}</td>,
-          code: ({ className, children }) => className?.includes("language-mermaid")
-            ? <span className="block overflow-hidden rounded-lg border bg-background"><span className="flex items-center justify-between border-b bg-muted px-3 py-2 text-[11px] font-medium text-muted-foreground"><span>Diagrama Mermaid</span><span>Fonte editável</span></span><code className="language-mermaid block overflow-x-auto whitespace-pre p-4 text-xs leading-6">{children}</code></span>
-            : className
+          code: ({ className, children }) => className
               ? <code className={`${className} block overflow-x-auto rounded-lg bg-zinc-950 p-4 text-xs leading-6 text-zinc-100`}>{children}</code>
               : <code className="rounded bg-background/80 px-1.5 py-0.5 font-mono text-[0.9em]">{children}</code>,
-          pre: ({ children }) => <pre className="overflow-x-auto whitespace-pre-wrap">{children}</pre>,
+          pre: ({ node, children }) => {
+            const code = node?.children[0];
+            if (code?.type === "element" && code.tagName === "code" &&
+                Array.isArray(code.properties.className) && code.properties.className.includes("language-mermaid") &&
+                code.children.length === 1 && code.children[0].type === "text") {
+              return <FlowchartPreview source={code.children[0].value} />;
+            }
+            return <pre className="overflow-x-auto whitespace-pre-wrap">{children}</pre>;
+          },
           a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-4">{children}</a>,
           img: MarkdownImage,
           input: ({ checked, ...props }) => <input {...props} checked={checked} readOnly className="mr-2 size-4 accent-primary" />,
