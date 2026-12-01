@@ -9,12 +9,6 @@ import { NotificationService } from "./NotificationService";
 import { UpdateSafety } from "./UpdateSafety";
 
 export function PlatformProvider() {
-  const updateState = useSyncExternalStore(
-    UpdateSafety.subscribe,
-    UpdateSafety.snapshot,
-    UpdateSafety.snapshot,
-  );
-
   useEffect(() => {
     const install = (event: Event) => { event.preventDefault(); PWAService.registerInstallPrompt(event); };
     let reloading = false;
@@ -49,6 +43,16 @@ export function PlatformProvider() {
     };
   }, []);
 
+  return null;
+}
+
+export function PlatformUpdateNotice() {
+  const updateState = useSyncExternalStore(
+    UpdateSafety.subscribe,
+    UpdateSafety.snapshot,
+    UpdateSafety.snapshot,
+  );
+
   if ((!updateState.updateAvailable && !updateState.reloadPending) || updateState.dismissed) {
     return null;
   }
@@ -57,7 +61,7 @@ export function PlatformProvider() {
     <aside
       role="status"
       aria-live="polite"
-      className="fixed right-4 bottom-24 z-50 left-4 max-w-sm rounded-xl border bg-card p-4 text-card-foreground shadow-lg sm:left-auto lg:bottom-4"
+      className="border-b bg-card px-4 py-3 text-card-foreground sm:px-6 lg:px-8"
     >
       <div className="flex items-start gap-3">
         <RefreshCw className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />

@@ -58,32 +58,38 @@ async function registerAccount(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible();
 }
 
-test("3A: atualização PWA exibe aviso seguro e bloqueia recarregamento durante Semana de Prova", async ({ page }) => {
-  await page.goto("/provas");
-  await page.getByRole("button", { name: "Nova Prova" }).click();
-  await expect(page.getByRole("heading", { name: /Configurar Nova Prova/i })).toBeVisible();
+for (const { device, viewport } of [
+  { device: "desktop", viewport: { width: 1280, height: 720 } },
+  { device: "mobile", viewport: { width: 390, height: 780 } },
+]) {
+  test(`3A: atualização PWA exibe aviso seguro e bloqueia recarregamento durante Semana de Prova (${device})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/provas");
+    await page.getByRole("button", { name: "Nova Prova" }).click();
+    await expect(page.getByRole("heading", { name: /Configurar Nova Prova/i })).toBeVisible();
 
-  let reloaded = false;
-  page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) reloaded = true;
+    let reloaded = false;
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) reloaded = true;
+    });
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new CustomEvent("studyai:pwa-update"));
+    });
+
+    const banner = page.getByRole("status").filter({ hasText: "Atualização do StudyAI disponível" });
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText("Semana de Prova");
+    await expect(banner.getByRole("button", { name: "Atualizar agora" })).toBeDisabled();
+    expect(reloaded).toBe(false);
+
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(banner.getByRole("button", { name: "Atualizar agora" })).toBeEnabled();
+    await banner.getByRole("button", { name: "Depois" }).click();
+    await expect(banner).toHaveCount(0);
+    expect(reloaded).toBe(false);
   });
-
-  await page.evaluate(() => {
-    window.dispatchEvent(new CustomEvent("studyai:pwa-update"));
-  });
-
-  const banner = page.getByRole("status").filter({ hasText: "Atualização do StudyAI disponível" });
-  await expect(banner).toBeVisible();
-  await expect(banner).toContainText("Semana de Prova");
-  await expect(banner.getByRole("button", { name: "Atualizar agora" })).toBeDisabled();
-  expect(reloaded).toBe(false);
-
-  await page.getByRole("button", { name: "Cancelar" }).click();
-  await expect(banner.getByRole("button", { name: "Atualizar agora" })).toBeEnabled();
-  await banner.getByRole("button", { name: "Depois" }).click();
-  await expect(banner).toHaveCount(0);
-  expect(reloaded).toBe(false);
-});
+}
 
 test("3B: ExamService trata QuotaExceededError sem perder dados e SyncPreferences notifica atualização de provas", () => {
   const events: Array<{ type: string; detail?: unknown }> = [];
