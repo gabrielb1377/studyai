@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { rejects } from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+import { SessionChangedError, SessionOperationManager } from "../src/features/account/SessionOperationManager";
 import type { StudioDocument } from "../src/features/academy/studio/types";
 import { readIndexedDBStore } from "./helpers/indexed-db";
 
@@ -17,10 +22,6 @@ test("rascunho digitado é salvo sem retirar foco do editor", async ({ page }) =
   await expect(input).toHaveValue("Conteúdo sintético que deve sobreviver à recuperação.");
 });
 
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import ts from "typescript";
-
 test("gravação obsoleta não substitui revisão mais recente", async () => {
   const source = readFileSync("src/features/academy/studio/storage.ts", "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -28,11 +29,20 @@ test("gravação obsoleta não substitui revisão mais recente", async () => {
   let saved = record;
   const manager = { transaction: async (_stores: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({ get: async () => saved, put: async (_store: string, value: typeof record) => { saved = value; } }), put: async (_store: string, value: typeof record) => { saved = value; } };
   const compiled = { exports: {} as Record<string, unknown> };
-  vm.runInNewContext(code, { module: compiled, exports: compiled.exports, require: () => ({ StorageManager: manager }), Date });
+  vm.runInNewContext(code, {
+    module: compiled,
+    exports: compiled.exports,
+    require: (path: string) => {
+      if (path === "@/lib/storage/StorageManager") return { StorageManager: manager };
+      if (path === "@/features/account/SessionOperationManager") return { SessionChangedError, SessionOperationManager };
+      throw new Error(`Dependência inesperada do Studio: ${path}`);
+    },
+    Date,
+  });
   const storage = compiled.exports.StudioStorage as { put(value: unknown): Promise<unknown> };
-  let rejected = false;
-  try { await storage.put({ ...record, title: "Antigo", version: 1 }); } catch { rejected = true; }
-  expect(rejected).toBe(true);
+  await rejects(async () => storage.put({ ...record, title: "Antigo", version: 1 }), {
+    message: "O documento foi alterado em outra operação. Reabra antes de salvar novamente.",
+  });
   expect(saved.title).toBe("Atual");
   const result = await storage.put({ ...record, title: "Novo" }) as typeof record;
   expect(result.version).toBe(3);
