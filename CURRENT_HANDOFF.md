@@ -1,10 +1,20 @@
 # Handoff atual — StudyAI V1.3 (Integração)
 
-## Estado atual — MM-2 integrada em worktree isolada (01/12/2026)
+## Estado atual — Integração MM-2 validada localmente, CI pendente (01/12/2026)
 
 - Branch de integração: `integration/v1.3-mm2` em `D:/studyai-integration`. Pais: `ffbb58bd52a9828633e6a4e726a02a97f63261f5` (Lotes A–E) e `58cb19f64ba37a66c5b0250da4f3530c7437656e` (MM-2A–F).
-- Os dois históricos foram mantidos. A união da narração e do feedback no Tutor com a explicação adaptativa e o Tool Gateway precisa da homologação integrada. Os resultados independentes permanecem em [MM2_LEARNING_EXPERIENCE.md](docs/MM2_LEARNING_EXPERIENCE.md).
-- As flags seguem desligadas por padrão. A incorporação a `v1.3-development` exige autorização própria.
+- O merge `9416158` preserva os dois históricos. O conflito textual em `CURRENT_HANDOFF.md` foi resolvido com a evidência dos Lotes A–E e a referência ao relatório da MM-2. `TutorMessage.tsx` e `TutorWorkspace.tsx` combinaram a narração, o feedback e o modo vindo da rota com a explicação adaptativa e o Tool Gateway. O histórico independente está em [MM2_LEARNING_EXPERIENCE.md](docs/MM2_LEARNING_EXPERIENCE.md).
+- Os commits de testes `4d72913` e `a85b605` aguardam a resposta do Lab e do Tutor, o deep link do curso e o controle montado antes de Ctrl+K. Os asserts de conteúdo, contraste e isolamento foram preservados. A primeira matriz sem retries registrou 157 aprovações, 3 falhas e 1 skip. A execução com dois workers aprovou as três correções e registrou 158 aprovações, 2 falhas de preparo da sessão nos testes QU-3 e 1 skip.
+- A matriz serial cobriu os 161 casos planejados em dois lotes no mesmo código, com 160 aprovações, zero falhas e um skip de PostgreSQL aprovado no lote com banco. A primeira execução foi interrompida após 65 aprovações e um skip. O manifesto dos casos restantes selecionou exatamente 95 testes, todos aprovados, incluindo os dois casos QU-3. Typecheck, build e diff check passaram. Lint registrou zero erros e 41 avisos preexistentes.
+- Em PostgreSQL 18.4 descartável, foram executados o schema base e as migrations 0001 a 0004 em dois bancos, incluindo um perfil sintético anterior. A reaplicação de 0004 e a execução de `npm run db:migrate` preservaram os dados. A role da aplicação tinha DML e uso de sequência, com criação no schema e truncamento desabilitados. Feedback passou 3/3 em Chromium com a role restrita, incluindo idempotência e revisões concorrentes, propriedade, proteção CSRF e acesso administrativo.
+- Os contratos e regressões locais registraram 203 aprovações e 3 skips de testes cobertos na matriz com servidor. Tutor e Professor com as duas flags ligadas passaram no Chromium com provedor loopback, IndexedDB e PostgreSQL. A revisão de acessibilidade mediu 312 combinações de 13 áreas, oito larguras e três temas, com movimento reduzido, zero overflow do documento ou diálogo de Ajuda e zero exceções de página ou erros no console. O menor contraste entre os pares de tokens amostrados foi 5,86:1. Nove capturas e os logs estão em `test-results/mm2-integration`.
+- O push da branch isolada está autorizado pelos gates locais. O workflow Quality não inclui `integration/v1.3-mm2` no fluxo de push e `main` não declara `workflow_dispatch` para Quality. A exigência de CI 6/6 permanece para o HEAD publicado.
+- As flags seguem desligadas por padrão, com 33 skills e 10 ferramentas registradas. `js_execution` permanece indisponível no chat. Leitor de tela, aparelho físico, anexos autorizados por relato e provedores externos continuam pendentes. A incorporação a `v1.3-development` exige autorização própria.
+
+### Reversão
+
+- Antes da incorporação, manter ou arquivar a branch de integração de forma isolada e usar a V1.3 no checkpoint `ffbb58b`. O bundle verificado `approved-inputs.bundle` no diretório temporário deste checkpoint contém os dois históricos originais.
+- Se houver uma futura incorporação e ela precisar ser revertida, planejar um commit de reversão em ordem inversa, incluindo o merge com o primeiro pai como referência. Preservar o histórico e as tabelas aditivas do feedback. Qualquer remoção de dados exige snapshot, teste de restauração e autorização específica.
 
 ### Evidência dos Lotes A–E
 
@@ -16,7 +26,7 @@
 - Gate local E sem retries: 29 regressões de AL-1/AL-2, segurança e chat legado, 53 casos de Gateway e PostgreSQL 18, um cenário integrado com flags ligadas e 27 casos do Diagram Studio. O caso PostgreSQL pulado no runner sem banco passou no lote próprio. Typecheck, lint (0 erros, 41 avisos preexistentes), build e diff check passaram. Em Chromium a 390 px, a prévia recebe comandos por teclado e não provoca overflow. A proposta desaparece após reload ou reabertura, e as gravações confirmadas permanecem no IndexedDB.
 - A primeira [CI do Lote E](https://github.com/gabrielb1377/studyai/actions/runs/46550449531) concluiu 5/6. No shard 1, a fixture do Diagram Studio procurou `studyai-db` em `/storage` enquanto a tela ainda preparava a sessão. No Chromium local, uma resposta controlada após 5,77 s reproduziu a falha. A espera pelo shell preserva as asserções sobre o banco, edição e persistência do rótulo. A suíte do Diagram Studio passou 27/27 sem retries após o ajuste. A origem da lentidão na CI permanece indeterminada. Evidências em `test-results/lote-e`.
 
-### Plano de integração da MM-2
+### Plano registrado antes da integração da MM-2
 
 1. Após autorização, usar como pontos de partida `v1.3-development@ffbb58b` e `feature/mm2-learning-experience@58cb19f`, com ancestral comum `de68844`. A referência MM-2 está disponível localmente. O plano histórico está em `docs/MM2_LEARNING_EXPERIENCE.md` na branch MM-2. Reconfirmar os HEADs antes da operação.
 2. Conciliar `CURRENT_HANDOFF.md`, `TutorMessage.tsx` e `TutorWorkspace.tsx`, os três caminhos alterados nos dois lados. Preservar a explicação da adaptação e o painel do Gateway junto à narração, ao modo solicitado pela rota e ao layout da MM-2. Verificar também os contratos compartilhados de sessão, IndexedDB, Academy/Studio, navegação, quotas e feedback.
