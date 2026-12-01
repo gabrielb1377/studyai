@@ -143,9 +143,19 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
         await page.evaluate(() => localStorage.setItem("studyai:ai-settings", JSON.stringify({
           version: 3, mode: "manual", provider: "ollama", models: { ollama: "synthetic" },
         })));
+        async function awaitChatReply(action: () => Promise<void>) {
+          const [response] = await Promise.all([
+            page.waitForResponse(
+              (item) => item.request().method() === "POST" && new URL(item.url()).pathname === "/api/tutor",
+              { timeout: 15_000 },
+            ),
+            action(),
+          ]);
+          expect(response.ok()).toBe(true);
+        }
         async function send(message: string) {
           await page.getByLabel("Mensagem para o Tutor IA").fill(message);
-          await page.getByRole("button", { name: "Enviar", exact: true }).click();
+          await awaitChatReply(() => page.getByRole("button", { name: "Enviar", exact: true }).click());
         }
         await send("buscar vetores na biblioteca");
         const library = page.getByRole("region", { name: "Ferramenta solicitada: Biblioteca" });
@@ -175,7 +185,7 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
 
         await page.getByRole("button", { name: "Professor", exact: true }).click();
         await page.locator("summary").filter({ hasText: "Ferramentas de aula" }).click();
-        await page.getByRole("button", { name: "Plano de aula", exact: true }).click();
+        await awaitChatReply(() => page.getByRole("button", { name: "Plano de aula", exact: true }).click());
         const plan = page.getByRole("region", { name: "Ferramenta solicitada: Plano de estudos" });
         await plan.getByRole("button", { name: "Preparar prévia" }).click();
         await expect(plan).toContainText("Revisar vetores");
@@ -186,7 +196,7 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
         }));
 
         const priorQuiz = await readIndexedDBStore(page, "quizzes");
-        await page.getByRole("button", { name: "Exercício", exact: true }).click();
+        await awaitChatReply(() => page.getByRole("button", { name: "Exercício", exact: true }).click());
         const quiz = page.getByRole("region", { name: "Ferramenta solicitada: Quiz" });
         await quiz.getByRole("button", { name: "Preparar prévia" }).click();
         await expect(quiz).toContainText("Como se acessa um elemento de um vetor?");
