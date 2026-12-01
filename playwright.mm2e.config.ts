@@ -12,4 +12,16 @@ export default defineConfig({
   retries: 0,
   timeout: 75_000,
   use: { baseURL: origin, browserName: "chromium", screenshot: "only-on-failure" },
+  webServer: {
+    command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
+    url: `${origin}/feedback`,
+    reuseExistingServer: process.env.MM2E_REUSE_SERVER === "1",
+    timeout: 120_000,
+    env: {
+      ...process.env,
+      APP_URL: origin,
+      DATABASE_SSL: "false",
+      STUDYAI_E2E_DEV: "1",
+    },
+  },
 });

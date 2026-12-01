@@ -34,7 +34,7 @@ jobs:
 
   postgres:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -93,6 +93,55 @@ jobs:
           OLLAMA_URL: http://127.0.0.1:49229
           PLAYWRIGHT_PORT: "3928"
           STUDYAI_TEST_OLLAMA_PORT: "49229"
+      - name: Prepare disposable PostgreSQL database and restricted role for MM-2E Feedback
+        run: |
+          node <<'EOF'
+          const { Pool } = require("pg");
+          (async () => {
+            const admin = new Pool({ connectionString: process.env.ADMIN_DATABASE_URL, ssl: false });
+            try {
+              await admin.query("DROP DATABASE IF EXISTS studyai_mm2e_ci WITH (FORCE)");
+              await admin.query("CREATE DATABASE studyai_mm2e_ci");
+              await admin.query(`DO $$ BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'studyai_mm2e_app') THEN
+                  CREATE ROLE studyai_mm2e_app LOGIN PASSWORD 'local-ci-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+                END IF;
+              END $$;`);
+            } finally {
+              await admin.end();
+            }
+          })().catch((err) => { console.error(err); process.exit(1); });
+          EOF
+          npm run db:migrate
+          node <<'EOF'
+          const { Pool } = require("pg");
+          (async () => {
+            const db = new Pool({ connectionString: process.env.DATABASE_URL, ssl: false });
+            try {
+              await db.query("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
+              await db.query("GRANT CONNECT ON DATABASE studyai_mm2e_ci TO studyai_mm2e_app");
+              await db.query("GRANT USAGE ON SCHEMA public TO studyai_mm2e_app");
+              await db.query("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO studyai_mm2e_app");
+              await db.query("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO studyai_mm2e_app");
+            } finally {
+              await db.end();
+            }
+          })().catch((err) => { console.error(err); process.exit(1); });
+          EOF
+        env:
+          ADMIN_DATABASE_URL: postgresql://studyai_test:local-ci-only@127.0.0.1:5432/studyai_test
+          DATABASE_URL: postgresql://studyai_test:local-ci-only@127.0.0.1:5432/studyai_mm2e_ci
+          DATABASE_SSL: "false"
+      - name: MM-2E Feedback with PostgreSQL, Chromium and restricted role
+        run: npm run test:e2e -- -c playwright.mm2e.config.ts --retries=0 --output=test-results/mm2e-feedback
+        env:
+          APP_URL: http://127.0.0.1:3208
+          AUTH_SECRET: local-ci-only-studyai-not-a-production-key
+          DATABASE_URL: postgresql://studyai_mm2e_app:local-ci-only@127.0.0.1:5432/studyai_mm2e_ci
+          DATABASE_SSL: "false"
+          FEEDBACK_ADMIN_USER_IDS: mm2e-admin-fixture
+          MM2E_PG_FIXTURE: "1"
+          PLAYWRIGHT_PORT: "3208"
 
   e2e:
     runs-on: ubuntu-latest
