@@ -193,6 +193,8 @@ async function seedApp(
   options: { document: StudioDocument; knowledge?: boolean },
 ): Promise<void> {
   await page.goto("/storage");
+  // O nome do banco só aparece depois que a sessão libera o shell.
+  await expect(page.getByRole("main"), "Workspace pronto no armazenamento").toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("studyai-db", { exact: true })).toBeVisible();
   await page.evaluate(
     async (payload) => {
