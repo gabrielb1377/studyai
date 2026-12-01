@@ -1,10 +1,12 @@
-# Handoff atual — StudyAI V1.3 (Integração — Lote A + Roadmap Aprovado)
+# Handoff atual — StudyAI V1.3 (Integração)
 
-## Estado atual — Lote D iniciado (30/11/2026)
+## Estado atual — Lote D encerrado, Lote E em homologação (30/11/2026)
 
-- D1 começou pela fronteira entre a resposta validada do chat e o Tool Gateway. A intenção mantém o protocolo `{tool,args}` e o mesmo limite UTF-8 na forma textual e na forma decodificada. Identidade, turno, versão da skill, escopos e permissões precisam vir da sessão e do catálogo, fora da intenção. Fragmentos do provedor não entram no executor.
-- A ligação com Tutor/Professor deve reutilizar `defaultToolGateway` no cliente para IndexedDB e `ToolConfirmationService` para preparar, exibir e confirmar propostas. A confirmação será um evento explícito de UI vinculado à geração de sessão. A autorização de qualquer recurso remoto permanece na API proprietária. As flags continuam desligadas e `js_execution` não entra no fluxo de chat.
-- O teste de limite falhou antes da correção para a intenção já decodificada. Após a correção, passaram 25 casos de TE-1, TE-4 e B3 sem retries, incluindo isolamento e confirmação. As evidências estão em `test-results/lote-d`. O gate do D e a ligação de execução com o chat ainda estão pendentes.
+- Lote D homologado em `a04e44e180666232dc6e1e2f61170b99c881cecb`, branch `v1.3-development`. A [CI 46545795123](https://github.com/gabrielb1377/studyai/actions/runs/46545795123) passou 6/6. Os quatro shards registraram 733 aprovados e 32 skips. O job PostgreSQL 17 aprovou 46 testes, incluindo Tutor e Professor com provedor loopback.
+- Tutor e Professor usam o Tool Gateway no navegador. A intenção `{tool,args}` é limitada e validada após geração completa. A sessão e o catálogo fornecem identidade, versão e permissões. Flashcards, quiz e plano exigem prévia e confirmação explícita de uso único. Resultados ficam no chat local e não acionam outra chamada ao provedor. Operações remotas continuam sujeitas à autorização nas APIs proprietárias. As flags continuam desligadas por padrão, com 33 skills e 10 ferramentas registradas. `js_execution` permanece indisponível no chat.
+- D8 reproduziu a falha do cadastro da conta B: HTTP 201 em 2,88 s e restauração HTTP 200 em 5,66 s sob latência controlada. Ambas as screenshots da CI original já mostravam a conta autenticada depois do timeout. O teste agora espera o HTTP 201 antes da asserção de 5 s do painel. No shard 4, a espera pelo shell foi separada das verificações de título e overflow. A correção foi restrita a dois specs. A causa da lentidão original no runner e a relação com `ECONNRESET` permanecem indeterminadas.
+- Gate local D8 sem retries: 38 aprovados com flags desligadas e um cenário integrado com flags ligadas, Chromium real, IndexedDB e PostgreSQL 18 descartável. Typecheck, lint (0 erros, 41 avisos preexistentes), build e diff check passaram. Logs locais em `test-results/lote-d8`.
+- Lote E validado localmente com 29 regressões de AL-1/AL-2, segurança e chat legado, 53 testes de Gateway e PostgreSQL e um cenário integrado com flags ligadas. O caso PostgreSQL pulado no runner sem banco passou no lote próprio. Em Chromium a 390 px, a prévia recebe comandos por teclado, não provoca overflow e desaparece após reload ou reabertura. As gravações confirmadas permanecem no IndexedDB. Gate remoto pendente. Produção e provedores externos continuam fora desta homologação. A MM-2 aguarda planejamento após o gate E e autorização explícita para integração.
 
 ### Lote C encerrado
 

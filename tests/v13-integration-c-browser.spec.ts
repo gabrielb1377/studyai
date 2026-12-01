@@ -33,8 +33,11 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
       text = JSON.stringify({ tool: "library", args: { query: "vetores" } });
     }
     if (seededStudyId && prompt.includes("technique.active-recall") && prompt.includes(seededStudyId)) {
+      const items = prompt.includes("reabrir a sessão")
+        ? [{ question: "Qual é o primeiro índice em JavaScript?", answer: "Zero." }]
+        : [{ question: "O que é um vetor?", answer: "Uma sequência indexada." }];
       text = JSON.stringify({ tool: "flashcards", args: {
-        mode: "prepare", studyId: seededStudyId, items: [{ question: "O que é um vetor?", answer: "Uma sequência indexada." }],
+        mode: "prepare", studyId: seededStudyId, items,
       } });
     }
     if (seededStudyId && prompt.includes("teacher.lesson_plan")) {
@@ -192,6 +195,40 @@ test("Tutor e Professor validam a geração e descartam resposta após troca de 
         await quiz.getByRole("button", { name: "Confirmar e salvar" }).click();
         await expect(quiz.getByRole("status")).toHaveText("Alterações salvas.");
         expect(await readIndexedDBStore(page, "quizzes")).toHaveLength(priorQuiz.length + 1);
+
+        await test.step("preserva gravações confirmadas e descarta a prévia após reload e reabertura", async () => {
+          await page.setViewportSize({ width: 390, height: 844 });
+          const assistantMode = page.getByRole("group", { name: "Modo do assistente" });
+          await assistantMode.getByRole("button", { name: "Tutor", exact: true }).press("Enter");
+          await send("Criar flashcards para reabrir a sessão");
+          const prepare = flashcards.getByRole("button", { name: "Preparar prévia" });
+          await prepare.focus();
+          await expect(prepare).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(flashcards.getByRole("status")).toHaveText("Prévia pronta para confirmação.");
+          await expect(flashcards).toContainText("Qual é o primeiro índice em JavaScript?");
+          const confirm = flashcards.getByRole("button", { name: "Confirmar e salvar" });
+          await confirm.focus();
+          await expect(confirm).toBeFocused();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+          expect(await readIndexedDBStore(page, "flashcards")).toHaveLength(priorCards.length + 1);
+
+          await page.reload();
+          await expect(assistantMode).toBeVisible();
+          await expect(flashcards).toHaveCount(0);
+          expect(await readIndexedDBStore(page, "flashcards")).toHaveLength(priorCards.length + 1);
+
+          const reopened = await page.context().newPage();
+          try {
+            await reopened.goto("/tutor");
+            await expect(reopened.getByRole("group", { name: "Modo do assistente" })).toBeVisible();
+            await expect(reopened.getByRole("button", { name: "Confirmar e salvar" })).toHaveCount(0);
+            expect(await readIndexedDBStore(reopened, "flashcards")).toHaveLength(priorCards.length + 1);
+            expect(await readIndexedDBStore(reopened, "quizzes")).toHaveLength(priorQuiz.length + 1);
+          } finally {
+            await reopened.close();
+          }
+        });
       });
     }
   } finally {
