@@ -91,6 +91,7 @@ export type DocumentSection = {
   title?: string;
   content: string;
   level?: 1 | 2 | 3;
+  courseLesson?: boolean;
   order: number;
   /** Diagrama editável associado à seção (tipo "diagram"). */
   diagram?: import("../../diagrams/types").DiagramDocument;
@@ -164,6 +165,7 @@ export type StudioDocument = {
   studyId: string;
   contentId?: string;
   sourceMode?: "ai" | "manual";
+  coursePlan?: import("./course-plan").CoursePlan;
   pedagogicalTemplate?: StudioPedagogicalTemplateId;
   type: StudioDocumentType;
   kind: StudioContentKind;

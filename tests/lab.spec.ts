@@ -48,7 +48,14 @@ test("Academy abre exercício no Lab, executa em sandbox, corrige e atualiza o L
   await editor.fill('console.log("42");');
   await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(page.getByText("42", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Corrigir com IA" }).click();
+  const [review] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/lab/review",
+      { timeout: 15_000 },
+    ),
+    page.getByRole("button", { name: "Corrigir com IA" }).click(),
+  ]);
+  expect(review.ok()).toBe(true);
   await expect(page.getByRole("heading", { name: "Correção do Professor" })).toBeVisible();
   await expect(page.getByText("100%", { exact: true })).toBeVisible();
 
@@ -101,8 +108,10 @@ test("SQLite/WASM, Markdown, Mermaid e HTML funcionam localmente", async ({ page
   await page.getByLabel("Linguagem do Laboratório").selectOption("markdown");
   await expect(page.getByRole("heading", { name: "StudyAI Lab" })).toBeVisible();
   await page.getByLabel("Linguagem do Laboratório").selectOption("mermaid");
-  await expect(page.getByText("Estudar", { exact: true })).toBeVisible();
-  await expect(page.getByText("Receber feedback", { exact: true })).toBeVisible();
+  const diagram = page.getByRole("img", { name: "Diagrama: Fluxograma" });
+  await expect(diagram.getByText("Estudar", { exact: true })).toBeVisible();
+  // O SVG pode quebrar o rótulo em dois tspans sem espaço no textContent.
+  await expect(diagram.locator("text").filter({ hasText: /^Receber\s*feedback$/ })).toBeVisible();
   await page.getByLabel("Linguagem do Laboratório").selectOption("html");
   await expect(page.frameLocator('iframe[title="Preview HTML isolado"]').getByRole("heading", { name: "StudyAI Lab" })).toBeVisible();
 });

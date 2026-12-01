@@ -230,6 +230,8 @@ async function seedApp(
 async function openStudio(page: Page, type: StudioDocumentType = "document") {
   const url = `/academy/studio?estudo=${encodeURIComponent(STUDY_ID)}&conteudo=${encodeURIComponent(CONTENT_ID)}&tipo=${type}`;
   await page.goto(url);
+  // O editor só aparece depois que a sessão libera o shell.
+  await expect(page.getByRole("main"), "Workspace pronto no Academy Studio").toBeVisible({ timeout: 10_000 });
   await expect(page.locator('section[aria-label="Editor"]')).toBeVisible();
 }
 

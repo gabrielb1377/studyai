@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState } from "react";
 import { Bot, Check, Copy, Pause, Play, RefreshCcw, Sparkles, Square, StepForward, Volume2 } from "lucide-react";
 import type { TutorMessage as TutorMessageType } from "@/types/tutor";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useVoice } from "@/features/voice/hooks/useVoice";
 import { prepareNarrationText } from "@/features/teacher/services/TeacherNarrationService";
+import type { FeedbackAssistant } from "@/features/feedback/contracts";
 
 const MarkdownRenderer = dynamic(() => import("./MarkdownRenderer"), {
   loading: () => <p className="whitespace-pre-wrap">Carregando resposta…</p>,
@@ -28,10 +30,12 @@ export function TutorMessage({
   message,
   onResponseAction,
   speech,
+  feedbackAssistant,
 }: {
   message: TutorMessageType;
   onResponseAction?: (action: "continue" | "regenerate" | "explain", response: string) => void;
   speech?: TutorMessageSpeechProps;
+  feedbackAssistant?: FeedbackAssistant;
 }) {
   const isUser = message.role === "user";
   const [copied, setCopied] = useState(false);
@@ -91,8 +95,8 @@ export function TutorMessage({
 
   return (
     <article className={isUser ? "group flex justify-end" : "group flex gap-3"}>
-      {!isUser && <span className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Bot className="size-4" aria-hidden="true" /></span>}
-      <div className={isUser ? "max-w-[92%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm leading-6 text-primary-foreground shadow-sm sm:max-w-[78%]" : "min-w-0 max-w-[92%] rounded-2xl rounded-bl-md border bg-card px-4 py-3 text-sm leading-6 text-card-foreground shadow-sm sm:max-w-[85%]"}>
+      {!isUser && <span className="mt-1 hidden size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm sm:flex"><Bot className="size-4" aria-hidden="true" /></span>}
+      <div className={isUser ? "max-w-[92%] rounded-2xl rounded-br-md bg-primary px-4 py-3 text-sm leading-6 text-primary-foreground shadow-sm sm:max-w-[78%]" : "min-w-0 max-w-full rounded-2xl rounded-bl-md border bg-card px-2 py-3 text-sm leading-6 text-card-foreground shadow-sm sm:max-w-[85%] sm:px-4"}>
         {message.heading && <h3 className="mb-2 font-semibold">{message.heading}</h3>}
         {isUser ? <p className="whitespace-pre-wrap">{message.content}</p> : <MarkdownRenderer content={message.content} />}
         {message.list && <ul className="mt-3 list-disc space-y-1 pl-5">{message.list.map((item) => <li key={item}>{item}</li>)}</ul>}
@@ -143,6 +147,11 @@ export function TutorMessage({
             <MessageAction label="Continuar resposta" icon={StepForward} onClick={() => onResponseAction?.("continue", message.content)} />
             <MessageAction label="Regenerar" icon={RefreshCcw} onClick={() => onResponseAction?.("regenerate", message.content)} />
             <MessageAction label="Explicar diferente" icon={Sparkles} onClick={() => onResponseAction?.("explain", message.content)} />
+            {feedbackAssistant && (
+              <Button asChild variant="ghost" size="sm">
+                <Link href={`/feedback?categoria=ai&origem=${feedbackAssistant}`}>Avaliar resposta</Link>
+              </Button>
+            )}
           </div>
         )}
       </div>

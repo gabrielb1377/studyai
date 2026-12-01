@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { markdownToSafeHtml } from "../sanitize";
 import { DiagramCanvas } from "@/features/diagrams/components/DiagramCanvas";
+import MarkdownRenderer from "@/features/tutor/MarkdownRenderer";
 import { resolveStudioTheme, studioColorSchemes } from "../export/theme";
 import type { DocumentStructure, Slide, StudioCustomization } from "../types";
 
@@ -156,6 +157,8 @@ export function StudioPreviewPanel({ structure, slides = [], docType, customizat
             <div className="mt-3">
               <DiagramCanvas diagram={section.diagram} theme={diagramTheme} ariaLabel={`Prévia do diagrama: ${section.diagram.title}`} />
             </div>
+          ) : section.courseLesson ? (
+            <div className="mt-3"><MarkdownRenderer content={section.content} /></div>
           ) : (
             <div
               className="studio-content mt-3 max-w-none"

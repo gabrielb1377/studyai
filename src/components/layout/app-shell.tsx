@@ -3,9 +3,9 @@ import { Sidebar } from "./sidebar";
 import { ConnectivityBanner } from "./connectivity-banner";
 import { HelpCenter } from "@/features/help/HelpCenter";
 import { Onboarding } from "@/features/help/Onboarding";
-import { ContextualGuide } from "@/features/help/ContextualGuide";
 import { MobileNavigation } from "./mobile-navigation";
 import { AppEntryGate } from "@/features/account/AppEntryGate";
+import { PlatformUpdateNotice } from "@/features/platform/PlatformProvider";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -20,6 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="min-w-0 flex-1 lg:pl-0">
         <Header />
         <ConnectivityBanner />
+        <PlatformUpdateNotice />
         <main
           id="conteudo"
           tabIndex={-1}
@@ -28,7 +29,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
-      <ContextualGuide />
       <HelpCenter />
       <Onboarding />
       <MobileNavigation />

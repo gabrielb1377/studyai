@@ -61,8 +61,9 @@ test("Tutor só usa alternativa após consentimento e preserva a conversa", asyn
   await expect(page.getByRole("region", { name: "Conversa com o Tutor IA" }).getByText("Explique árvores binárias", { exact: true })).toHaveCount(1);
 
   await fallback.getByRole("button", { name: "Usar esta alternativa" }).click();
-  await expect(page.getByRole("region", { name: "Conversa com o Tutor IA" }).getByText("Resposta da alternativa autorizada.", { exact: true })).toBeVisible();
   await expect(page.getByText(/groq · llama-test.*fallback autorizado/)).toBeVisible();
+  await expect(page.getByText("Carregando resposta…")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByRole("region", { name: "Conversa com o Tutor IA" }).getByText("Resposta da alternativa autorizada.", { exact: true })).toBeVisible();
   await expect(composer).toHaveValue("");
   await expect(page.getByRole("region", { name: "Conversa com o Tutor IA" }).getByText("Explique árvores binárias", { exact: true })).toHaveCount(1);
   expect(requests).toHaveLength(2);

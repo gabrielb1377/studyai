@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import type {
   StudioDocument,
   StudioEditorState,
@@ -62,15 +63,22 @@ export function useStudioEditor(initialDocument?: StudioDocument, initialContent
   const lastErrorRef = useRef(lastError);
   lastErrorRef.current = lastError;
   const mutationQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const sessionGeneration = useRef(SessionOperationManager.current().generation);
 
   const commitDocument = useCallback((nextDoc: StudioDocument | null) => {
+    const session = SessionOperationManager.current();
+    if (nextDoc?.coursePlan && (session.suspended || session.generation !== sessionGeneration.current)) return;
     documentRef.current = nextDoc;
     setDocument(nextDoc);
   }, []);
 
   /** Serializa mutações da mesma aba para evitar falsos conflitos de versão. */
-  const enqueueMutation = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
-    const run = mutationQueueRef.current.catch(() => undefined).then(task);
+  const enqueueMutation = useCallback(<T,>(task: () => Promise<T>) => {
+    const run = mutationQueueRef.current.catch(() => undefined).then(() => {
+      const session = SessionOperationManager.current();
+      if (documentRef.current?.coursePlan && (session.suspended || session.generation !== sessionGeneration.current)) return;
+      return task();
+    });
     mutationQueueRef.current = run.catch(() => undefined);
     return run;
   }, []);
@@ -81,8 +89,9 @@ export function useStudioEditor(initialDocument?: StudioDocument, initialContent
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (document?.coursePlan) return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(editorState));
-  }, [editorState]);
+  }, [document?.coursePlan, editorState]);
 
   useEffect(() => {
     if (document) setAvailableTemplates(getTemplatesByType(document.type));
@@ -367,9 +376,13 @@ export function useStudioEditor(initialDocument?: StudioDocument, initialContent
       }
     }),
 
-    updateSection: async (sectionId: string, updates: Partial<DocumentSection>) => enqueueMutation(async () => {
+    updateSection: async (sectionId: string, updates: Partial<DocumentSection>, expectedContent?: string) => enqueueMutation(async () => {
       const current = documentRef.current;
       if (!current) return null;
+      if (expectedContent !== undefined &&
+          current.documentStructure?.sections.find((section) => section.id === sectionId)?.content !== expectedContent) {
+        return null;
+      }
       pushHistory(snapshot());
       try {
         const updated = await StudioService.updateSection(current.id, sectionId, updates, current.version);
@@ -403,7 +416,7 @@ export function useStudioEditor(initialDocument?: StudioDocument, initialContent
       const source = current.documentStructure.sections.find((section) => section.id === sectionId);
       if (!source) return null;
       return actions.addSection(
-        { type: source.type, title: source.title, content: source.content, level: source.level, metadata: source.metadata },
+        { type: source.type, title: source.title, content: source.content, level: source.level, metadata: source.metadata, courseLesson: source.courseLesson },
         sectionId,
       );
     },

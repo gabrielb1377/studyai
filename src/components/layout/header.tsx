@@ -20,14 +20,14 @@ export function Header() {
   const setMenuOpen = useLayoutStore((state) => state.setMenuOpen);
   const { session, logout } = useAuth();
   return (
-    <header className="app-header sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-background/78 px-3 backdrop-blur-2xl sm:h-[68px] sm:px-6 lg:px-8">
+    <header className="app-header sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-3 sm:h-[68px] sm:px-6 lg:px-8">
       <Button
         id="navigation-toggle"
         variant="ghost"
         size="icon"
         className="size-11 lg:hidden"
         aria-label="Abrir menu"
-        onClick={() => setMenuOpen(true)}
+        onClick={(event) => setMenuOpen(true, event.currentTarget.id)}
       >
         <Menu />
       </Button>

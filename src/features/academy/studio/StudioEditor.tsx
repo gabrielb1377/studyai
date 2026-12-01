@@ -132,12 +132,9 @@ export function StudioEditor({
         let ensured: unknown = null;
         if (documentId) {
           const byId = existing.find((item) => item.id === documentId);
-          if (byId) {
-            ensured = await actionsRef.current.loadDocument(byId.id);
-            if (!ensured) ensuredKey.current = null;
-            setReady(true);
-            return;
-          }
+          if (byId) ensured = await actionsRef.current.loadDocument(byId.id);
+          if (!ensured) ensuredKey.current = null;
+          return;
         }
         if (content) {
           // Um documento e uma apresentação do mesmo conteúdo são artefatos distintos.
@@ -146,7 +143,7 @@ export function StudioEditor({
             ? await actionsRef.current.loadDocument(match.id)
             : await actionsRef.current.createNew(study.id, content, docType, DEFAULT_TEMPLATES[docType], content.kind);
         } else {
-          const manualMatch = existing.find((item) => !item.contentId && item.type === docType);
+          const manualMatch = existing.find((item) => !item.contentId && !item.coursePlan && item.type === docType);
           ensured = manualMatch
             ? await actionsRef.current.loadDocument(manualMatch.id)
             : await actionsRef.current.createManual(study, docType, initialPedagogicalTemplate, DEFAULT_TEMPLATES[docType]);
@@ -181,12 +178,11 @@ export function StudioEditor({
   }, [docType, activeSlide, activeSection]);
 
   const applyAiSuggestion = useCallback(
-    (text: string) => {
+    async (text: string, expectedContent: string) => {
       if (docType === "presentation") {
-        if (activeSlide) void updateSlide(activeSlide.id, { content: text });
-        return;
+        return activeSlide ? Boolean(await updateSlide(activeSlide.id, { content: text })) : false;
       }
-      if (activeSection) void updateSection(activeSection.id, { content: text });
+      return activeSection ? Boolean(await updateSection(activeSection.id, { content: text }, expectedContent)) : false;
     },
     [docType, activeSlide, activeSection, updateSlide, updateSection],
   );
@@ -283,6 +279,17 @@ export function StudioEditor({
   }
 
   const showEditor = mobileTab === "editor";
+  const course = document.coursePlan;
+  const lessons = course ? sections.filter((section) => section.courseLesson) : [];
+  const courseContext = course ? [
+    `Curso: ${course.title}. Objetivo: ${course.objective}`,
+    `Disciplina: ${study.subject}. Tema central: ${study.topic}`,
+    `Nível: ${study.level}. Idioma: ${study.language}. Profundidade: ${study.depth}. Duração total: ${study.duration} min`,
+    `Metodologia: ${course.method}. Exemplos: ${course.examples}. Exercícios: ${course.exercises}. Dificuldade: ${course.difficulty}. Avaliação: ${course.assessment}`,
+    `Pré-requisitos: ${course.prerequisites || "não informados"}`,
+    `Referências indicadas pelo autor: ${course.references || "nenhuma"}`,
+    `Fluxograma: ${course.visuals ? "quando útil" : "não solicitado"}`,
+  ].join("\n") : undefined;
   const showPreview = mobileTab === "preview";
   const showStructure = mobileTab === "structure";
 
@@ -302,6 +309,11 @@ export function StudioEditor({
       </TabsList>
       <ScrollArea className="min-h-0 flex-1">
         <TabsContent value="structure" className="mt-0">
+          {course && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              {lessons.filter((lesson) => lesson.content.trim()).length} de {lessons.length} aulas com conteúdo
+            </p>
+          )}
           <StudioDocumentSidebar
             docType={docType}
             sections={sections}
@@ -327,7 +339,7 @@ export function StudioEditor({
             currentTemplate={document.template}
             pedagogicalTemplates={availablePedagogicalTemplates}
             currentPedagogicalTemplate={document.pedagogicalTemplate}
-            onSelectPedagogicalTemplate={(pedagogicalId) =>
+            onSelectPedagogicalTemplate={course ? undefined : (pedagogicalId) =>
               void applyPedagogicalTemplate(pedagogicalId, {
                 title: document.title || study.title,
                 topic: study.topic,
@@ -362,19 +374,21 @@ export function StudioEditor({
           />
         </TabsContent>
         <TabsContent value="ai-assist" className="mt-0">
-          <StudioAIPanel
+          {course?.mode === "manual" ? <p className="p-3 text-sm text-muted-foreground">Este curso está em modalidade manual.</p> : <StudioAIPanel
+            key={`${document.id}:${activeSection?.id ?? activeSlide?.id ?? "sem-alvo"}:${activeSection?.title ?? activeSlide?.title ?? ""}`}
             text={aiTarget.text}
             targetLabel={aiTarget.label}
-            context={`${document.title}. ${study.subject}. ${study.topic}`}
+            context={courseContext ?? `${document.title}. ${study.subject}. ${study.topic}`}
+            lessonTitle={course && activeSection?.courseLesson ? activeSection.title || "Aula" : undefined}
             onApply={applyAiSuggestion}
-          />
+          />}
         </TabsContent>
         <TabsContent value="export" className="mt-0">
           <StudioExportPanel
             document={document}
             studySubject={study.subject}
             studyTopic={study.topic}
-            onBeforeExport={prepareForExport}
+            onBeforeExport={async () => (await prepareForExport()) ?? null}
             onExported={handleExported}
           />
         </TabsContent>
@@ -399,7 +413,7 @@ export function StudioEditor({
       activeSectionId={editorState.activeSectionId}
       pedagogicalTemplates={availablePedagogicalTemplates}
       currentPedagogicalTemplate={document.pedagogicalTemplate}
-      onApplyPedagogicalTemplate={(pedagogicalId) =>
+      onApplyPedagogicalTemplate={course ? undefined : (pedagogicalId) =>
         void applyPedagogicalTemplate(pedagogicalId, {
           title: document.title || study.title,
           topic: study.topic,

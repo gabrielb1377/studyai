@@ -43,7 +43,11 @@ export function AppEntryGate({ children }: { children: React.ReactNode }) {
         <CardContent className="space-y-3 pt-4">
           <Button size="lg" className="w-full" onClick={() => setMode("login")}><Cloud />Entrar</Button>
           <Button size="lg" variant="outline" className="w-full" onClick={() => setMode("register")}><Sparkles />Criar conta</Button>
-          <Button size="lg" variant="ghost" className="w-full" onClick={() => { localStorage.setItem(OFFLINE_SESSION_KEY, "active"); setOffline(true); }}><WifiOff />Continuar offline</Button>
+          <Button size="lg" variant="ghost" className="w-full" onClick={() => {
+            localStorage.setItem(OFFLINE_SESSION_KEY, "active");
+            setOffline(true);
+            void auth.refresh().catch(() => undefined);
+          }}><WifiOff />Continuar offline</Button>
           <Button size="sm" variant="link" className="w-full" onClick={() => setAboutOpen(true)}>Sobre o StudyAI</Button>
           <div className="border-t pt-4 text-center text-xs leading-5 text-muted-foreground"><Moon className="mr-1 inline size-3.5" />Seus dados locais permanecem neste dispositivo. Uma conta habilita sincronização e colaboração.</div>
         </CardContent>

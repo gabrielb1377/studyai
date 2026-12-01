@@ -30,7 +30,9 @@ export function TutorConversation({
   const [speechError, setSpeechError] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.reducedMotion === "true";
+    endRef.current?.scrollIntoView({ block: "end", behavior: reducedMotion ? "instant" : "smooth" });
   }, [isLoading, lastContent, messages.length]);
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export function TutorConversation({
   }, [stop]);
 
   return (
-    <section aria-label="Conversa com o Tutor IA" className="premium-scroll min-h-0 flex-1 space-y-6 overflow-y-auto rounded-2xl border bg-background/55 p-4 sm:p-6">
+    <section aria-label="Conversa com o Tutor IA" className="premium-scroll min-h-0 flex-1 space-y-6 overflow-y-auto rounded-2xl border bg-background/55 p-2 max-lg:min-h-64 max-lg:max-h-[60dvh] sm:p-6">
       {messages.length === 0 && !isLoading && (
         <div className="flex min-h-[360px] items-center justify-center text-center sm:min-h-[460px]">
           <div>
@@ -93,6 +95,7 @@ export function TutorConversation({
           <div key={message.id} className="min-w-0">
             <TutorMessage
               message={message}
+              feedbackAssistant={assistantLabel === "Professor" ? "professor" : "tutor"}
               onResponseAction={onResponseAction}
               speech={{
                 isActive: isCurrent && (status.isSpeaking || status.isPaused || Boolean(speechError)),

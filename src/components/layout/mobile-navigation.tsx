@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { BookOpen, Bot, Calendar, House, Library, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLayoutStore } from "@/hooks/use-layout-store";
+import { isNavigationCurrent } from "@/lib/navigation";
 
 const items = [
   { href: "/", label: "Início", icon: House },
@@ -19,18 +20,16 @@ export function MobileNavigation() {
   const menuOpen = useLayoutStore((state) => state.menuOpen);
   const setMenuOpen = useLayoutStore((state) => state.setMenuOpen);
 
-  const isPrimaryActive = items.some(({ href }) =>
-    href === "/" ? pathname === href : pathname === href || pathname.startsWith(href + "/")
-  );
+  const isPrimaryActive = items.some(({ href }) => isNavigationCurrent(pathname, href));
   const isSecondaryActive = !isPrimaryActive && pathname !== "";
 
   return (
     <nav
       aria-label="Navegação rápida"
-      className="mobile-navigation fixed inset-x-2 bottom-2 z-30 grid grid-cols-6 rounded-2xl border bg-background/92 px-1 pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-floating)] backdrop-blur-2xl lg:hidden"
+      className="mobile-navigation fixed inset-x-2 bottom-2 z-30 grid grid-cols-[1fr_1.3fr_1fr_1fr_1fr_1fr] rounded-2xl border bg-background px-1 pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-floating)] lg:hidden"
     >
       {items.map(({ href, label, icon: Icon }) => {
-        const active = href === "/" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+        const active = isNavigationCurrent(pathname, href);
         return (
           <Link
             key={href}
@@ -50,7 +49,7 @@ export function MobileNavigation() {
       <button
         type="button"
         id="mobile-navigation-more"
-        onClick={() => setMenuOpen(!menuOpen)}
+        onClick={(event) => setMenuOpen(!menuOpen, event.currentTarget.id)}
         aria-label="Mais opções de navegação"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}

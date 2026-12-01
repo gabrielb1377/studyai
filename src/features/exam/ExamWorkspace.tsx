@@ -471,7 +471,7 @@ export function ExamWorkspace({
         <EmptyState
           icon={Calendar}
           title="Nenhuma prova cadastrada"
-          description="Cadastre sua data de prova para gerar automaticamente o plano de revisão ideal até o dia do exame."
+          description="Cadastre uma prova e seus assuntos para montar o plano de revisão."
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
