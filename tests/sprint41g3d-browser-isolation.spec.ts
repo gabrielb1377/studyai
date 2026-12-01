@@ -60,7 +60,16 @@ async function register(page: Page, email: string) {
   await page.getByLabel("Nome").fill("Conta sintética");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Senha").fill(password);
-  await page.getByRole("button", { name: "Cadastrar" }).click();
+  // Cadastro e restauração da sessão são requisições sequenciais.
+  // O prazo do painel começa quando o servidor conclui o cadastro.
+  const [registration] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/auth/register",
+      { timeout: 10_000 },
+    ),
+    page.getByRole("button", { name: "Cadastrar" }).click(),
+  ]);
+  expect(registration.status()).toBe(201);
   await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible();
 }
 

@@ -7,6 +7,8 @@ for (const width of [320, 360, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 780 });
     for (const path of routes) {
       await page.goto(path);
+      // O shell só monta após a preparação da sessão, mesmo no modo offline.
+      await expect(page.getByRole("main"), `Workspace pronto em ${path}`).toBeVisible({ timeout: 10_000 });
       await expect(page.locator("main h1").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
     }
