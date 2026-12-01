@@ -88,7 +88,7 @@ export async function postgresHealth() {
   const startedAt = performance.now();
   try {
     const result = await postgresPool().query<{ schema_ready: boolean }>(
-      "SELECT NOT EXISTS (SELECT 1 FROM unnest(ARRAY['users', 'refresh_tokens', 'sync_records', 'files', 'backups', 'usage_quotas', 'rate_limits', 'exam_attempts', 'ai_global_daily_budgets', 'ai_token_reservations', 'storage_reservations']) AS required(name) WHERE to_regclass('public.' || required.name) IS NULL) AS schema_ready",
+      "SELECT NOT EXISTS (SELECT 1 FROM unnest(ARRAY['users', 'refresh_tokens', 'sync_records', 'files', 'backups', 'usage_quotas', 'rate_limits', 'exam_attempts', 'ai_global_daily_budgets', 'ai_token_reservations', 'storage_reservations', 'feedback_reports', 'feedback_report_events']) AS required(name) WHERE to_regclass('public.' || required.name) IS NULL) AS schema_ready",
     );
     return {
       available: true,
