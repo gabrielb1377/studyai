@@ -49,7 +49,7 @@ test("primeira entrada offline ativa preferências locais sem recarregar", async
 
 test("Ctrl+K encontra um guia pelo texto e transfere o foco ao artigo", async ({ page }) => {
   await page.goto("/");
-  await page.keyboard.press("Control+k");
+  await page.getByRole("button", { name: "Pesquisar no workspace" }).press("Control+k");
   await page.getByRole("textbox", { name: "Pesquisar páginas" }).fill("lancamento obliquo");
   await page.getByRole("button", { name: /Praticar no Laboratório/ }).press("Enter");
   const article = page.getByRole("dialog", { name: "Praticar no Laboratório" });

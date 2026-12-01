@@ -48,7 +48,14 @@ test("Academy abre exercício no Lab, executa em sandbox, corrige e atualiza o L
   await editor.fill('console.log("42");');
   await page.getByRole("button", { name: "Executar", exact: true }).click();
   await expect(page.getByText("42", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Corrigir com IA" }).click();
+  const [review] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/lab/review",
+      { timeout: 15_000 },
+    ),
+    page.getByRole("button", { name: "Corrigir com IA" }).click(),
+  ]);
+  expect(review.ok()).toBe(true);
   await expect(page.getByRole("heading", { name: "Correção do Professor" })).toBeVisible();
   await expect(page.getByText("100%", { exact: true })).toBeVisible();
 

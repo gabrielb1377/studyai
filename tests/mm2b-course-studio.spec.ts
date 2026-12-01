@@ -139,6 +139,11 @@ test("curso com o mesmo identificador segue o escopo da conta e rejeita resposta
   await planCourse(page, "hybrid");
   const [studyA] = await readIndexedDBStore<AcademyStudy>(page, "academy");
   const [original] = await documents(page);
+  await expect(page).toHaveURL((url) =>
+    url.pathname === "/academy/studio" &&
+    url.searchParams.get("estudo") === studyA.id &&
+    url.searchParams.get("documento") === original.id
+  );
   const originalUrl = page.url();
   let release = () => {};
   const suspendedResponse = new Promise<void>((resolve) => { release = resolve; });
