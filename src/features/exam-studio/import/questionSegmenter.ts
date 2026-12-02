@@ -35,7 +35,7 @@ const MULTIPLE_CHOICE_CUES_RE =
 const TRUE_FALSE_CUES_RE =
   /\b(verdadeiro\s+ou\s+falso|certo\s+ou\s+errado|julgue\s+o\s+item|\(\s*\)\s*v\s*\(\s*\)\s*f|v\s*\/\s*f)\b/iu;
 const MATCHING_CUES_RE =
-  /\b(associe|relacione|correlacione|coluna\s+(?:a|1|i)\b.*coluna\s+(?:b|2|ii)\b)/isu;
+  /\b(associe|relacione|correlacione|coluna\s+(?:a|1|i)\b[\s\S]*coluna\s+(?:b|2|ii)\b)/iu;
 const ORDERING_CUES_RE =
   /\b(ordene|coloque\s+em\s+ordem|sequ[êe]ncia\s+(?:correta|cronol[óo]gica|l[óo]gica)|reordene)\b/iu;
 const BLANK_TOKEN_RE = /(?:_{3,}|\[\s*_{2,}\s*\]|\{\{\s*\d+\s*\}\})/g;

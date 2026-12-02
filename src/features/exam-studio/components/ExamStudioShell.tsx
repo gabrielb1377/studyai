@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BookOpen, FileText } from "lucide-react";
+import { ArrowLeft, BookOpen, FileText, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/page-heading";
 import { useAuth } from "@/features/account/AuthProvider";
@@ -11,6 +11,7 @@ import { SessionOperationManager } from "@/features/account/SessionOperationMana
 import { ExamListWorkspace } from "./ExamListWorkspace";
 import { QuestionBankWorkspace } from "./QuestionBankWorkspace";
 import { ExamEditorWorkspace } from "./ExamEditorWorkspace";
+import { ExamImportWorkspace } from "./ExamImportWorkspace";
 
 export function ExamStudioShell({
   title,
@@ -22,7 +23,7 @@ export function ExamStudioShell({
   title: string;
   description: string;
   action?: React.ReactNode;
-  view: "exams" | "questions" | "editor";
+  view: "exams" | "questions" | "editor" | "import";
   examId?: string;
 }) {
   const pathname = usePathname();
@@ -45,6 +46,12 @@ export function ExamStudioShell({
             <Link href="/provas/studio/questoes">
               <BookOpen className="mr-1.5 size-4" aria-hidden="true" />
               Banco de questões
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant={pathname === "/provas/studio/importar" ? "default" : "ghost"}>
+            <Link href="/provas/studio/importar">
+              <Upload className="mr-1.5 size-4" aria-hidden="true" />
+              Importar
             </Link>
           </Button>
         </div>
@@ -72,6 +79,7 @@ export function ExamStudioShell({
           {view === "exams" && <ExamListWorkspace ownerId={auth.session.user.id} />}
           {view === "questions" && <QuestionBankWorkspace ownerId={auth.session.user.id} />}
           {view === "editor" && examId && <ExamEditorWorkspace examId={examId} ownerId={auth.session.user.id} />}
+          {view === "import" && <ExamImportWorkspace ownerId={auth.session.user.id} />}
         </div>
       )}
     </div>

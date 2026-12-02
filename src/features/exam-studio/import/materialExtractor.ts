@@ -194,15 +194,15 @@ export async function extractFromPdfFile(
         message: `Executando OCR local na página ${p.page} de ${totalPages}…`,
       });
 
-      const rendered = await renderPdfPage(file, p.page, { maxWidth: 1600 });
+      const renderedCanvas = await renderPdfPage(file, p.page, { maxWidth: 1600 });
       throwIfAborted(options.signal);
       try {
-        previewDataUrl = rendered.canvas.toDataURL("image/jpeg", 0.72);
+        previewDataUrl = renderedCanvas.toDataURL("image/jpeg", 0.72);
       } catch {
         // Optional preview
       }
 
-      const ocrResult = await OCRService.recognizeCanvas(rendered.canvas, {
+      const ocrResult = await OCRService.recognizeCanvas(renderedCanvas, {
         signal: options.signal,
         onProgress: (ratio) => {
           options.onProgress?.({
