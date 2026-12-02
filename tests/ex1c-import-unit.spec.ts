@@ -5,6 +5,7 @@ import { SessionOperationManager } from "../src/features/account/SessionOperatio
 import {
   ImportSecurityError,
   computeSha256Hex,
+  isSafeLocalPreviewDataUrl,
   readSafeDocxZip,
   validateImportFileBytes,
 } from "../src/features/exam-studio/import/fileSecurity";
@@ -122,6 +123,18 @@ test.describe("EX-1C.2 — Segurança de arquivos, PDF, DOCX, Imagens, JSON e CS
       "../escape.txt": "bad",
     });
     await expect(readSafeDocxZip(traversalBytes, "traversal.docx")).rejects.toMatchObject({ code: "ZIP_TRAVERSAL" });
+
+    // Real compressed ZIP bomb (high compression ratio) aborted mid-stream
+    const bombZip = new JSZip();
+    bombZip.file("word/document.xml", `<w:document><w:body><w:p><w:r><w:t>${"A".repeat(1_500_000)}</w:t></w:r></w:p></w:body></w:document>`);
+    const bombBytes = await bombZip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 9 } });
+    await expect(readSafeDocxZip(bombBytes, "bomb.docx")).rejects.toMatchObject({ code: "ZIP_BOMB" });
+
+    // Local preview data URL allowlist rejects external URLs, SVG, and javascript:
+    expect(isSafeLocalPreviewDataUrl("data:image/jpeg;base64,/9j/4AAQ")).toBe(true);
+    expect(isSafeLocalPreviewDataUrl("https://evil.example/x.png")).toBe(false);
+    expect(isSafeLocalPreviewDataUrl("data:image/svg+xml;base64,PHN2Zz4=")).toBe(false);
+    expect(isSafeLocalPreviewDataUrl("javascript:alert(1)")).toBe(false);
   });
 
   test("JSON e CSV válidos e inválidos respeitam os templates documentados sem inventar gabarito", () => {

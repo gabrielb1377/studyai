@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomBytes, randomUUID, scryptSync } from "node:crypto";
+import JSZip from "jszip";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { Pool } from "pg";
 import { testClientHeaders } from "./helpers/test-client-ip";
-import { JSON_IMPORT_TEMPLATE } from "../src/features/exam-studio/import/structuredImport";
+import { CSV_IMPORT_TEMPLATE, JSON_IMPORT_TEMPLATE } from "../src/features/exam-studio/import/structuredImport";
 
 const RUN_PG_E2E = process.env.EX1C_PG_FIXTURE === "1";
 const PASSWORD = "ExamStudio-EX1C-2026!";
@@ -263,5 +265,78 @@ test.describe("EX-1C.6 — Homologação Chromium + PostgreSQL descartável + ro
     await page.keyboard.press("Tab");
     const hasFocused = await page.evaluate(() => Boolean(document.activeElement && document.activeElement !== document.body));
     expect(hasFocused).toBe(true);
+  });
+
+  test("fixtures reais no navegador: DOCX com imagem embutida, PDF textual, CSV e rejeição de arquivo malformado", async ({
+    page,
+  }) => {
+    const userFix = await seedAccount("fixtures");
+    await loginUser(page, userFix.email);
+    await page.goto("/provas/studio/importar", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: /1\. Selecionar origem/i })).toBeVisible({ timeout: 20_000 });
+
+    // 1. Malformed HTML masquerading as PDF must be blocked before parsing
+    await page.getByRole("button", { name: /PDF \(textual/i }).click();
+    await page.getByRole("button", { name: /Avançar para material/i }).click();
+    await page.locator("#ex1c-file-input").setInputFiles({
+      name: "falso.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("<script>alert(1)</script>", "utf-8"),
+    });
+    await page.getByRole("button", { name: /Extrair e segmentar questões/i }).click();
+    await expect(page.getByRole("alert")).toContainText(/bloqueado|inválido/i);
+
+    // 2. Real synthetic textual PDF generated with pdf-lib
+    const pdfDoc = await PDFDocument.create();
+    const pdfPage = pdfDoc.addPage([595, 842]);
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    pdfPage.drawText("Questao 1. Qual e o maior planeta do Sistema Solar?", { x: 40, y: 760, font, size: 12 });
+    pdfPage.drawText("A) Terra", { x: 40, y: 735, font, size: 12 });
+    pdfPage.drawText("B) Jupiter", { x: 40, y: 715, font, size: 12 });
+    pdfPage.drawText("C) Marte", { x: 40, y: 695, font, size: 12 });
+    const pdfBytes = await pdfDoc.save();
+
+    await page.locator("#ex1c-file-input").setInputFiles({
+      name: "prova-textual.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(pdfBytes),
+    });
+    await page.getByRole("button", { name: /Extrair e segmentar questões/i }).click();
+    await expect(page.getByRole("heading", { name: /4\. Revisar questões candidatas \(1\)/i })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/maior planeta do Sistema Solar/i).first()).toBeVisible();
+
+    // 3. Real synthetic DOCX with list + embedded PNG image (signals IMAGE_NOT_EXTRACTED)
+    await page.getByRole("button", { name: /Cancelar importação/i }).click();
+    await page.getByRole("button", { name: /DOCX \/ Google Docs exportado/i }).click();
+    await page.getByRole("button", { name: /Avançar para material/i }).click();
+
+    const zip = new JSZip();
+    zip.file(
+      "word/document.xml",
+      `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Questão 1. Verdadeiro ou Falso: A Terra orbita o Sol.</w:t></w:r></w:p></w:body></w:document>`,
+    );
+    zip.file("word/media/img1.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const docxBytes = await zip.generateAsync({ type: "uint8array" });
+
+    await page.locator("#ex1c-file-input").setInputFiles({
+      name: "prova-gdocs.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: Buffer.from(docxBytes),
+    });
+    await page.getByRole("button", { name: /Extrair e segmentar questões/i }).click();
+    await expect(page.getByRole("heading", { name: /4\. Revisar questões candidatas \(1\)/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Verdadeiro ou Falso/i).first()).toBeVisible();
+
+    // 4. Real CSV structured template
+    await page.getByRole("button", { name: /Cancelar importação/i }).click();
+    await page.getByRole("button", { name: /CSV estruturado/i }).click();
+    await page.getByRole("button", { name: /Avançar para material/i }).click();
+    await page.locator("#ex1c-file-input").setInputFiles({
+      name: "questoes.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(CSV_IMPORT_TEMPLATE, "utf-8"),
+    });
+    await page.getByRole("button", { name: /Extrair e segmentar questões/i }).click();
+    await expect(page.getByRole("heading", { name: /4\. Revisar questões candidatas \(2\)/i })).toBeVisible({ timeout: 15_000 });
   });
 });

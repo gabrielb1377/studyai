@@ -229,6 +229,101 @@ export async function validateImportFile(
   return validateImportFileBytes(file.name, file.type, bytes, expectedKind);
 }
 
+export function isSafeLocalPreviewDataUrl(url: string | undefined): url is string {
+  if (!url || url.length > 4 * 1024 * 1024) return false;
+  return /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url);
+}
+
+type InternalZipStream = {
+  on(event: "data", cb: (chunk: Uint8Array) => void): unknown;
+  on(event: "error", cb: (err: unknown) => void): unknown;
+  on(event: "end", cb: () => void): unknown;
+  pause(): void;
+  resume(): void;
+};
+
+type StreamableZipEntry = {
+  async(type: "uint8array"): Promise<Uint8Array>;
+  internalStream?: (type: "uint8array") => InternalZipStream;
+};
+
+/**
+ * Lê uma entrada ZIP em streaming interrompendo imediatamente se os bytes reais
+ * descomprimidos ultrapassarem o teto de memória ou a razão máxima de compressão.
+ */
+async function readZipEntryBounded(
+  rawEntry: unknown,
+  remainingBudget: number,
+  compressedArchiveBytes: number,
+  fileName: string,
+): Promise<Uint8Array> {
+  const entry = rawEntry as StreamableZipEntry;
+  const maxByRatio = Math.max(
+    64 * 1024,
+    compressedArchiveBytes * IMPORT_LIMITS.maxDocxCompressionRatio,
+  );
+  const entryCap = Math.min(remainingBudget, maxByRatio);
+
+  if (typeof entry.internalStream !== "function") {
+    const buf = await entry.async("uint8array");
+    if (buf.byteLength > entryCap) {
+      throw new ImportSecurityError(
+        "ZIP_BOMB",
+        `Expansão excessiva detectada durante a descompressão de "${fileName}".`,
+      );
+    }
+    return buf;
+  }
+
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let collected = 0;
+    let settled = false;
+    const stream = entry.internalStream!("uint8array");
+
+    stream.on("data", (chunk) => {
+      if (settled) return;
+      collected += chunk.byteLength;
+      if (collected > entryCap) {
+        settled = true;
+        stream.pause();
+        reject(
+          new ImportSecurityError(
+            "ZIP_BOMB",
+            `Expansão excessiva detectada durante a descompressão de "${fileName}".`,
+          ),
+        );
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    stream.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      reject(
+        err instanceof ImportSecurityError
+          ? err
+          : new ImportSecurityError("MALFORMED_FILE", `Falha ao descomprimir entrada de "${fileName}".`),
+      );
+    });
+
+    stream.on("end", () => {
+      if (settled) return;
+      settled = true;
+      const merged = new Uint8Array(collected);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.byteLength;
+      }
+      resolve(merged);
+    });
+
+    stream.resume();
+  });
+}
+
 export type SafeDocxPayload = {
   documentXml: string;
   headerFooterXmls: string[];
@@ -236,7 +331,7 @@ export type SafeDocxPayload = {
 };
 
 /**
- * Abre DOCX com proteção contra ZIP bomb (entradas, tamanho descomprimido e razão),
+ * Abre DOCX com proteção contra ZIP bomb (entradas, tamanho descomprimido real em streaming e razão),
  * path traversal, macros/arquivos ativos e XXE.
  */
 export async function readSafeDocxZip(bytes: Uint8Array, fileName: string): Promise<SafeDocxPayload> {
@@ -260,6 +355,7 @@ export async function readSafeDocxZip(bytes: Uint8Array, fileName: string): Prom
   let embeddedImageCount = 0;
   let documentXml = "";
   const headerFooterXmls: string[] = [];
+  const decoder = new TextDecoder("utf-8");
 
   for (const entry of entries) {
     const normalizedName = entry.name.replace(/\\/g, "/");
@@ -277,34 +373,18 @@ export async function readSafeDocxZip(bytes: Uint8Array, fileName: string): Prom
     }
     if (entry.dir) continue;
 
-    // Inspect declared uncompressed size when present in JSZip metadata before decompressing
-    const internalData = (entry as unknown as { _data?: { uncompressedSize?: number } })._data;
-    const declaredSize = internalData?.uncompressedSize;
-    if (typeof declaredSize === "number" && declaredSize > 0) {
-      if (totalUncompressed + declaredSize > IMPORT_LIMITS.maxDocxUncompressedBytes) {
-        throw new ImportSecurityError(
-          "ZIP_BOMB",
-          `O conteúdo descomprimido do DOCX "${fileName}" excede o limite seguro de 25 MB.`,
-        );
-      }
-      if (bytes.byteLength > 0 && declaredSize / bytes.byteLength > IMPORT_LIMITS.maxDocxCompressionRatio) {
-        throw new ImportSecurityError(
-          "ZIP_BOMB",
-          `Razão de compressão anômala detectada no DOCX "${fileName}".`,
-        );
-      }
+    const remaining = IMPORT_LIMITS.maxDocxUncompressedBytes - totalUncompressed;
+    if (remaining <= 0) {
+      throw new ImportSecurityError(
+        "ZIP_BOMB",
+        `O conteúdo descomprimido do DOCX "${fileName}" excede o limite seguro de 25 MB.`,
+      );
     }
 
     if (/^word\/media\/.+\.(?:png|jpe?g|webp|gif|bmp)$/i.test(normalizedName)) {
       embeddedImageCount += 1;
-      const mediaBytes = await entry.async("uint8array");
+      const mediaBytes = await readZipEntryBounded(entry, remaining, bytes.byteLength, fileName);
       totalUncompressed += mediaBytes.byteLength;
-      if (totalUncompressed > IMPORT_LIMITS.maxDocxUncompressedBytes) {
-        throw new ImportSecurityError(
-          "ZIP_BOMB",
-          `O conteúdo descomprimido do DOCX "${fileName}" excede o limite seguro de 25 MB.`,
-        );
-      }
       continue;
     }
 
@@ -313,14 +393,9 @@ export async function readSafeDocxZip(bytes: Uint8Array, fileName: string): Prom
       /^word\/(?:header|footer|footnotes|endnotes)\d*\.xml$/i.test(normalizedName);
 
     if (shouldReadXml) {
-      const text = await entry.async("string");
-      totalUncompressed += text.length;
-      if (totalUncompressed > IMPORT_LIMITS.maxDocxUncompressedBytes) {
-        throw new ImportSecurityError(
-          "ZIP_BOMB",
-          `O conteúdo descomprimido do DOCX "${fileName}" excede o limite seguro de 25 MB.`,
-        );
-      }
+      const xmlBytes = await readZipEntryBounded(entry, remaining, bytes.byteLength, fileName);
+      totalUncompressed += xmlBytes.byteLength;
+      const text = decoder.decode(xmlBytes);
       assertSafeXmlText(text, normalizedName);
       if (normalizedName === "word/document.xml") documentXml = text;
       else headerFooterXmls.push(text);

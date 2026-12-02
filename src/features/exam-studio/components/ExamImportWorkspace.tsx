@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
@@ -49,6 +50,7 @@ import {
   isSkippedByDuplicate,
   type AccountQuestionSnapshot,
 } from "../import/deduplication";
+import { isSafeLocalPreviewDataUrl } from "../import/fileSecurity";
 import { persistImportBatch } from "../import/batchPersister";
 
 type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -944,10 +946,13 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
                     )}
                   </div>
 
-                  {activeSourcePage?.previewDataUrl && (
-                    <img
+                  {isSafeLocalPreviewDataUrl(activeSourcePage?.previewDataUrl) && (
+                    <Image
                       src={activeSourcePage.previewDataUrl}
                       alt={`Prévia da página ${activeSourcePage.page}`}
+                      width={800}
+                      height={600}
+                      unoptimized
                       className="max-h-56 w-full rounded border object-contain"
                     />
                   )}
