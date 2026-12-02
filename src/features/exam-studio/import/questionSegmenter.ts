@@ -192,8 +192,7 @@ function buildCanonicalDraft(
     assets: [],
     provenance: {
       kind: "import" as const,
-      ...(provenance.fileId ? { fileId: provenance.fileId } : {}),
-      ...(provenance.page ? { page: provenance.page } : {}),
+      ...(provenance.fileId ? { fileId: provenance.fileId, ...(provenance.page ? { page: provenance.page } : {}) } : {}),
       ...(provenance.reference ? { reference: provenance.reference } : {}),
     },
   };
@@ -572,12 +571,13 @@ function classifyAndParseBlock(
     }
   }
 
-  // Extract matching / ordering cues when no A-E options were found
+  // Extract matching / ordering cues first when explicitly signaled
   const leftItems: string[] = [];
   const rightItems: string[] = [];
   const orderItems: string[] = [];
+  const hasExplicitMatching = MATCHING_CUES_RE.test(fullText);
 
-  if (options.length < 2) {
+  if (hasExplicitMatching || options.length < 2) {
     for (const line of bodyLines) {
       const leftM = line.match(MATCHING_LEFT_RE);
       const rightM = line.match(MATCHING_RIGHT_RE);
@@ -589,13 +589,15 @@ function classifyAndParseBlock(
   }
 
   const blankMatches = fullText.match(BLANK_TOKEN_RE) ?? [];
-  const statementText = (options.length >= 2 ? statementLines.join("\n") : fullText).trim();
+  const statementText = (!hasExplicitMatching && options.length >= 2 ? statementLines.join("\n") : fullText).trim();
 
   // Deterministic classification into the 10 canonical QuestionKinds
   let kind: QuestionKind;
   let ambiguousKind = false;
 
-  if (options.length >= 2) {
+  if (hasExplicitMatching || (options.length < 2 && leftItems.length >= 2 && rightItems.length >= 2)) {
+    kind = "matching";
+  } else if (options.length >= 2) {
     const isMulti =
       hasCheckboxCues ||
       MULTIPLE_CHOICE_CUES_RE.test(statementText) ||
@@ -603,8 +605,6 @@ function classifyAndParseBlock(
     kind = isMulti ? "multiple_choice" : "single_choice";
   } else if (TRUE_FALSE_CUES_RE.test(fullText)) {
     kind = "true_false";
-  } else if (MATCHING_CUES_RE.test(fullText) || (leftItems.length >= 2 && rightItems.length >= 2)) {
-    kind = "matching";
   } else if (ORDERING_CUES_RE.test(fullText) && orderItems.length >= 2) {
     kind = "ordering";
   } else if (blankMatches.length > 0 || FILL_BLANK_CUES_RE.test(fullText)) {

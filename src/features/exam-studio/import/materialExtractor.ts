@@ -5,8 +5,6 @@
  */
 
 import { uncertainExtractionLines } from "@/features/ocr/exercise-review";
-import { OCRService, isAbortError } from "@/features/extraction/OCRService";
-import { inspectPdf, renderPdfPage } from "@/features/ocr/pdf";
 import {
   IMPORT_LIMITS,
   type ExtractedDocument,
@@ -20,6 +18,10 @@ import {
 import { computeSha256Hex, readSafeDocxZip, validateImportFile } from "./fileSecurity";
 import { DEFAULT_IMPORT_BATCH_DEFAULTS, segmentPagesToCandidates } from "./questionSegmenter";
 import { parseStructuredCsv, parseStructuredJson } from "./structuredImport";
+
+function isAbortErr(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
 
 export type ExtractProgressCallback = (progress: ImportProgress) => void;
 
@@ -146,6 +148,11 @@ export async function extractFromPdfFile(
     percent: 10,
     message: "Inspecionando páginas do PDF…",
   });
+
+  const [{ inspectPdf, renderPdfPage }, { OCRService }] = await Promise.all([
+    import("@/features/ocr/pdf"),
+    import("@/features/extraction/OCRService"),
+  ]);
 
   const inspection = await inspectPdf(file, {
     shouldContinue: () => !options.signal?.aborted && Date.now() < deadline,
@@ -306,6 +313,7 @@ export async function extractFromImageFile(
     message: "Executando OCR local na imagem (Português/Inglês)…",
   });
 
+  const { OCRService } = await import("@/features/extraction/OCRService");
   const ocr = await OCRService.recognizeImage(file, {
     signal: options.signal,
     onProgress: (ratio) => {
@@ -490,7 +498,7 @@ export async function runMaterialExtraction(input: {
       truncated: document.truncated || segmented.truncated,
     };
   } catch (error) {
-    if (isAbortError(error) || input.signal?.aborted) {
+    if (isAbortErr(error) || input.signal?.aborted) {
       throw new DOMException("Extração cancelada pelo usuário.", "AbortError");
     }
     throw error;

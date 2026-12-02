@@ -171,13 +171,15 @@ export async function persistImportBatch(input: {
     };
 
     try {
+      const { fileId, page: provPage, reference } = cand.draft.provenance;
       const payload: CreateRequest<QuestionInput> = {
         idempotencyKey,
         draft: {
           ...cand.draft,
           provenance: {
-            ...cand.draft.provenance,
             kind: "import",
+            ...(fileId ? { fileId, ...(provPage ? { page: provPage } : {}) } : {}),
+            ...(reference ? { reference } : {}),
           },
         },
       };
