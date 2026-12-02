@@ -502,7 +502,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
   const currentSourceMeta = SOURCE_OPTIONS.find((s) => s.kind === sourceKind) ?? SOURCE_OPTIONS[0];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-16">
       {/* Stepper */}
       <nav aria-label="Etapas da importação de provas" className="overflow-x-auto pb-1">
         <ol className="flex min-w-max items-center gap-1.5 text-xs">

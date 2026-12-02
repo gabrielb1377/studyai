@@ -19,6 +19,12 @@ export function StorageBootstrap() {
         ? cause.message
         : "Não foi possível iniciar o armazenamento local.";
       const code = cause instanceof StorageError ? cause.code : "UNAVAILABLE";
+      if (
+        (cause instanceof Error && cause.name === "SessionChangedError") ||
+        /conta mudou durante a abertura/i.test(message)
+      ) {
+        return;
+      }
       setNotice({ code, message });
       window.dispatchEvent(new CustomEvent(STORAGE_ERROR_EVENT, { detail: { code, message } }));
     });

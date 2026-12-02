@@ -106,7 +106,7 @@ test("EX-1B.3 e EX-1B.4: editor visual, reordenação por teclado, conflito 409 
     const qIds: string[] = [];
     await page1.goto("/provas/studio/questoes");
     for (const [idx, title] of ["Questão Alpha", "Questão Beta"].entries()) {
-      await page1.getByRole("button", { name: "Nova questão" }).click();
+      await page1.getByRole("button", { name: "Nova questão" }).first().click();
       await page1.getByLabel("Formato").selectOption("essay");
       await page1.getByLabel("Título").fill(title);
       await page1.getByLabel("Disciplina").fill("Física");

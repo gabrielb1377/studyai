@@ -284,7 +284,7 @@ test.describe("EX-1C.6 — Homologação Chromium + PostgreSQL descartável + ro
       buffer: Buffer.from("<script>alert(1)</script>", "utf-8"),
     });
     await page.getByRole("button", { name: /Extrair e segmentar questões/i }).click();
-    await expect(page.getByRole("alert")).toContainText(/bloqueado|inválido/i);
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(/bloqueado|inválido/i);
 
     // 2. Real synthetic textual PDF generated with pdf-lib
     const pdfDoc = await PDFDocument.create();
