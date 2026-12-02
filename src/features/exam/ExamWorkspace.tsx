@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { Calendar, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -432,7 +433,10 @@ export function ExamWorkspace({
           <h1 className="type-page-title">Modo Semana de Prova</h1>
           <p className="text-sm text-muted-foreground">Organize seus estudos, priorize assuntos e acompanhe sua contagem regressiva.</p>
         </div>
-        <Button type="button" onClick={openCreateExam}><Plus className="size-4 mr-2" />Nova Prova</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline"><Link href="/provas/studio">Exam Studio</Link></Button>
+          <Button type="button" onClick={openCreateExam}><Plus className="size-4 mr-2" />Nova Prova</Button>
+        </div>
       </div>
 
       {storageError && (
