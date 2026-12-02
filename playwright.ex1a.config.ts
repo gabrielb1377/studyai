@@ -1,0 +1,28 @@
+import { defineConfig } from "@playwright/test";
+
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3214);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Porta local inválida.");
+const origin = `http://127.0.0.1:${port}`;
+
+const database = new URL(process.env.DATABASE_URL ?? "about:blank");
+if (process.env.EX1A_PG_FIXTURE !== "1" || database.hostname !== "127.0.0.1" ||
+    !["postgresql:", "postgres:"].includes(database.protocol) ||
+    !/^\/studyai_(ex1a_[a-z0-9_]+|mm2e_ci)$/.test(database.pathname) ||
+    !["studyai_ex1a_app", "studyai_mm2e_app"].includes(database.username)) {
+  throw new Error("EX-1A exige PostgreSQL descartável em loopback com role de aplicação.");
+}
+
+export default defineConfig({
+  testDir: "./tests",
+  testMatch: "ex1a-api.spec.ts",
+  workers: 1,
+  retries: 0,
+  timeout: 75_000,
+  use: { baseURL: origin },
+  webServer: {
+    command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
+    url: `${origin}/api/health/live`,
+    timeout: 120_000,
+    env: { ...process.env, APP_URL: origin, DATABASE_SSL: "false", STUDYAI_E2E_DEV: "1" },
+  },
+});

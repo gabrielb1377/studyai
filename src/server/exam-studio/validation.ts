@@ -121,7 +121,7 @@ function questionAssets(value: unknown): AssetRef[] {
     const hash = string(asset.hash, "assets.hash", 43);
     if (!/^[A-Za-z0-9_-]{43}$/.test(hash)) invalid("assets.hash");
     return {
-      fileId: identifier(asset.fileId, "assets.fileId"),
+      fileId: string(asset.fileId, "assets.fileId", 200),
       hash,
       kind: choice(asset.kind, ["image", "audio", "video"] as const, "assets.kind"),
       alternative: string(asset.alternative, "assets.alternative", 3_000),
@@ -134,7 +134,7 @@ function questionAssets(value: unknown): AssetRef[] {
 function source(value: unknown): Provenance {
   const data = object(value, ["kind", "fileId", "page", "reference"], "provenance");
   const kind = choice(data.kind, ["manual", "ai", "import"] as const, "provenance.kind");
-  const fileId = data.fileId === undefined ? undefined : identifier(data.fileId, "provenance.fileId");
+  const fileId = optionalText(data.fileId, "provenance.fileId", 200);
   const page = data.page === undefined ? undefined : integer(data.page, "provenance.page", 1, 100_000);
   if (page !== undefined && !fileId) invalid("provenance.fileId");
   const reference = optionalText(data.reference, "provenance.reference", 500);

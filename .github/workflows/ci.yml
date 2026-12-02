@@ -142,6 +142,15 @@ jobs:
           FEEDBACK_ADMIN_USER_IDS: mm2e-admin-fixture
           MM2E_PG_FIXTURE: "1"
           PLAYWRIGHT_PORT: "3208"
+      - name: EX-1A authoring with PostgreSQL and restricted role
+        run: npm run test:e2e -- -c playwright.ex1a.config.ts --retries=0 --output=test-results/ex1a-api
+        env:
+          APP_URL: http://127.0.0.1:3214
+          AUTH_SECRET: local-ci-only-studyai-not-a-production-key
+          DATABASE_URL: postgresql://studyai_mm2e_app:local-ci-only@127.0.0.1:5432/studyai_mm2e_ci
+          DATABASE_SSL: "false"
+          EX1A_PG_FIXTURE: "1"
+          PLAYWRIGHT_PORT: "3214"
 
   e2e:
     runs-on: ubuntu-latest

@@ -1,6 +1,16 @@
 # Handoff atual — StudyAI V1.3 (Integração)
 
-## Estado atual — Encerramento definitivo MM-2 pronto no PR #2, aguardando autorização de incorporação (01/12/2026)
+## Estado atual — EX-1A, fundação de autoria do Exam Studio
+
+- A MM-2 foi incorporada pelo [PR #2](https://github.com/gabrielb1377/studyai/pull/2). A base local e remota é `22ea0d15f1e353fab94882244e69cb137b27d307` em `v1.3-development`, com [CI pós-merge 46772206536](https://github.com/gabrielb1377/studyai/actions/runs/46772206536) 6/6.
+- A worktree `D:/studyai-ex1-backend` usa `feature/ex1-exam-studio-backend`. O checkpoint `af903a5cefd3b64940e511a1238a770775729de4` fixa os tipos compartilhados para iniciar o frontend. Consulte o HEAD desta branch para o backend e o [contrato HTTP, exemplos e estados de interface](docs/EX1A_AUTHORING_CONTRACT.md).
+- A migration aditiva `0005` está no schema canônico de `npm run db:migrate` e na readiness. As quatro tabelas preservam revisões privadas; questões aprovadas e versões de prova são imutáveis. As rotas de autoria usam sessão ativa, CSRF em mutações, limite de requisições e ownership.
+- A prévia omite respostas e rubricas. Arquivamento mantém versões referenciadas. A publicação definitiva e a retenção de anexos para versões publicadas pertencem ao EX-1E. Tentativas de participante continuam nos fluxos existentes. O vínculo editorial com tentativas, adjudicação de respostas e monitoramento ficam para o EX-2.
+- Validação descartável incluiu instalação, upgrade e rollback/reaplicação em PostgreSQL 18.4, preservação de dados anteriores, contratos dos dez tipos e cenário de API com duas contas e role sem DDL ou TRUNCATE. Evidências locais em `test-results/ex1a`. A CI remota do EX-1A ainda depende da futura publicação autorizada da branch.
+- Gate local sem retries com 66 testes distintos aprovados. O ensaio standalone incluiu readiness e restauração do schema com 41 tabelas. O typecheck, o lint (0 erros e 41 avisos preexistentes), o build e o diff check passaram.
+- Reversão em ambiente descartável pode usar `migrations/0005_ex1a_exam_studio.rollback.sql` e reaplicar pelo comando oficial. Depois que houver dados de autoria, preservar as tabelas em caso de reversão de código. Qualquer remoção de dados exige snapshot verificado e autorização.
+
+## Histórico — Preparação da incorporação MM-2 (01/12/2026)
 
 - **PR aberto (sem merge)**: [PR #2](https://github.com/gabrielb1377/studyai/pull/2) (`v1.3-development` ← `integration/v1.3-mm2`), em `D:/studyai-integration`. Pais do merge `9416158`: `ffbb58bd52a9828633e6a4e726a02a97f63261f5` (`v1.3-development`, Lotes A–E) e `58cb19f64ba37a66c5b0250da4f3530c7437656e` (`feature/mm2-learning-experience`, MM-2A–F), ancestral comum `de68844`.
 - **Correção da migration 0004 e CI PostgreSQL (`870a0fe`, `96ead17`)**:
