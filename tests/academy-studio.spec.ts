@@ -223,7 +223,8 @@ test("o Studio cria apresentação e permite editar, duplicar e excluir slides",
 
 test("o Studio salva automaticamente e recupera o trabalho após recarregar", async ({ page }) => {
   const { studyId, contentId } = await createAcademyStudy(page);
-  await page.goto(studioUrl(studyId, contentId));
+  await page.goto(studioUrl(studyId, contentId), { waitUntil: "domcontentloaded" });
+  await page.getByRole("main").waitFor();
   await expect(editorRegion(page)).toBeVisible();
 
   const editor = editorRegion(page);
@@ -236,7 +237,8 @@ test("o Studio salva automaticamente e recupera o trabalho após recarregar", as
   expect(documents[0].documentStructure?.sections[0]?.content).toBe("Trabalho salvo automaticamente.");
   expect(documents[0].version).toBeGreaterThan(1);
 
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("main").waitFor();
   await expect(editorRegion(page)).toBeVisible();
   await expect(editor.getByPlaceholder("Escreva o conteúdo da seção (Markdown permitido)")).toHaveValue("Trabalho salvo automaticamente.");
   expect(await readIndexedDBStore<StudioDocument>(page, "studio-documents")).toHaveLength(1);

@@ -1,6 +1,14 @@
 # Handoff atual — StudyAI V1.3 (Integração)
 
-## Estado atual — EX-1A, fundação de autoria do Exam Studio
+## Estado atual — Gate de integração EX-1A + EX-1B
+
+- A worktree `D:/studyai-ex1-integration` usa `integration/v1.3-ex1`. A base homologada é `22ea0d15f1e353fab94882244e69cb137b27d307`. O frontend `9d22904be4fe5a07bc531eedac1624be980c576d` contém o backend `562986adfef3ac86a6ef0f856c745a06473412b6`.
+- O commit documental aprovado `be5fb421d86a4d17d2f9abd4ff9b65a5ef79529d` entrou como `eac0b89`, com uma única especificação visual e o roadmap expandido. Consulte o [roadmap](docs/STUDYAI_FUTURE_ROADMAP.md) e o [contrato integrado](docs/EX1A_AUTHORING_CONTRACT.md).
+- A integração verifica SHA-256 dos bytes além do ETag, evita cache nas requisições privadas, conserva chaves de idempotência sem confirmação e separa confirmação de gravação da leitura da prévia. A geração da sessão e a identidade da rota delimitam a interface de autoria. O gate usa o mesmo servidor para API e Chromium sob role restrita no job PostgreSQL existente.
+- A bateria local guarda evidências em `test-results/ex1-integration`. O teste legado de autosave do Academy Studio aguarda o shell e o editor após `DOMContentLoaded`, com as verificações de armazenamento e reload preservadas. O trace anterior confirmou HTTP 200 da rota e espera pendente pelo evento `load`.
+- Publicação definitiva e retenção de mídia permanecem no EX-1E. Após o gate integrado, EX-1C fica restrito à auditoria de planejamento até autorização de implementação.
+
+## Histórico — EX-1A, fundação de autoria do Exam Studio
 
 - A MM-2 foi incorporada pelo [PR #2](https://github.com/gabrielb1377/studyai/pull/2). A base local e remota é `22ea0d15f1e353fab94882244e69cb137b27d307` em `v1.3-development`, com [CI pós-merge 46772206536](https://github.com/gabrielb1377/studyai/actions/runs/46772206536) 6/6.
 - A worktree `D:/studyai-ex1-backend` usa `feature/ex1-exam-studio-backend`. O checkpoint `af903a5cefd3b64940e511a1238a770775729de4` fixa os tipos compartilhados para iniciar o frontend. Consulte o HEAD desta branch para o backend e o [contrato HTTP, exemplos e estados de interface](docs/EX1A_AUTHORING_CONTRACT.md).

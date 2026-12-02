@@ -142,7 +142,10 @@ test("EX-1B.3 e EX-1B.4: editor visual, reordenação por teclado, conflito 409 
     await expect(page1.getByText("2 questões")).toBeVisible();
 
     // Reordena por teclado (botão acessível)
-    await page1.getByRole("button", { name: "Mover questão 2 para cima" }).click();
+    const moveUp = page1.getByRole("button", { name: "Mover questão 2 para cima" });
+    await moveUp.focus();
+    await expect(moveUp).toBeFocused();
+    await moveUp.press("Enter");
     await page1.getByRole("button", { name: "Salvar" }).click();
     await expect(page1.getByText("Alterações salvas na revisão 2.")).toBeVisible();
 
