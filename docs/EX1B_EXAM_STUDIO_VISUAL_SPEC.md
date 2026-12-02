@@ -1,4 +1,4 @@
-﻿# Especificação Visual e de Interação — EX-1B (Exam Studio Frontend)
+# Especificação Visual e de Interação — EX-1B (Exam Studio Frontend)
 
 > **Status**: Preparação visual (Checkpoint 2). **Nenhuma implementação de código iniciada.**
 > **Coordenação**: aguarda o SHA dos contratos compartilhados da frente **EX-1A** (Codex). A futura worktree de implementação será `D:\studyai-ex1-frontend`, criada sobre a base homologada contendo os contratos de EX-1A.
