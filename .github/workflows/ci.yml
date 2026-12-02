@@ -142,15 +142,23 @@ jobs:
           FEEDBACK_ADMIN_USER_IDS: mm2e-admin-fixture
           MM2E_PG_FIXTURE: "1"
           PLAYWRIGHT_PORT: "3208"
-      - name: EX-1A authoring with PostgreSQL and restricted role
-        run: npm run test:e2e -- -c playwright.ex1a.config.ts --retries=0 --output=test-results/ex1a-api
+      - name: EX-1A and EX-1B with PostgreSQL, Chromium and restricted role
+        id: ex1_integration
+        run: npm run test:e2e -- -c playwright.ex1a.config.ts --retries=0 --trace=retain-on-failure --output=test-results/ex1-integration
         env:
           APP_URL: http://127.0.0.1:3214
           AUTH_SECRET: local-ci-only-studyai-not-a-production-key
           DATABASE_URL: postgresql://studyai_mm2e_app:local-ci-only@127.0.0.1:5432/studyai_mm2e_ci
           DATABASE_SSL: "false"
           EX1A_PG_FIXTURE: "1"
+          EX1B_PG_FIXTURE: "1"
           PLAYWRIGHT_PORT: "3214"
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.ex1_integration.outcome == 'failure'
+        with:
+          name: playwright-ex1-integration
+          path: test-results/ex1-integration/
+          retention-days: 7
 
   e2e:
     runs-on: ubuntu-latest

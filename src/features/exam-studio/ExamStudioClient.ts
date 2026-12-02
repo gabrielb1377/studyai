@@ -1,5 +1,6 @@
 import { ConnectivityService } from "@/features/platform/ConnectivityService";
 import type { SessionOperation } from "@/features/account/SessionOperationManager";
+import { CloudFileService } from "@/features/sync/CloudFileService";
 import type {
   AssetRef, CreateRequest, DuplicateRequest, ExamDraft, ExamPreview, ExamStudioErrorBody,
   ExamStudioErrorCode, ExamSummary, ListInput, Page, QuestionApproval, RevisionInput, SaveExam,
@@ -34,6 +35,7 @@ async function apiRequest<T>(url: string, init: RequestInit & { operation?: Sess
   try {
     response = await fetch(url, {
       ...rest,
+      cache: "no-store",
       signal: operation?.signal ?? rest.signal,
       headers: {
         ...(rest.body ? { "content-type": "application/json" } : {}),
@@ -43,18 +45,29 @@ async function apiRequest<T>(url: string, init: RequestInit & { operation?: Sess
       },
     });
   } catch (error) {
-    ConnectivityService.reportNetworkFailure(error);
+    if (!operation?.signal.aborted) ConnectivityService.reportNetworkFailure(error);
     throw error;
   }
-  ConnectivityService.reportNetworkSuccess();
   operation?.assertCurrent();
+  ConnectivityService.reportNetworkSuccess();
   const data = (await response.json().catch(() => ({}))) as Partial<ExamStudioErrorBody> & { error?: string };
   operation?.assertCurrent();
   if (!response.ok) {
-    const code = (data.error ?? "UNKNOWN") as ExamStudioApiError["code"];
+    const code = (response.status === 429 ? "RATE_LIMITED" : data.error ?? "UNKNOWN") as ExamStudioApiError["code"];
     throw new ExamStudioApiError(response.status, code, data.field, data.currentRevision);
   }
   return data as T;
+}
+
+/** Keep the same key until the server response confirms the intent. */
+export async function runIdempotentIntent<T>(
+  pending: Map<string, string>, intent: string, request: (key: string) => Promise<T>,
+): Promise<T> {
+  const key = pending.get(intent) ?? crypto.randomUUID();
+  pending.set(intent, key);
+  const result = await request(key);
+  if (pending.get(intent) === key) pending.delete(intent);
+  return result;
 }
 
 function listQuery(input: ListInput = {}) {
@@ -174,6 +187,7 @@ export const ExamStudioClient = {
     });
     operation.assertCurrent();
     const data = (await response.json().catch(() => ({}))) as { id?: string; hash?: string; error?: string };
+    operation.assertCurrent();
     if (!response.ok || !data.id || !data.hash) {
       throw new Error(data.error || "Não foi possível enviar o anexo.");
     }
@@ -183,17 +197,22 @@ export const ExamStudioClient = {
   async fetchVerifiedAssetUrl(asset: AssetRef, operation: SessionOperation): Promise<{ url: string } | { unavailable: string }> {
     operation.assertCurrent();
     const response = await fetch(`/api/files/${encodeURIComponent(asset.fileId)}`, {
+      cache: "no-store",
       signal: operation.signal,
       headers: { "x-studyai-session-user": operation.userId },
     });
     operation.assertCurrent();
     if (!response.ok) return { unavailable: "Anexo indisponível ou removido da conta." };
-    const etag = (response.headers.get("etag") ?? "").replace(/^W\//i, "").replaceAll('"', "").trim();
-    if (etag !== asset.hash) {
+    if (response.headers.get("etag") !== `"${asset.hash}"`) {
       return { unavailable: "Versão do anexo alterada (hash divergente)." };
     }
     const blob = await response.blob();
     operation.assertCurrent();
+    const digest = await CloudFileService.hash(blob);
+    operation.assertCurrent();
+    if (digest !== asset.hash || !blob.type.startsWith(`${asset.kind}/`)) {
+      return { unavailable: "Conteúdo do anexo não corresponde à versão autorizada." };
+    }
     return { url: URL.createObjectURL(blob) };
   },
 };

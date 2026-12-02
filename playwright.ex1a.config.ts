@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 3214);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Porta local inválida.");
 const origin = `http://127.0.0.1:${port}`;
+const withBrowser = process.env.EX1B_PG_FIXTURE === "1";
 
 const database = new URL(process.env.DATABASE_URL ?? "about:blank");
 if (process.env.EX1A_PG_FIXTURE !== "1" || database.hostname !== "127.0.0.1" ||
@@ -14,15 +15,15 @@ if (process.env.EX1A_PG_FIXTURE !== "1" || database.hostname !== "127.0.0.1" ||
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "ex1a-api.spec.ts",
+  testMatch: withBrowser ? ["ex1a-api.spec.ts", "ex1b-exam-studio.spec.ts"] : "ex1a-api.spec.ts",
   workers: 1,
   retries: 0,
   timeout: 75_000,
-  use: { baseURL: origin },
+  use: { baseURL: origin, browserName: "chromium", screenshot: "only-on-failure" },
   webServer: {
     command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
     url: `${origin}/api/health/live`,
     timeout: 120_000,
-    env: { ...process.env, APP_URL: origin, DATABASE_SSL: "false", STUDYAI_E2E_DEV: "1" },
+    env: { ...process.env, APP_URL: origin, DATABASE_SSL: "false", STUDYAI_E2E_DEV: "1", TRUST_PROXY_HEADERS: "true", TRUSTED_PROXY_HOPS: "1" },
   },
 });

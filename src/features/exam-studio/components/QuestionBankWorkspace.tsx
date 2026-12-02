@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Archive, BookOpen, CheckCircle, Copy, Pencil, Plus, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { SessionOperationManager } from "@/features/account/SessionOperationMana
 import type { Difficulty, Page, QuestionKind } from "../contracts";
 import { difficulties, questionKinds } from "../contracts";
 import type { QuestionDraft, QuestionInput, QuestionSummary } from "../authoring";
-import { ExamStudioApiError, ExamStudioClient } from "../ExamStudioClient";
+import { ExamStudioApiError, ExamStudioClient, runIdempotentIntent } from "../ExamStudioClient";
 import { describeExamStudioError, difficultyLabels, examStyleLabels, formatDateShort, formatUnits, questionKindLabels } from "../labels";
 import { QuestionEditorForm } from "./QuestionEditorForm";
 
@@ -42,6 +42,7 @@ export function QuestionBankWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const pendingIntents = useRef(new Map<string, string>());
 
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
   const [editing, setEditing] = useState<QuestionDraft | null>(null);
@@ -53,7 +54,8 @@ export function QuestionBankWorkspace({
   const [archiveTarget, setArchiveTarget] = useState<QuestionSummary | null>(null);
 
   useEffect(() => {
-    const op = SessionOperationManager.start(ownerId);
+    let op: ReturnType<typeof SessionOperationManager.start>;
+    try { op = SessionOperationManager.start(ownerId); } catch { return; }
     let active = true;
     setLoading(true);
     setError(null);
@@ -174,10 +176,8 @@ export function QuestionBankWorkspace({
     setError(null);
     setNotice(null);
     try {
-      const version = await ExamStudioClient.approveQuestionVersion(
-        summary.id,
-        { expectedRevision: summary.revision, idempotencyKey: crypto.randomUUID() },
-        op,
+      const version = await runIdempotentIntent(pendingIntents.current, `approve:${summary.id}:${summary.revision}`, (idempotencyKey) =>
+        ExamStudioClient.approveQuestionVersion(summary.id, { expectedRevision: summary.revision, idempotencyKey }, op),
       );
       setNotice(`Questão "${summary.title}" aprovada (versão ${version.id.slice(0, 8)}).`);
       setReloadTick((v) => v + 1);
@@ -203,10 +203,8 @@ export function QuestionBankWorkspace({
     setError(null);
     setNotice(null);
     try {
-      const copy = await ExamStudioClient.duplicateQuestion(
-        summary.id,
-        { expectedRevision: summary.revision, idempotencyKey: crypto.randomUUID() },
-        op,
+      const copy = await runIdempotentIntent(pendingIntents.current, `duplicate:${summary.id}:${summary.revision}`, (idempotencyKey) =>
+        ExamStudioClient.duplicateQuestion(summary.id, { expectedRevision: summary.revision, idempotencyKey }, op),
       );
       setNotice(`Cópia "${copy.draft.title}" criada (revisão ${copy.revision}).`);
       setArchived(false);
@@ -292,7 +290,7 @@ export function QuestionBankWorkspace({
       <form onSubmit={applyFilters} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative lg:col-span-2">
           <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" aria-hidden="true" />
-          <Input aria-label="Buscar questões" placeholder="Buscar no enunciado ou título…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
+          <Input aria-label="Buscar questões por título" placeholder="Buscar questões por título…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" />
         </div>
         <Input aria-label="Filtrar por disciplina" placeholder="Disciplina…" value={discipline} onChange={(e) => setDiscipline(e.target.value)} />
         <Input aria-label="Filtrar por tema" placeholder="Tema…" value={topic} onChange={(e) => setTopic(e.target.value)} />

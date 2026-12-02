@@ -1,13 +1,53 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { questionKinds } from "../src/features/exam-studio/contracts";
 import { createDefaultQuestion, describeExamStudioError, formatUnits, splitUnitsEvenly } from "../src/features/exam-studio/labels";
 import { parseQuestion, projectQuestion } from "../src/server/exam-studio/validation";
-import { ExamStudioApiError } from "../src/features/exam-studio/ExamStudioClient";
+import { ExamStudioApiError, ExamStudioClient, runIdempotentIntent } from "../src/features/exam-studio/ExamStudioClient";
+import { SessionOperationManager } from "../src/features/account/SessionOperationManager";
 import { isSkillsEnabled, SkillRegistry } from "../src/features/ai/skills";
 import { isToolsEnabled, ToolRegistry } from "../src/features/ai/tools";
 import { getChatToolIntent } from "../src/features/ai/tools/ChatToolIntent";
+
+test("EX-1B reenvia a mesma chave quando a resposta se perde", async () => {
+  const pending = new Map<string, string>();
+  const keys: string[] = [];
+  const intent = "duplicate:question:2";
+  await expect(runIdempotentIntent(pending, intent, async (key) => {
+    keys.push(key);
+    throw new Error("Resposta perdida");
+  })).rejects.toThrow("Resposta perdida");
+  await runIdempotentIntent(pending, intent, async (key) => { keys.push(key); });
+  await runIdempotentIntent(pending, intent, async (key) => { keys.push(key); });
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+});
+
+test("EX-1B só disponibiliza mídia se o hash dos bytes conferir com a revisão", async () => {
+  const original = globalThis.fetch;
+  const payload = "conteúdo autorizado";
+  const hash = createHash("sha256").update(payload).digest("base64url");
+  const asset = { fileId: "media", hash, kind: "audio" as const, alternative: "Descrição" };
+  SessionOperationManager.activate("exam-studio-test");
+  const operation = SessionOperationManager.start();
+  try {
+    globalThis.fetch = async (_url, options) => {
+      expect(options?.cache).toBe("no-store");
+      return new Response(payload, { headers: { etag: `"${hash}"`, "content-type": "audio/mpeg" } });
+    };
+    const verified = await ExamStudioClient.fetchVerifiedAssetUrl(asset, operation);
+    expect(verified).toHaveProperty("url");
+    if ("url" in verified) URL.revokeObjectURL(verified.url);
+    globalThis.fetch = async () => new Response("outros bytes", { headers: { etag: `"${hash}"`, "content-type": "audio/mpeg" } });
+    expect(await ExamStudioClient.fetchVerifiedAssetUrl(asset, operation)).toHaveProperty("unavailable");
+  } finally {
+    globalThis.fetch = original;
+    operation.release();
+    SessionOperationManager.activate();
+  }
+});
 
 test("EX-1B contratos: createDefaultQuestion produz payloads válidos para os 10 formatos e prévia omite correção", () => {
   expect(questionKinds).toHaveLength(10);

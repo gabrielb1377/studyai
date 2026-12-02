@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, GripVertical, Pencil, Plus, Save, Trash2 } from "lucide-react";
@@ -15,7 +15,7 @@ import { SessionOperationManager } from "@/features/account/SessionOperationMana
 import { useUpdateGuard } from "@/features/platform/UpdateSafety";
 import type { ExamDraft, ExamItem, ExamPreview } from "../contracts";
 import type { QuestionSummary } from "../authoring";
-import { ExamStudioApiError, ExamStudioClient } from "../ExamStudioClient";
+import { ExamStudioApiError, ExamStudioClient, runIdempotentIntent } from "../ExamStudioClient";
 import { describeExamStudioError, difficultyLabels, formatDateShort, formatUnits, questionKindLabels } from "../labels";
 import { ExamParticipantPreview } from "./ExamParticipantPreview";
 import { QuestionBankWorkspace } from "./QuestionBankWorkspace";
@@ -37,6 +37,7 @@ export function ExamEditorWorkspace({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const pendingIntents = useRef(new Map<string, string>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [liveMove, setLiveMove] = useState("");
@@ -62,7 +63,7 @@ export function ExamEditorWorkspace({
     setTitle(draft.draft.title);
     setInstructions(draft.draft.instructions);
     setItems(draft.draft.items);
-    if (previewData) setPreview(previewData);
+    setPreview(previewData);
   }, []);
 
   const loadExam = useCallback(async () => {
@@ -79,6 +80,7 @@ export function ExamEditorWorkspace({
         ExamStudioClient.getExam(examId, op),
         ExamStudioClient.getExamPreview(examId, op),
       ]);
+      op.assertCurrent();
       applyServerState(draft, previewData);
     } catch (cause) {
       if (!op.signal.aborted) setError(describeExamStudioError(cause));
@@ -106,19 +108,28 @@ export function ExamEditorWorkspace({
     setNotice(null);
     setConflictServer(null);
     try {
+      const submitted = { title: title.trim(), instructions: instructions.trim(), items };
       const saved = await ExamStudioClient.saveExam(
         examId,
         {
           expectedRevision: overrideRevision ?? serverDraft.revision,
-          title: title.trim(),
-          instructions: instructions.trim(),
-          items,
+          ...submitted,
         },
         op,
       );
-      const nextPreview = await ExamStudioClient.getExamPreview(examId, op);
-      applyServerState(saved, nextPreview);
+      op.assertCurrent();
+      setServerDraft(saved);
+      setTitle((current) => current === title ? saved.draft.title : current);
+      setInstructions((current) => current === instructions ? saved.draft.instructions : current);
+      setItems((current) => current === submitted.items ? saved.draft.items : current);
       setNotice(`Alterações salvas na revisão ${saved.revision}.`);
+      try {
+        const nextPreview = await ExamStudioClient.getExamPreview(examId, op);
+        op.assertCurrent();
+        setPreview(nextPreview);
+      } catch {
+        if (!op.signal.aborted) setPreview(null);
+      }
     } catch (cause) {
       if (op.signal.aborted) return;
       if (cause instanceof ExamStudioApiError && cause.code === "REVISION_CONFLICT") {
@@ -152,10 +163,8 @@ export function ExamEditorWorkspace({
     }
     setSaving(true);
     try {
-      const copy = await ExamStudioClient.duplicateExam(
-        examId,
-        { expectedRevision: serverDraft.revision, idempotencyKey: crypto.randomUUID() },
-        op,
+      const copy = await runIdempotentIntent(pendingIntents.current, `duplicate:${examId}:${serverDraft.revision}`, (idempotencyKey) =>
+        ExamStudioClient.duplicateExam(examId, { expectedRevision: serverDraft.revision, idempotencyKey }, op),
       );
       router.push(`/provas/studio/${copy.id}`);
     } catch (cause) {
@@ -216,6 +225,7 @@ export function ExamEditorWorkspace({
 
   const openPreviewTab = async () => {
     setActiveTab("preview");
+    setPreview(null);
     let op: ReturnType<typeof SessionOperationManager.start>;
     try {
       op = SessionOperationManager.start(ownerId);

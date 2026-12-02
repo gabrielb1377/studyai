@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Archive, Copy, FileText, FolderOpen, Plus, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import type { ExamSummary, Page } from "../contracts";
-import { ExamStudioClient } from "../ExamStudioClient";
+import { ExamStudioClient, runIdempotentIntent } from "../ExamStudioClient";
 import { describeExamStudioError, formatDateShort } from "../labels";
 
 export function ExamListWorkspace({ ownerId }: { ownerId: string }) {
@@ -26,6 +26,7 @@ export function ExamListWorkspace({ ownerId }: { ownerId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const pendingIntents = useRef(new Map<string, string>());
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -37,7 +38,8 @@ export function ExamListWorkspace({ ownerId }: { ownerId: string }) {
   const [archiveTarget, setArchiveTarget] = useState<ExamSummary | null>(null);
 
   useEffect(() => {
-    const op = SessionOperationManager.start(ownerId);
+    let op: ReturnType<typeof SessionOperationManager.start>;
+    try { op = SessionOperationManager.start(ownerId); } catch { return; }
     let active = true;
     setLoading(true);
     setError(null);
@@ -115,10 +117,8 @@ export function ExamListWorkspace({ ownerId }: { ownerId: string }) {
     setError(null);
     setNotice(null);
     try {
-      const copy = await ExamStudioClient.duplicateExam(
-        exam.id,
-        { expectedRevision: exam.revision, idempotencyKey: crypto.randomUUID() },
-        op,
+      const copy = await runIdempotentIntent(pendingIntents.current, `duplicate:${exam.id}:${exam.revision}`, (idempotencyKey) =>
+        ExamStudioClient.duplicateExam(exam.id, { expectedRevision: exam.revision, idempotencyKey }, op),
       );
       setNotice(`Cópia "${copy.draft.title}" criada (revisão ${copy.revision}).`);
       setArchived(false);

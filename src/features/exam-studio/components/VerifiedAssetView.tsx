@@ -18,11 +18,16 @@ export function VerifiedAssetView({
   useEffect(() => {
     let active = true;
     let objectUrl: string | undefined;
-    const op = SessionOperationManager.start(ownerId);
+    let op: ReturnType<typeof SessionOperationManager.start>;
+    try {
+      op = SessionOperationManager.start(ownerId);
+    } catch {
+      return;
+    }
     setState({ loading: true });
     void ExamStudioClient.fetchVerifiedAssetUrl(asset, op)
       .then((res) => {
-        if (!active) {
+        if (!active || op.signal.aborted) {
           if ("url" in res) URL.revokeObjectURL(res.url);
           return;
         }

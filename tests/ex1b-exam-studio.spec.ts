@@ -4,9 +4,15 @@ import { Pool } from "pg";
 import { testClientHeaders } from "./helpers/test-client-ip";
 
 const PASSWORD = "ExamStudio-fixture-2026!";
+test.skip(process.env.EX1B_PG_FIXTURE !== "1", "Requer runner EX-1 com PostgreSQL descartável.");
 
 async function seedAccount(label: string) {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: false });
+  const url = new URL(process.env.DATABASE_URL ?? "about:blank");
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || url.hostname !== "127.0.0.1" ||
+      !/^\/studyai_(ex1b_[a-z0-9_]+|mm2e_ci)$/.test(url.pathname)) {
+    throw new Error("Use um banco descartável em loopback para as fixtures do Exam Studio.");
+  }
+  const pool = new Pool({ connectionString: url.toString(), ssl: false });
   const id = `ex1b-${label.toLowerCase()}-${randomUUID().slice(0, 8)}`;
   const email = `${id}@example.com`;
   const salt = randomBytes(16);
@@ -39,11 +45,17 @@ test("EX-1B.1 e EX-1B.2: rotas, banco de questões, formatos, aprovação e pres
   await expect(page.getByRole("heading", { name: "Modo Semana de Prova" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Exam Studio" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Exam Studio" }).click();
+  await Promise.all([
+    page.waitForURL("**/provas/studio"),
+    page.getByRole("link", { name: "Exam Studio" }).click(),
+  ]);
   await expect(page.getByRole("heading", { name: "Provas do Exam Studio" })).toBeVisible();
 
   // Banco de questões: criar questão discursiva com rubrica e justificativa complementar
-  await page.getByRole("link", { name: "Banco de questões" }).click();
+  await Promise.all([
+    page.waitForURL("**/provas/studio/questoes"),
+    page.getByRole("link", { name: "Banco de questões" }).click(),
+  ]);
   await expect(page.getByRole("heading", { name: "Banco de questões" })).toBeVisible();
 
   await page.getByRole("button", { name: "Nova questão" }).click();
@@ -162,6 +174,34 @@ test("EX-1B.3 e EX-1B.4: editor visual, reordenação por teclado, conflito 409 
     await pageB.goto(examUrl);
     await expect(pageB.getByRole("alert").filter({ hasText: "Recurso não encontrado" })).toBeVisible();
     expect((await pageB.request.get(`/api/exam-studio/exams/${examId}`, { headers: { "x-studyai-session-user": userB.id } })).status()).toBe(404);
+
+    await page1.getByRole("tab", { name: "Autoria" }).click();
+    let releaseSave!: () => void;
+    const saveHeld = new Promise<void>((resolve) => { releaseSave = resolve; });
+    const examApi = `**/api/exam-studio/exams/${examId}`;
+    await page1.route(`${examApi}/preview`, (route) => route.abort());
+    await page1.route(examApi, async (route) => {
+      if (route.request().method() !== "PATCH") return route.continue();
+      const saved = await route.fetch();
+      await saveHeld;
+      await route.fulfill({ response: saved });
+    });
+    try {
+      const title = page1.getByLabel("Título da prova");
+      await title.fill("Revisão enviada");
+      const started = page1.waitForRequest((request) => request.method() === "PATCH" && request.url().endsWith(examId));
+      await page1.getByRole("button", { name: "Salvar" }).click();
+      await started;
+      await title.fill("Edição feita durante o salvamento");
+      releaseSave();
+      await expect(page1.getByText("Alterações salvas na revisão 5.")).toBeVisible();
+      await expect(title).toHaveValue("Edição feita durante o salvamento");
+      const persisted = await page2.request.get(`/api/exam-studio/exams/${examId}`, { headers: { "x-studyai-session-user": userA.id } });
+      expect(persisted.ok()).toBe(true);
+      expect(await persisted.json()).toMatchObject({ revision: 5, draft: { title: "Revisão enviada" } });
+    } finally {
+      releaseSave();
+    }
   } finally {
     await Promise.all([ctxA1.close(), ctxA2.close(), ctxB.close()]);
   }
@@ -179,6 +219,11 @@ test("EX-1B.5: isolamento A→B→A, responsividade 320..1280px, temas light/dar
   await page.getByLabel("Título da prova").fill("Prova Privada Alfa");
   await page.getByRole("button", { name: "Criar prova" }).click();
   await expect(page.getByRole("link", { name: "Prova Privada Alfa" })).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
   // Troca A -> B
   const csrf = (await page.context().cookies()).find((c) => c.name === "studyai_csrf")?.value ?? "";
@@ -204,14 +249,76 @@ test("EX-1B.5: isolamento A→B→A, responsividade 320..1280px, temas light/dar
 
   for (const item of checks) {
     await page.setViewportSize({ width: item.width, height: item.height });
-    await page.addInitScript((t) => localStorage.setItem("studyai-theme", t), item.theme);
+    await page.evaluate((t) => localStorage.setItem("studyai-theme", t), item.theme);
     await page.goto(item.route);
     await expect(page.getByRole("main")).toBeVisible();
+    await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${item.theme}\\b`));
+    if (item.route.endsWith("/questoes")) {
+      await expect(page.getByRole("heading", { name: "Nenhuma questão encontrada" })).toBeVisible();
+    } else {
+      await expect(page.getByRole("link", { name: "Prova Privada Alfa" })).toBeVisible();
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow, `Overflow em ${item.route} @ ${item.width}px (${item.theme})`).toBe(false);
     if (item.width === 360 || item.width === 1280) {
       await page.screenshot({ path: testInfo.outputPath(`ex1b-${item.width}-${item.theme}.png`) });
     }
   }
+  const cachedPaths = await page.evaluate(async () => {
+    const entries = await Promise.all((await caches.keys()).map(async (key) => (await caches.open(key)).keys()));
+    return entries.flat().map((entry) => new URL(entry.url).pathname);
+  });
+  expect(cachedPaths.some((path) => path.startsWith("/provas/studio") || path.startsWith("/api/exam-studio"))).toBe(false);
   expect(pageErrors).toEqual([]);
+});
+
+test("EX-1B descarta uma resposta de autoria concluída após a troca de sessão", async ({ page }) => {
+  const ownerA = await seedAccount("late-a");
+  const ownerB = await seedAccount("late-b");
+  await loginBrowser(page, ownerA.email);
+  const csrf = (await page.context().cookies()).find((cookie) => cookie.name === "studyai_csrf")?.value ?? "";
+  const endpoint = "/api/exam-studio/exams";
+  const created = await page.request.post(endpoint, {
+    headers: { "x-csrf-token": csrf, "x-studyai-session-user": ownerA.id },
+    data: { idempotencyKey: randomUUID(), draft: { title: "Rascunho atrasado da conta A", instructions: "", items: [] } },
+  });
+  expect(created.status()).toBe(201);
+
+  let ready!: () => void;
+  let release!: () => void;
+  let finished!: () => void;
+  const captured = new Promise<void>((resolve) => { ready = resolve; });
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const settled = new Promise<void>((resolve) => { finished = resolve; });
+  await page.route((url) => url.pathname === endpoint, async (route) => {
+    if (route.request().headers()["x-studyai-session-user"] !== ownerA.id) return route.continue();
+    const response = await route.fetch();
+    expect(await response.json()).toMatchObject({ items: [{ title: "Rascunho atrasado da conta A" }] });
+    ready();
+    await held;
+    try {
+      await route.fulfill({ response });
+    } finally {
+      finished();
+    }
+  });
+  try {
+    await page.goto("/provas/studio");
+    await captured;
+    expect((await page.request.post("/auth/logout", { headers: { "x-csrf-token": csrf } })).ok()).toBe(true);
+    await loginBrowser(page, ownerB.email);
+    const otherTab = await page.context().newPage();
+    try {
+      await otherTab.goto("/api/health/live");
+      await otherTab.evaluate(() => localStorage.setItem("studyai:session-change", crypto.randomUUID()));
+      await expect(page.getByText("Nenhuma prova criada")).toBeVisible();
+      release();
+      await settled;
+      await expect(page.getByText("Rascunho atrasado da conta A")).toHaveCount(0);
+    } finally {
+      await otherTab.close();
+    }
+  } finally {
+    release();
+  }
 });

@@ -68,7 +68,7 @@ export function ExamStudioShell({
           </Button>
         </section>
       ) : (
-        <div key={`${auth.session.user.id}:${scope.generation}`}>
+        <div key={`${auth.session.user.id}:${scope.generation}:${view}:${examId ?? ""}`}>
           {view === "exams" && <ExamListWorkspace ownerId={auth.session.user.id} />}
           {view === "questions" && <QuestionBankWorkspace ownerId={auth.session.user.id} />}
           {view === "editor" && examId && <ExamEditorWorkspace examId={examId} ownerId={auth.session.user.id} />}
