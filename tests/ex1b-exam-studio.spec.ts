@@ -58,7 +58,7 @@ test("EX-1B.1 e EX-1B.2: rotas, banco de questões, formatos, aprovação e pres
   ]);
   await expect(page.getByRole("heading", { name: "Banco de questões" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Nova questão" }).click();
+  await page.getByRole("button", { name: "Nova questão" }).first().click();
   await page.getByLabel("Formato").selectOption("essay");
   await page.getByLabel("Título").fill("Derivada por definição");
   await page.getByLabel("Disciplina").fill("Cálculo");
@@ -74,7 +74,7 @@ test("EX-1B.1 e EX-1B.2: rotas, banco de questões, formatos, aprovação e pres
   await expect(page.getByText("Aprovada", { exact: true })).toBeVisible();
 
   // Criar segunda questão (Verdadeiro ou falso)
-  await page.getByRole("button", { name: "Nova questão" }).click();
+  await page.getByRole("button", { name: "Nova questão" }).first().click();
   await page.getByLabel("Formato").selectOption("true_false");
   await page.getByLabel("Título").fill("Identidade trigonométrica");
   await page.getByLabel("Disciplina").fill("Matemática");
