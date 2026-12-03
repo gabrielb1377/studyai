@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, jsonBody, requireActiveSession, requireCsrf, requireSessionOwner } from "@/server/auth/http";
 import { quotaBlockedResponse, withAIQuota } from "@/server/ai/QuotaMiddleware";
+import { QuotaService } from "@/server/ai/QuotaService";
 import { rateLimitStrict } from "@/server/security/RateLimit";
 import { rateLimitRejection } from "@/server/security/RateLimitHttp";
 import { EX1D_LIMITS, type GradeAssistRequest } from "@/features/exam-studio/ai/contracts";
@@ -144,6 +145,7 @@ export async function POST(request: Request) {
           model,
           signal: request.signal,
           assertActive,
+          quotaAdapter: QuotaService,
           callProvider: defaultProviderCaller(aiRequest, "correction_evaluation"),
         });
 

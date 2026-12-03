@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { quotaBlockedResponse, withAIQuota } from "@/server/ai/QuotaMiddleware";
+import { QuotaService } from "@/server/ai/QuotaService";
 import { rateLimitStrict } from "@/server/security/RateLimit";
 import { rateLimitRejection } from "@/server/security/RateLimitHttp";
 import { EX1D_LIMITS, type ExamGenerationRequest } from "@/features/exam-studio/ai/contracts";
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
           model,
           signal: request.signal,
           assertActive,
+          quotaAdapter: QuotaService,
           callProvider: defaultProviderCaller(aiRequest, "question_generation"),
         });
 

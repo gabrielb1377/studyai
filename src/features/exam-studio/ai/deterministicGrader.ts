@@ -7,7 +7,7 @@
  * - Nunca usa detectores de IA como prova de fraude.
  */
 
-import type { QuestionInput, RubricCriterion } from "../authoring";
+import type { QuestionInput } from "../authoring";
 import type { QuestionKind } from "../contracts";
 import { splitUnitsEvenly } from "../labels";
 import {

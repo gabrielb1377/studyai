@@ -1,10 +1,7 @@
-import "server-only";
-
 import { createHash, randomUUID } from "node:crypto";
 import { AIError } from "@/features/ai/AIErrors";
 import type { AIProviderId, AIResponse, AIUsageSettlement } from "@/features/ai/AIProvider";
 import { AIResponseCache } from "@/features/ai/AIResponseCache";
-import { AIService } from "@/features/ai/AIService";
 import { TokenCounter } from "@/features/ai/TokenCounter";
 import {
   UNTRUSTED_MATERIAL_SECURITY_RULE,
@@ -36,7 +33,7 @@ import {
 } from "@/features/exam-studio/ai/deterministicGrader";
 import { parseQuestion } from "@/server/exam-studio/validation";
 import type { QuotaAwareAIRequest } from "@/server/ai/QuotaMiddleware";
-import { QuotaService, type QuotaStatus } from "@/server/ai/QuotaService";
+import type { QuotaStatus } from "@/server/ai/QuotaService";
 import type { SkillQuotaAdapter } from "@/features/ai/skills/SkillBudgetExecutor";
 
 const activeOpsByUser = new Map<string, number>();
@@ -247,7 +244,7 @@ export function parseAndValidateGeneratedBatch(
   repaired: boolean,
   cached: boolean,
 ): { ok: true; suggestedExamTitle?: string; suggestedInstructions?: string; candidates: GeneratedQuestionCandidate[]; warnings: string[] } | { ok: false; errors: string[] } {
-  const extracted = OutputValidator.extractJson(rawText);
+  const { jsonStr: extracted } = OutputValidator.extractJson(rawText);
   let parsed: unknown;
   try {
     parsed = JSON.parse(extracted);
@@ -376,7 +373,7 @@ async function runGovernedAttempt(options: {
 }): Promise<{ text: string; ledger: GenerationAttemptLedger; blockedQuota?: QuotaStatus }> {
   await options.assertActive();
 
-  const estimatedInput = TokenCounter.estimateText(options.systemPrompt) + TokenCounter.estimateText(options.message);
+  const estimatedInput = TokenCounter.estimate(options.systemPrompt) + TokenCounter.estimate(options.message);
   const reserveTokens = estimatedInput + options.maxOutputTokens;
   let reservationId: string | undefined;
 
@@ -430,7 +427,7 @@ async function runGovernedAttempt(options: {
       },
     });
     await options.assertActive();
-    const text = response.content.trim();
+    const text = response.text.trim();
     const chargedTokens = await reconcileOnce(
       capturedSettlement ?? {
         outcome: "completed",
@@ -470,10 +467,12 @@ export function defaultProviderCaller(
   category: "question_generation" | "correction_evaluation" = "question_generation",
 ): ProviderCallFn {
   return async ({ systemPrompt, message, maxOutputTokens, signal, reportSettlement }) => {
-    const estimatedInputTokens = TokenCounter.estimateText(systemPrompt) + TokenCounter.estimateText(message);
+    const { AIService } = await import("@/features/ai/AIService");
+    const estimatedInputTokens = TokenCounter.estimate(systemPrompt) + TokenCounter.estimate(message);
     return AIService.generate(
       {
-        history: [{ role: "system", content: systemPrompt }],
+        systemPrompt,
+        history: [],
         message,
         mode: ai.mode,
         provider: ai.provider,
@@ -485,6 +484,7 @@ export function defaultProviderCaller(
         emailVerified: ai.emailVerified,
         fallbackPolicy: ai.fallbackPolicy,
         fallbackConsent: ai.fallbackConsent,
+        skipResponseCache: true,
         task: {
           category,
           requiredCapabilities: ["structured_text"],
@@ -508,10 +508,10 @@ export async function executeExamGeneration(options: {
   signal?: AbortSignal;
   assertActive: () => Promise<void>;
   callProvider: ProviderCallFn;
-  quotaAdapter?: SkillQuotaAdapter;
+  quotaAdapter: SkillQuotaAdapter;
 }): Promise<{ ok: true; data: ExamGenerationResponse } | { ok: false; blockedQuota: QuotaStatus }> {
   const release = acquireUserSlot(options.userId);
-  const quotaAdapter = options.quotaAdapter ?? QuotaService;
+  const quotaAdapter = options.quotaAdapter;
   try {
     const slots = buildBatchSlots(options.request);
     if (slots.length === 0) {
@@ -536,9 +536,9 @@ export async function executeExamGeneration(options: {
     ]);
 
     if (!options.request.skipCache) {
-      const cachedRaw = AIResponseCache.get(cacheKey);
-      if (cachedRaw) {
-        const revalidated = parseAndValidateGeneratedBatch(cachedRaw, options.request, slots, false, true);
+      const cachedEntry = AIResponseCache.get(cacheKey);
+      if (cachedEntry) {
+        const revalidated = parseAndValidateGeneratedBatch(cachedEntry.text, options.request, slots, false, true);
         if (revalidated.ok) {
           await options.assertActive();
           return {
@@ -594,7 +594,7 @@ export async function executeExamGeneration(options: {
 
     const firstCheck = parseAndValidateGeneratedBatch(initial.text, options.request, slots, false, false);
     if (firstCheck.ok) {
-      AIResponseCache.set(cacheKey, initial.text, EX1D_LIMITS.cacheTtlMs);
+      AIResponseCache.set(cacheKey, { provider: options.provider as AIProviderId, model: options.model ?? "", text: initial.text });
       return {
         ok: true,
         data: {
@@ -650,7 +650,7 @@ export async function executeExamGeneration(options: {
       );
     }
 
-    AIResponseCache.set(cacheKey, repair.text, EX1D_LIMITS.cacheTtlMs);
+    AIResponseCache.set(cacheKey, { provider: options.provider as AIProviderId, model: options.model ?? "", text: repair.text });
     return {
       ok: true,
       data: {
@@ -698,7 +698,7 @@ function parseAssistedGradeJson(
 ): { ok: true; result: GradeAssistResult } | { ok: false; error: string } {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(OutputValidator.extractJson(rawText));
+    parsed = JSON.parse(OutputValidator.extractJson(rawText).jsonStr);
   } catch {
     return { ok: false, error: "JSON de correção assistida inválido." };
   }
@@ -777,7 +777,7 @@ export async function executeAssistedGrading(options: {
   signal?: AbortSignal;
   assertActive: () => Promise<void>;
   callProvider: ProviderCallFn;
-  quotaAdapter?: SkillQuotaAdapter;
+  quotaAdapter: SkillQuotaAdapter;
 }): Promise<{ ok: true; data: GradeAssistResult } | { ok: false; blockedQuota: QuotaStatus }> {
   // Validate question strictly with EX-1A parseQuestion
   const question = parseQuestion(options.request.question);
@@ -808,7 +808,7 @@ export async function executeAssistedGrading(options: {
   }
 
   const release = acquireUserSlot(options.userId);
-  const quotaAdapter = options.quotaAdapter ?? QuotaService;
+  const quotaAdapter = options.quotaAdapter;
   try {
     const rubric = rubricForQuestion(question);
     const answerText = [
@@ -834,10 +834,10 @@ export async function executeAssistedGrading(options: {
     ]);
 
     if (!options.request.skipCache) {
-      const cachedRaw = AIResponseCache.get(cacheKey);
-      if (cachedRaw) {
+      const cachedEntry = AIResponseCache.get(cacheKey);
+      if (cachedEntry) {
         const parsedCached = parseAssistedGradeJson(
-          cachedRaw,
+          cachedEntry.text,
           question,
           rubric,
           options.request.manualScoreUnits,
@@ -907,7 +907,7 @@ export async function executeAssistedGrading(options: {
       options.request.manualNote,
     );
     if (first.ok) {
-      AIResponseCache.set(cacheKey, initial.text, EX1D_LIMITS.cacheTtlMs);
+      AIResponseCache.set(cacheKey, { provider: options.provider as AIProviderId, model: options.model ?? "", text: initial.text });
       return {
         ok: true,
         data: {
@@ -952,7 +952,7 @@ export async function executeAssistedGrading(options: {
       throw new AIError(`Resposta de correção inválida após reparo: ${second.error}`, "PROVIDER_ERROR", 502);
     }
 
-    AIResponseCache.set(cacheKey, repair.text, EX1D_LIMITS.cacheTtlMs);
+    AIResponseCache.set(cacheKey, { provider: options.provider as AIProviderId, model: options.model ?? "", text: repair.text });
     return {
       ok: true,
       data: {

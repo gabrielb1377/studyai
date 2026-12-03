@@ -846,7 +846,11 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
                         size="xs"
                         variant="outline"
                         onClick={() => {
-                          setGradingTempId(gradingTempId === cand.tempId ? null : cand.tempId);
+                          const nextOpen = gradingTempId === cand.tempId ? null : cand.tempId;
+                          setGradingTempId(nextOpen);
+                          if (nextOpen && (cand.draft.kind === "single_choice" || cand.draft.kind === "multiple_choice")) {
+                            setSyntheticOption(cand.draft.fields.options[0]?.id ?? "a");
+                          }
                           setGradeResult(null);
                         }}
                       >

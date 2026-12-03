@@ -1,18 +1,15 @@
 # Handoff atual — StudyAI V1.3 (Integração)
 
-## Estado atual — Gate de integração EX-1A + EX-1B + EX-1C
+## Estado atual — EX-1D: Geração inteligente, correção assistida e revisão humana (homologação local)
 
-- **Draft PR #3 atualizado (sem merge)**: [PR #3](https://github.com/gabrielb1377/studyai/pull/3) (`v1.3-development` ← `integration/v1.3-ex1`) na worktree `D:/studyai-ex1-integration`. Base homologada: `22ea0d15f1e353fab94882244e69cb137b27d307` (V1.3 + MM-2, CI `46772206536` 6/6).
-- **EX-1C incorporado** sobre `7a6b138` (`5b6e2ce`, preservando todos os checkpoints `ccf5f7e..5b6e2ce`), seguido de hardening de integração:
-  - Descompressão anti-ZIP-bomb em streaming com limite real de bytes e razão (`fileSecurity.ts`), testada com fixture ZIP bomb comprimido.
-  - Prévia local em `ExamImportWorkspace.tsx` migrada para `next/image` (`unoptimized`) com allowlist estrita `isSafeLocalPreviewDataUrl` (`data:image/(png|jpeg|webp);base64,...`), eliminando o aviso `@next/next/no-img-element` sem carregamento externo.
-  - Fixtures reais no navegador adicionadas em `tests/ex1c-import-e2e.spec.ts` (PDF textual sintético via `pdf-lib`, DOCX com imagem embutida, CSV e rejeição de arquivo malformado).
-  - EX-1C conectado ao gate remoto `.github/workflows/ci.yml` (`postgres` job com `EX1A_PG_FIXTURE=1`, `EX1B_PG_FIXTURE=1`, `EX1C_PG_FIXTURE=1` sob role restrita `studyai_mm2e_app`, `retries=0`).
-- **Validação local em `D:/studyai-ex1-integration` (`retries=0`, PG18 descartável `54639` encerrado)**:
-  - Unitária/contratos (`ex1a-contracts`, `ex1b-unit-contracts`, `ex1c-import-unit`): **22/22 aprovados**.
-  - Chromium + PG18 + role restrita (`ex1a-api`, `ex1b-exam-studio`, `ex1c-import-e2e`): **9/9 aprovados**.
-  - `typecheck`, `lint` (**0 erros, 41 avisos preexistentes**), `build` e `git diff --check` verdes.
-- **Invariantes preservados**: 33 skills, 10 ferramentas, flags desligadas por padrão, `js_execution` indisponível, 41 tabelas no schema canônico, ambiente de demonstração `127.0.0.1:3013` / PG `54633` preservado, custo adicional R$ 0/mês. Próxima etapa após CI 6/6: EX-1D em worktree isolada `D:/studyai-ex1-ai`.
+- **Gate EX-1A/B/C homologado remotamente**: Draft [PR #3](https://github.com/gabrielb1377/studyai/pull/3) (`integration/v1.3-ex1`, SHA `901a3ae3da04b260fb1d7f09e13eccf7b20796ba`), [CI 47005261608](https://github.com/gabrielb1377/studyai/actions/runs/47005261608) **6/6 verde** (sem merge em `v1.3-development`).
+- **Worktree isolada EX-1D**: `D:/studyai-ex1-ai`, branch `feature/ex1d-exam-ai`, baseada em `901a3ae`. **Permanece estritamente local** (sem push, PR ou merge até revisão).
+- **Checkpoints locais EX-1D**:
+  - **EX-1D.1 (`234be71`)**: contratos em `src/features/exam-studio/ai/contracts.ts` e especificação em `docs/EX1D_AI_EXAM_CONTRACT.md` reutilizando os 10 formatos EX-1A e a governança existente (`withAIQuota`, `QuotaService`, `AIService`/`ProviderManager`, `AIResponseCache`, `UntrustedDataBoundary`, `OutputValidator`, `TokenCounter`, `SessionOperationManager`), preservando exatamente **33 skills**, **10 ferramentas** e flags desligadas por padrão.
+  - **EX-1D.2/3/5 (`3381c21`)**: correção determinística pura para os 8 formatos objetivos + modo manual sem IA + sugestões determinísticas de rubrica (`deterministicGrader.ts`), executor governado com reserva/reconciliação única por tentativa, reparo único com identidade própria (`${requestId}:repair`), cache isolado por conta+contexto, BYOK estrito, semáforo de concorrência (`<= 2`), proteção `<UNTRUSTED_MATERIAL_DATA>` (`ExamAIExecutor.ts`) e rotas `/api/exam-studio/ai/generate` e `/api/exam-studio/ai/grade-assist` (`ExamAIClient.ts`).
+  - **EX-1D.4/6 (`75a51e9`)**: interface `/provas/studio/gerar-ia` (`ExamAIGeneratorWorkspace.tsx`, `ExamStudioShell.tsx`) com configuração completa, estimativa de consumo pré-execução (não-cobrança), geração em lotes cancelável, revisão humana, comparação com fontes autorizadas, edição com `QuestionEditorForm`, testador de correção + comparação manual, fallback manual sem IA e persistência explícita somente como rascunho.
+  - **EX-1D.7**: `ex1a-contracts` + `ex1b-unit-contracts` + `ex1c-import-unit` + `ex1d-ai-unit` **26/26** (`retries=0`); `ex1d-ai-e2e` (Chromium + PG18 `54641` + role restrita `studyai_ex1a_app`, 360/768/1280px, light/dark/AMOLED, CSRF/IDOR, fallback manual, A→B→A) **2/2**; regressões `ex1a-api` + `ex1b-exam-studio` + `ex1c-import-e2e` **9/9**; `typecheck`, `lint` (**0 erros, 41 avisos preexistentes**), `build` e `git diff --check` verdes.
+- **Ambiente de demonstração preservado**: `http://127.0.0.1:3013` e PG18 `54633` intactos. Custo adicional R$ 0/mês. Próxima etapa após revisão: integração EX-1D e planejamento EX-1E (publicação definitiva e retenção de mídia).
 
 ## Histórico — EX-1A, fundação de autoria do Exam Studio
 
