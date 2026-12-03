@@ -111,7 +111,11 @@ export function useLab(options: { studyId?: string } = {}) {
     };
     setProjects((current) => current.map((project) => project.id === next.id ? next : project));
     const saved = await LabService.save(next);
-    setProjects((current) => current.map((project) => project.id === saved.id ? saved : project));
+    setProjects((current) =>
+      current.map((project) =>
+        project.id === saved.id && project.updatedAt <= saved.updatedAt ? saved : project,
+      ),
+    );
   }, [active]);
 
   const toggleStep = useCallback(async (stepId: string) => {
@@ -125,7 +129,11 @@ export function useLab(options: { studyId?: string } = {}) {
     };
     setProjects((current) => current.map((project) => project.id === next.id ? next : project));
     const saved = await LabService.save(next);
-    setProjects((current) => current.map((project) => project.id === saved.id ? saved : project));
+    setProjects((current) =>
+      current.map((project) =>
+        project.id === saved.id && project.updatedAt <= saved.updatedAt ? saved : project,
+      ),
+    );
   }, [active]);
 
   const run = useCallback(async () => {
