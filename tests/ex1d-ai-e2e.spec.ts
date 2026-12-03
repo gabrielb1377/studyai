@@ -67,6 +67,8 @@ test.describe("EX-1D.7 — Homologação Chromium + PostgreSQL descartável + ro
     await page.getByRole("button", { name: "Fonte", exact: true }).click();
     await page.getByLabel("Trecho da fonte 1").fill("A energia mecânica total em sistema conservativo permanece constante.");
 
+    await page.getByRole("checkbox", { name: /Tenho autorização para enviar estes trechos/ }).check();
+
     // Interceptar geração com resposta estruturada válida (zero chamada externa paga)
     const sampleChoice = {
       ...createDefaultQuestion("single_choice"),

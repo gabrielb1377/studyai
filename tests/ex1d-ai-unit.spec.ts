@@ -2,10 +2,8 @@ import { expect, test } from "@playwright/test";
 import type { QuestionInput } from "../src/features/exam-studio/authoring";
 import { questionKinds } from "../src/features/exam-studio/contracts";
 import { createDefaultQuestion } from "../src/features/exam-studio/labels";
-import { SkillRegistry } from "../src/features/ai/skills/SkillRegistry";
-import { ToolRegistry } from "../src/features/ai/tools/ToolRegistry";
-import { isSkillsEnabled } from "../src/features/ai/skills/config";
-import { isToolsEnabled } from "../src/features/ai/tools/config";
+import { isSkillsEnabled, SkillRegistry } from "../src/features/ai/skills";
+import { isToolsEnabled, ToolRegistry } from "../src/features/ai/tools";
 import {
   ESTIMATE_DISCLAIMER,
   RUBRIC_FIT_DISCLAIMER,
@@ -141,6 +139,23 @@ test.describe("EX-1D.7 — Contratos, 10 formatos, governança, segurança e cor
     expect(ToolRegistry.list().length).toBe(10);
     expect(isSkillsEnabled()).toBe(false);
     expect(isToolsEnabled()).toBe(false);
+  });
+
+  test("rejeita payloads malformados, lotes inválidos e trechos sem autorização", () => {
+    const req = makeBaseGenReq();
+    const source = { id: "src-1", title: "Fonte local", excerpt: "Texto sintético" };
+    for (const overrides of [
+      { discipline: {} },
+      { topics: [{ topic: 5, count: 1 }] },
+      { batchIndex: 9_999 },
+      { unitsPerQuestion: [100, 100_001] },
+      { requestId: "request:repair" },
+      { referenceSources: [source] },
+      { referenceSources: [source, source], referenceUseConfirmed: true },
+    ]) {
+      expect(validateExamGenerationRequest({ ...req, ...overrides }).ok).toBe(false);
+    }
+    expect(validateExamGenerationRequest({ ...req, referenceSources: [source], referenceUseConfirmed: true }).ok).toBe(true);
   });
 
   test("gera e valida todos os 10 formatos canônicos com distribuição por tema e pontuação inteira", async () => {

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { apiError, jsonBody, requireActiveSession, requireCsrf, requireSessionOwner } from "@/server/auth/http";
 import { quotaBlockedResponse, withAIQuota } from "@/server/ai/QuotaMiddleware";
-import { QuotaService } from "@/server/ai/QuotaService";
+import { examAIRequestId, runExamAIOperation } from "@/server/exam-studio/ai/ExamAIOperations";
 import { rateLimitStrict } from "@/server/security/RateLimit";
 import { rateLimitRejection } from "@/server/security/RateLimitHttp";
 import { EX1D_LIMITS, type GradeAssistRequest } from "@/features/exam-studio/ai/contracts";
@@ -24,6 +25,26 @@ function validateGradeRequest(raw: unknown): { ok: true; value: GradeAssistReque
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Questão fora do contrato EX-1A." };
   }
+  if (data.requestId !== undefined && !examAIRequestId(data.requestId)) {
+    return { ok: false, error: "Identificador de requisição inválido." };
+  }
+  const answer = data.answer ?? {};
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === "object" && !Array.isArray(value);
+  const isText = (value: unknown) => typeof value === "string";
+  const isOptional = (value: unknown, check: (value: unknown) => boolean) => value === undefined || check(value);
+  const isTextList = (value: unknown) => Array.isArray(value) && value.every(isText);
+  if (!isRecord(answer) ||
+      ![answer.selectedOptionId, answer.textAnswer, answer.unit, answer.codeText, answer.justificationText]
+        .every((value) => isOptional(value, isText)) ||
+      !isOptional(answer.selectedOptionIds, isTextList) || !isOptional(answer.order, isTextList) ||
+      !isOptional(answer.booleanValue, (value) => typeof value === "boolean") ||
+      !isOptional(answer.numericValue, (value) => typeof value === "number" && Number.isFinite(value)) ||
+      !isOptional(answer.blankAnswers, (value) => isRecord(value) && Object.values(value).every(isText)) ||
+      !isOptional(answer.pairs, (value) => Array.isArray(value) &&
+        value.every((pair) => isRecord(pair) && isText(pair.leftId) && isText(pair.rightId)))) {
+    return { ok: false, error: "Resposta de correção inválida." };
+  }
   const mode = data.mode ?? "auto";
   if (!["auto", "deterministic_only", "manual_only"].includes(mode)) {
     return { ok: false, error: "Modo de correção inválido." };
@@ -31,9 +52,9 @@ function validateGradeRequest(raw: unknown): { ok: true; value: GradeAssistReque
   return {
     ok: true,
     value: {
-      requestId: typeof data.requestId === "string" ? data.requestId.slice(0, 96) : undefined,
+      requestId: data.requestId,
       question: data.question,
-      answer: (data.answer && typeof data.answer === "object" ? data.answer : {}) as GradeAssistRequest["answer"],
+      answer: answer,
       mode,
       manualScoreUnits: typeof data.manualScoreUnits === "number" ? data.manualScoreUnits : undefined,
       manualNote: typeof data.manualNote === "string" ? data.manualNote.slice(0, 1200) : undefined,
@@ -116,6 +137,7 @@ export async function POST(request: Request) {
       message: "EX-1D assisted grading",
       maxBytes: 128 * 1024,
       routingPolicy: "smart",
+      mode: parsedReq.providerMode ?? "automatic",
       task: {
         category: "correction_evaluation",
         requiredCapabilities: ["structured_text"],
@@ -136,21 +158,24 @@ export async function POST(request: Request) {
         const provider = aiRequest.fallbackConsent?.provider ?? aiRequest.provider ?? aiRequest.routingDecision?.provider ?? "gemini";
         const model = aiRequest.fallbackConsent?.model ?? aiRequest.model ?? aiRequest.models?.[provider] ?? aiRequest.routingDecision?.model;
 
-        const outcome = await executeAssistedGrading({
+        const requestId = parsedReq.requestId ?? randomUUID();
+        const outcome = await runExamAIOperation(owner, "grade", requestId, aiRequest.fallbackConsent, request.signal, (signal, quotaAdapter) => executeAssistedGrading({
           userId: owner,
-          request: parsedReq,
+          request: { ...parsedReq, requestId },
           shared,
           credentialOrigin: aiRequest.credentialOrigin ?? (shared ? "shared" : "local"),
           provider,
           model,
-          signal: request.signal,
+          signal,
           assertActive,
-          quotaAdapter: QuotaService,
-          callProvider: defaultProviderCaller(aiRequest, "correction_evaluation"),
-        });
+          quotaAdapter,
+          callProvider: defaultProviderCaller({ ...aiRequest, requestId }, "correction_evaluation"),
+        }));
 
         if (!outcome.ok) {
-          return quotaBlockedResponse(outcome.blockedQuota);
+          const response = quotaBlockedResponse(outcome.blockedQuota);
+          response.headers.set("Cache-Control", "private, no-store");
+          return response;
         }
 
         return NextResponse.json(outcome.data, {

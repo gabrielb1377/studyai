@@ -418,14 +418,14 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
   });
 });
 
-test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollback e expiração mid-request)", () => {
+test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0006, rollback e expiração mid-request)", () => {
   const databaseUrl = process.env.DATABASE_URL;
   test.skip(
     !isDisposableLocalPostgres(databaseUrl),
     "Requer PostgreSQL local descartável (DATABASE_URL loopback + STUDYAI_ALLOW_LOCAL_DB_TESTS=1).",
   );
 
-  test("PG4-1: banco limpo, upgrade legado, 41 tabelas e rollback seguro", async () => {
+  test("PG4-1: banco limpo, upgrade legado, 42 tabelas e rollback seguro", async () => {
     const pg = testRequire("pg") as typeof import("pg");
     const adminPool = new pg.Pool({ connectionString: databaseUrl, max: 2, ssl: false });
     const freshDb = `studyai_l4_fresh_${Date.now()}`;
@@ -449,7 +449,10 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
     const rb0004 = readFileSync(path.join(process.cwd(), "migrations/0004_mm2e_feedback_reports.rollback.sql"), "utf8");
     const m0005 = readFileSync(path.join(process.cwd(), "migrations/0005_ex1a_exam_studio.sql"), "utf8");
     const rb0005 = readFileSync(path.join(process.cwd(), "migrations/0005_ex1a_exam_studio.rollback.sql"), "utf8");
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(m0005.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
+    const m0006 = readFileSync(path.join(process.cwd(), "migrations/0006_ex1d_ai_operations.sql"), "utf8");
+    const rb0006 = readFileSync(path.join(process.cwd(), "migrations/0006_ex1d_ai_operations.rollback.sql"), "utf8");
+    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0005.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
+    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(m0006.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
 
     await adminPool.query(`CREATE DATABASE ${freshDb}`);
     await adminPool.query(`CREATE DATABASE ${legacyDb}`);
@@ -464,9 +467,9 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
       const freshTables = await freshPool.query<{ tablename: string }>(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
       );
-      expect(freshTables.rows.length).toBe(41);
+      expect(freshTables.rows.length).toBe(42);
       expect(freshTables.rows.map(({ tablename }) => tablename)).toEqual(expect.arrayContaining([
-        "exam_studio_questions", "exam_studio_question_versions", "exam_studio_exams", "exam_studio_exam_versions",
+        "exam_studio_questions", "exam_studio_question_versions", "exam_studio_exams", "exam_studio_exam_versions", "exam_studio_ai_operations",
       ]));
       const rlsRow = await freshPool.query<{ relrowsecurity: boolean }>(
         "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.exam_attempts'::regclass",
@@ -483,6 +486,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
 
       // 2) Banco legado pré-0001 (31 tabelas: sem exam_attempts, sem 0002, sem 0003, sem 0004)
       await legacyPool.query(schemaSql);
+      await legacyPool.query(rb0006);
       await legacyPool.query(rb0005);
       await legacyPool.query(rb0004);
       await legacyPool.query(rb0003);
@@ -505,14 +509,14 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
         "INSERT INTO usage_quotas (user_id, date, minute_bucket, requests_count, tokens_count) VALUES ('u-leg', CURRENT_DATE, 0, 12, 4500)",
       );
 
-      // Aplicar novamente a sequência 0001–0005 para verificar idempotência.
-      for (const sql of [m0001, m0002, m0003, m0004, m0005, m0001, m0002, m0003, m0004, m0005]) {
+      // Aplicar novamente a sequência 0001–0006 para verificar idempotência.
+      for (const sql of [m0001, m0002, m0003, m0004, m0005, m0006, m0001, m0002, m0003, m0004, m0005, m0006]) {
         await legacyPool.query(sql);
       }
       const legacyAfter = await legacyPool.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
       );
-      expect(Number(legacyAfter.rows[0].count)).toBe(41);
+      expect(Number(legacyAfter.rows[0].count)).toBe(42);
 
       // Validar restrições da migration 0004 (categoria, título curto e auto-duplicação)
       await expect(
@@ -532,6 +536,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
       ).rejects.toThrow();
 
       // Upgrade de banco anterior à 0004 via schema.sql preserva dados.
+      await legacyPool.query(rb0006);
       await legacyPool.query(rb0005);
       await legacyPool.query(rb0004);
       const pre0004Count = await legacyPool.query<{ count: string }>(
@@ -542,8 +547,9 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
       const upgradedCount = await legacyPool.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
       );
-      expect(Number(upgradedCount.rows[0].count)).toBe(41);
+      expect(Number(upgradedCount.rows[0].count)).toBe(42);
 
+      await legacyPool.query(rb0006);
       await legacyPool.query(rb0005);
       await legacyPool.query(
         "INSERT INTO feedback_reports (id, owner_id, category, title, payload) VALUES ('11111111-1111-4111-8111-111111111114', 'u-leg', 'bug', 'Preservar relato anterior', '{}'::jsonb)",
@@ -564,6 +570,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
       expect(rtAfter.rowCount).toBe(1);
 
       // Ensaio de rollback em ordem inversa, preservando dados base.
+      await legacyPool.query(rb0006);
       await legacyPool.query(rb0005);
       await legacyPool.query(rb0004);
       await legacyPool.query(rb0003);
@@ -580,10 +587,11 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0005, rollba
       await legacyPool.query(m0003);
       await legacyPool.query(m0004);
       await legacyPool.query(m0005);
+      await legacyPool.query(m0006);
       const finalCount = await legacyPool.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
       );
-      expect(Number(finalCount.rows[0].count)).toBe(41);
+      expect(Number(finalCount.rows[0].count)).toBe(42);
     } finally {
       await freshPool.end().catch(() => undefined);
       await legacyPool.end().catch(() => undefined);

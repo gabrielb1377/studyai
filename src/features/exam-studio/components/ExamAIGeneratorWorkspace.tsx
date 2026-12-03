@@ -57,6 +57,7 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
   const [totalUnits, setTotalUnits] = useState(200);
   const [includeJustifications, setIncludeJustifications] = useState(false);
   const [includeRubrics, setIncludeRubrics] = useState(true);
+  const [referenceUseConfirmed, setReferenceUseConfirmed] = useState(false);
   const [referenceSources, setReferenceSources] = useState<AuthorizedReferenceSource[]>([]);
   const [examTitle, setExamTitle] = useState("");
 
@@ -215,6 +216,7 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
             totalUnits: Math.max(totalCount, Math.round(totalUnits)),
             includeJustifications,
             includeRubrics,
+            referenceUseConfirmed,
             referenceSources: referenceSources.filter((s) => s.excerpt.trim()),
             examTitle: examTitle.trim() || undefined,
             batchIndex: b,
@@ -277,7 +279,7 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
     try {
       const res = await ExamAIClient.generate(
         {
-          requestId: `${operationId}_regen_${cand.tempId}_${Date.now()}`,
+          requestId: crypto.randomUUID(),
           scope: "single_question",
           discipline: discipline.trim() || cand.draft.discipline,
           topics: [{ topic: cand.topic, count: 1 }],
@@ -290,6 +292,7 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
           totalUnits: cand.maxUnits,
           includeJustifications,
           includeRubrics,
+          referenceUseConfirmed,
           referenceSources: referenceSources.filter((s) => s.excerpt.trim()),
           regenerateTopic: cand.topic,
           regenerateKind: cand.draft.kind,
@@ -670,7 +673,7 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium">Materiais de referência autorizados ({referenceSources.length})</span>
+              <span className="text-xs font-medium">Trechos colados ({referenceSources.length})</span>
               <Button
                 type="button"
                 size="xs"
@@ -679,7 +682,7 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
                 onClick={() =>
                   setReferenceSources((prev) => [
                     ...prev,
-                    { id: `src-${prev.length + 1}`, title: `Fonte ${prev.length + 1}`, excerpt: "" },
+                    { id: crypto.randomUUID(), title: `Fonte ${prev.length + 1}`, excerpt: "" },
                   ])
                 }
               >
@@ -687,6 +690,12 @@ export function ExamAIGeneratorWorkspace({ ownerId }: { ownerId: string }) {
                 Fonte
               </Button>
             </div>
+            {referenceSources.length > 0 && (
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={referenceUseConfirmed} onChange={(event) => setReferenceUseConfirmed(event.target.checked)} />
+                Tenho autorização para enviar estes trechos ao provedor de IA selecionado.
+              </label>
+            )}
             {referenceSources.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 Nenhuma fonte anexada. A IA será instruída a não inventar citações nem alegar fidelidade a materiais ausentes.

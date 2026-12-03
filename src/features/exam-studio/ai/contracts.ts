@@ -85,6 +85,7 @@ export type ExamGenerationRequest = {
   includeJustifications: boolean;
   includeRubrics: boolean;
   referenceSources: AuthorizedReferenceSource[];
+  referenceUseConfirmed?: boolean;
   examTitle?: string;
   /** Índices do lote atual (geração em lotes limitados e recuperáveis). */
   batchIndex?: number;

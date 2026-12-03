@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { quotaBlockedResponse, withAIQuota } from "@/server/ai/QuotaMiddleware";
-import { QuotaService } from "@/server/ai/QuotaService";
+import { runExamAIOperation } from "@/server/exam-studio/ai/ExamAIOperations";
 import { rateLimitStrict } from "@/server/security/RateLimit";
 import { rateLimitRejection } from "@/server/security/RateLimitHttp";
 import { EX1D_LIMITS, type ExamGenerationRequest } from "@/features/exam-studio/ai/contracts";
@@ -51,21 +51,24 @@ export async function POST(request: Request) {
         const provider = aiRequest.fallbackConsent?.provider ?? aiRequest.provider ?? aiRequest.routingDecision?.provider ?? "gemini";
         const model = aiRequest.fallbackConsent?.model ?? aiRequest.model ?? aiRequest.models?.[provider] ?? aiRequest.routingDecision?.model;
 
-        const outcome = await executeExamGeneration({
+        const generation = validatedReq;
+        const outcome = await runExamAIOperation(owner, "generate", generation.requestId, aiRequest.fallbackConsent, request.signal, (signal, quotaAdapter) => executeExamGeneration({
           userId: owner,
-          request: validatedReq,
+          request: generation,
           shared,
           credentialOrigin: aiRequest.credentialOrigin ?? (shared ? "shared" : "local"),
           provider,
           model,
-          signal: request.signal,
+          signal,
           assertActive,
-          quotaAdapter: QuotaService,
-          callProvider: defaultProviderCaller(aiRequest, "question_generation"),
-        });
+          quotaAdapter,
+          callProvider: defaultProviderCaller({ ...aiRequest, requestId: generation.requestId }, "question_generation"),
+        }));
 
         if (!outcome.ok) {
-          return quotaBlockedResponse(outcome.blockedQuota);
+          const response = quotaBlockedResponse(outcome.blockedQuota);
+          response.headers.set("Cache-Control", "private, no-store");
+          return response;
         }
 
         return NextResponse.json(outcome.data, {

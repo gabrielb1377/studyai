@@ -76,7 +76,9 @@ export function validateExamGenerationRequest(raw: unknown): { ok: true; value: 
     return { ok: false, error: "Payload de geração inválido." };
   }
   const data = raw as Partial<ExamGenerationRequest>;
-  const discipline = sanitizeInlineLabel(data.discipline, 120);
+  const label = (value: unknown, max: number) =>
+    typeof value === "string" ? sanitizeInlineLabel(value, max) : undefined;
+  const discipline = label(data.discipline, 120);
   if (!discipline) return { ok: false, error: "Informe a disciplina." };
   if (!data.scope || !(generationScopes as readonly string[]).includes(data.scope)) {
     return { ok: false, error: "Escopo de geração inválido." };
@@ -96,23 +98,27 @@ export function validateExamGenerationRequest(raw: unknown): { ok: true; value: 
   if (!Array.isArray(data.topics) || data.topics.length === 0 || data.topics.length > EX1D_LIMITS.maxTopics) {
     return { ok: false, error: `Informe entre 1 e ${EX1D_LIMITS.maxTopics} temas.` };
   }
-  const topics = data.topics
-    .map((t) => ({ topic: sanitizeInlineLabel(t?.topic, 120) ?? "", count: Math.round(Number(t?.count ?? 0)) }))
-    .filter((t) => t.topic.length > 0 && t.count >= 1);
-  if (topics.length === 0) return { ok: false, error: "Cada tema deve ter nome e quantidade >= 1." };
-
+  const topics = data.topics.map((t) => ({ topic: label(t?.topic, 120) ?? "", count: t?.count }));
+  if (topics.some((t) => !t.topic || !Number.isInteger(t.count) || t.count < 1)) {
+    return { ok: false, error: "Cada tema deve ter nome e quantidade inteira positiva." };
+  }
   const topicSum = topics.reduce((acc, t) => acc + t.count, 0);
-  const totalCount = Math.round(Number(data.totalCount ?? topicSum));
-  if (totalCount < 1 || totalCount > EX1D_LIMITS.maxTotalQuestions) {
-    return { ok: false, error: `Quantidade total deve estar entre 1 e ${EX1D_LIMITS.maxTotalQuestions}.` };
+  const totalCount = data.totalCount ?? topicSum;
+  if (!Number.isInteger(totalCount) || totalCount < 1 || totalCount > EX1D_LIMITS.maxTotalQuestions || topicSum !== totalCount) {
+    return { ok: false, error: "Quantidade total ou distribuição por tema inválida." };
   }
-  if (topicSum !== totalCount && !data.regenerateTopic) {
-    return { ok: false, error: "A soma das quantidades por tema deve corresponder à quantidade total." };
-  }
-
-  const totalUnits = Math.round(Number(data.totalUnits ?? totalCount * 100));
+  const totalUnits = data.totalUnits ?? totalCount * 100;
   if (!Number.isInteger(totalUnits) || totalUnits < totalCount || totalUnits > 100_000 * totalCount) {
     return { ok: false, error: "Pontuação total em unidades inteiras inválida." };
+  }
+  if (data.unitsPerQuestion !== undefined &&
+      (!Array.isArray(data.unitsPerQuestion) || data.unitsPerQuestion.length !== totalCount ||
+        data.unitsPerQuestion.some((units) => !Number.isInteger(units) || units < 1 || units > 100_000) ||
+        data.unitsPerQuestion.reduce((sum, units) => sum + units, 0) !== totalUnits)) {
+    return { ok: false, error: "A pontuação por questão deve corresponder ao total." };
+  }
+  if (data.requestId !== undefined && (typeof data.requestId !== "string" || !/^[A-Za-z0-9_-]{1,96}$/.test(data.requestId))) {
+    return { ok: false, error: "Identificador de requisição inválido." };
   }
 
   const rawSources = Array.isArray(data.referenceSources) ? data.referenceSources : [];
@@ -123,23 +129,37 @@ export function validateExamGenerationRequest(raw: unknown): { ok: true; value: 
   const referenceSources: AuthorizedReferenceSource[] = [];
   for (let i = 0; i < rawSources.length; i += 1) {
     const s = rawSources[i];
-    const title = sanitizeInlineLabel(s?.title, 160) ?? `Fonte ${i + 1}`;
+    const title = label(s?.title, 160) ?? `Fonte ${i + 1}`;
     const excerpt = typeof s?.excerpt === "string" ? s.excerpt.trim().slice(0, EX1D_LIMITS.maxReferenceCharsPerSource) : "";
     if (!excerpt) continue;
     totalRefChars += excerpt.length;
     if (totalRefChars > EX1D_LIMITS.maxTotalReferenceChars) {
       return { ok: false, error: `Materiais de referência excedem o limite total de ${EX1D_LIMITS.maxTotalReferenceChars} caracteres.` };
     }
-    referenceSources.push({ id: sanitizeInlineLabel(s?.id, 64) ?? `src-${i + 1}`, title, excerpt });
+    referenceSources.push({ id: label(s?.id, 64) ?? `src-${i + 1}`, title, excerpt });
   }
 
-  const batchSize = Math.max(1, Math.min(EX1D_LIMITS.maxBatchSize, Math.round(Number(data.batchSize ?? EX1D_LIMITS.maxBatchSize))));
-  const batchIndex = Math.max(0, Math.round(Number(data.batchIndex ?? 0)));
+  if (referenceSources.length > 0 && data.referenceUseConfirmed !== true) {
+    return { ok: false, error: "Confirme a autorização para enviar os trechos ao provedor de IA." };
+  }
+  if (new Set(referenceSources.map(({ id }) => id)).size !== referenceSources.length) {
+    return { ok: false, error: "Identificadores de fontes duplicados." };
+  }
+  const batchSize = data.batchSize ?? EX1D_LIMITS.maxBatchSize;
+  const batchIndex = data.batchIndex ?? 0;
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > EX1D_LIMITS.maxBatchSize ||
+      !Number.isInteger(batchIndex) || batchIndex < 0 || batchIndex * batchSize >= totalCount) {
+    return { ok: false, error: "Lote de questões inválido." };
+  }
+  if (data.regenerateMaxUnits !== undefined &&
+      (!Number.isInteger(data.regenerateMaxUnits) || data.regenerateMaxUnits < 1 || data.regenerateMaxUnits > 100_000)) {
+    return { ok: false, error: "Pontuação da questão inválida." };
+  }
 
   return {
     ok: true,
     value: {
-      requestId: sanitizeInlineLabel(data.requestId, 96) ?? randomUUID(),
+      requestId: data.requestId ?? randomUUID(),
       scope: data.scope,
       discipline,
       topics,
@@ -152,16 +172,16 @@ export function validateExamGenerationRequest(raw: unknown): { ok: true; value: 
         : undefined,
       style: data.style,
       totalUnits,
-      unitsPerQuestion: Array.isArray(data.unitsPerQuestion) ? data.unitsPerQuestion.map((n) => Math.round(Number(n))) : undefined,
+      unitsPerQuestion: data.unitsPerQuestion,
       includeJustifications: Boolean(data.includeJustifications),
       includeRubrics: Boolean(data.includeRubrics),
       referenceSources,
-      examTitle: sanitizeInlineLabel(data.examTitle, 140),
+      examTitle: label(data.examTitle, 140),
       batchIndex,
       batchSize,
-      regenerateTopic: sanitizeInlineLabel(data.regenerateTopic, 120),
+      regenerateTopic: label(data.regenerateTopic, 120),
       regenerateKind: data.regenerateKind && (questionKinds as readonly string[]).includes(data.regenerateKind) ? data.regenerateKind : undefined,
-      regenerateMaxUnits: data.regenerateMaxUnits ? Math.round(Number(data.regenerateMaxUnits)) : undefined,
+      regenerateMaxUnits: data.regenerateMaxUnits,
       mode: data.mode,
       provider: data.provider,
       model: data.model,
@@ -281,6 +301,11 @@ export function parseAndValidateGeneratedBatch(
       continue;
     }
 
+    if (typeof item?.topic !== "string" || sanitizeInlineLabel(item.topic, 120) !== slot.topic) {
+      errors.push(`Questão ${i + 1}: tema esperado "${slot.topic}".`);
+      continue;
+    }
+
     // Enforce canonical provenance.kind = "ai" and expected discipline/maxUnits before strict EX-1A parseQuestion
     const candidateObj = {
       ...(rawQuestion as Record<string, unknown>),
@@ -371,6 +396,7 @@ async function runGovernedAttempt(options: {
   assertActive: () => Promise<void>;
   callProvider: ProviderCallFn;
 }): Promise<{ text: string; ledger: GenerationAttemptLedger; blockedQuota?: QuotaStatus }> {
+  options.signal?.throwIfAborted();
   await options.assertActive();
 
   const estimatedInput = TokenCounter.estimate(options.systemPrompt) + TokenCounter.estimate(options.message);
@@ -415,7 +441,11 @@ async function runGovernedAttempt(options: {
     return rec.chargedTokens;
   };
 
+  let providerStarted = false;
   try {
+    options.signal?.throwIfAborted();
+    await options.assertActive();
+    providerStarted = true;
     const response = await options.callProvider({
       systemPrompt: options.systemPrompt,
       message: options.message,
@@ -426,7 +456,6 @@ async function runGovernedAttempt(options: {
         capturedSettlement = s;
       },
     });
-    await options.assertActive();
     const text = response.text.trim();
     const chargedTokens = await reconcileOnce(
       capturedSettlement ?? {
@@ -438,6 +467,11 @@ async function runGovernedAttempt(options: {
         usage: response.usage,
       },
     );
+    options.signal?.throwIfAborted();
+    await options.assertActive();
+    if (Buffer.byteLength(text, "utf8") > options.maxOutputTokens * 16) {
+      throw new AIError("A resposta excedeu o limite de saída.", "PROVIDER_ERROR", 502);
+    }
     return {
       text,
       ledger: {
@@ -451,12 +485,12 @@ async function runGovernedAttempt(options: {
     };
   } catch (error) {
     const aborted = Boolean(options.signal?.aborted) || (error instanceof DOMException && error.name === "AbortError");
-    await reconcileOnce({
+    await reconcileOnce(capturedSettlement ?? {
       outcome: aborted ? "cancelled" : "failed",
       provider: options.provider as AIProviderId,
       model: options.model,
       emittedOutput: false,
-      providerContacted: !aborted,
+      providerContacted: providerStarted,
     }).catch(() => undefined);
     throw error;
   }
@@ -466,7 +500,8 @@ export function defaultProviderCaller(
   ai: QuotaAwareAIRequest,
   category: "question_generation" | "correction_evaluation" = "question_generation",
 ): ProviderCallFn {
-  return async ({ systemPrompt, message, maxOutputTokens, signal, reportSettlement }) => {
+  return async ({ systemPrompt, message, maxOutputTokens, signal, reportSettlement, attempt }) => {
+    const repair = attempt === "repair";
     const { AIService } = await import("@/features/ai/AIService");
     const estimatedInputTokens = TokenCounter.estimate(systemPrompt) + TokenCounter.estimate(message);
     return AIService.generate(
@@ -475,15 +510,18 @@ export function defaultProviderCaller(
         history: [],
         message,
         mode: ai.mode,
-        provider: ai.provider,
-        model: ai.model,
+        provider: (repair ? ai.fallbackConsent?.provider : undefined) ?? ai.provider,
+        model: (repair ? ai.fallbackConsent?.model : undefined) ?? ai.model,
         models: ai.models,
         apiKeys: ai.apiKeys,
         strictByok: ai.strictByok,
         credentialOrigin: ai.credentialOrigin,
         emailVerified: ai.emailVerified,
-        fallbackPolicy: ai.fallbackPolicy,
-        fallbackConsent: ai.fallbackConsent,
+        fallbackPolicy: repair ? undefined : ai.fallbackPolicy,
+        fallbackConsent: repair ? undefined : ai.fallbackConsent,
+        requestId: repair ? `${ai.requestId}:repair` : ai.requestId,
+        requestOwner: ai.requestOwner,
+        maxOutputTokens,
         skipResponseCache: true,
         task: {
           category,

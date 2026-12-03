@@ -174,6 +174,7 @@ export async function withAIQuota(
   prepared?: {
     history: QuotaAwareAIRequest["history"];
     message: string;
+    mode?: QuotaAwareAIRequest["mode"];
     task?: AITaskDescription;
     routingPolicy?: "smart";
     maxBytes?: number;
