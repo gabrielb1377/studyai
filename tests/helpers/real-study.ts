@@ -26,7 +26,8 @@ export async function createRealStudy(page: Page, content?: string) {
   await page.getByRole("textbox", { name: "Matéria", exact: true }).fill("Algoritmos");
   await page.getByRole("textbox", { name: "Tema", exact: true }).fill("Estruturas de dados");
   await expect(page.getByRole("dialog").getByRole("status")).toHaveText("Alterações salvas automaticamente");
-  await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).first().click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   const materials = await readIndexedDBStore<{ studyId?: string }>(page, "documents");
   const studyId = materials[0]?.studyId;

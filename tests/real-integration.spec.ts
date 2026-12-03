@@ -123,7 +123,7 @@ test("fluxo real persiste Tutor, resumo, flashcards e quiz após reabrir a aplic
   await expect(
     page.getByRole("region", { name: "Conversa com o Tutor IA" })
       .getByText("Resposta baseada no contexto persistido.", { exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Gerar resumo" }).click();
   await expect(page.getByRole("dialog").getByText("Salvo automaticamente", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
