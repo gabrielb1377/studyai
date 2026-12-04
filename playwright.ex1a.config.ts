@@ -19,6 +19,7 @@ if (withBrowser) specs.push("ex1b-exam-studio.spec.ts");
 if (withImport) specs.push("ex1c-import-e2e.spec.ts");
 if (process.env.EX1D_PG_FIXTURE === "1") specs.push("ex1d-ai-e2e.spec.ts", "ex1d-ai-pg.spec.ts");
 if (process.env.EX1E_PG_FIXTURE === "1") specs.push("ex1e-publish-pg.spec.ts", "ex1e-publish-e2e.spec.ts");
+if (process.env.EX2A_PG_FIXTURE === "1") specs.push("ex2a-applications-pg.spec.ts", "ex2a-applications-e2e.spec.ts");
 
 export default defineConfig({
   testDir: "./tests",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -550,15 +551,22 @@ export function ExamPublishWorkspace({
                         {v.releaseNotes ? ` · "${v.releaseNotes}"` : ""}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={active ? "default" : "outline"}
-                      aria-pressed={active}
-                      onClick={() => setSelectedVersionId(v.id)}
-                    >
-                      {active ? "Selecionada" : "Inspecionar / Exportar"}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/provas/studio/aplicacoes?examId=${encodeURIComponent(examId)}&versionId=${encodeURIComponent(v.id)}`}>
+                          Criar aplicação
+                        </Link>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={active ? "default" : "outline"}
+                        aria-pressed={active}
+                        onClick={() => setSelectedVersionId(v.id)}
+                      >
+                        {active ? "Selecionada" : "Inspecionar / Exportar"}
+                      </Button>
+                    </div>
                   </li>
                 );
               })}
