@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, GripVertical, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { Archive, ArrowDown, ArrowLeft, ArrowUp, Copy, Eye, GripVertical, Pencil, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +18,7 @@ import type { QuestionSummary } from "../authoring";
 import { ExamStudioApiError, ExamStudioClient, runIdempotentIntent } from "../ExamStudioClient";
 import { describeExamStudioError, difficultyLabels, formatDateShort, formatUnits, questionKindLabels } from "../labels";
 import { ExamParticipantPreview } from "./ExamParticipantPreview";
+import { ExamPublishWorkspace } from "./ExamPublishWorkspace";
 import { QuestionBankWorkspace } from "./QuestionBankWorkspace";
 
 export function ExamEditorWorkspace({
@@ -41,7 +42,7 @@ export function ExamEditorWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [liveMove, setLiveMove] = useState("");
-  const [activeTab, setActiveTab] = useState<"edit" | "preview">("edit");
+  const [activeTab, setActiveTab] = useState<"edit" | "preview" | "publish">("edit");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [conflictServer, setConflictServer] = useState<ExamDraft | null>(null);
@@ -324,8 +325,15 @@ export function ExamEditorWorkspace({
         </div>
       )}
 
-      <Tabs value={activeTab} onValueChange={(v) => { if (v === "preview") void openPreviewTab(); else setActiveTab("edit"); }}>
-        <TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          if (v === "preview") void openPreviewTab();
+          else if (v === "publish") setActiveTab("publish");
+          else setActiveTab("edit");
+        }}
+      >
+        <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="edit">
             <Pencil className="mr-1.5 size-3.5" aria-hidden="true" />
             Autoria
@@ -333,6 +341,10 @@ export function ExamEditorWorkspace({
           <TabsTrigger value="preview">
             <Eye className="mr-1.5 size-3.5" aria-hidden="true" />
             Prévia do participante
+          </TabsTrigger>
+          <TabsTrigger value="publish">
+            <ShieldCheck className="mr-1.5 size-3.5" aria-hidden="true" />
+            Publicação e versões
           </TabsTrigger>
         </TabsList>
 
@@ -453,9 +465,13 @@ export function ExamEditorWorkspace({
             </ol>
           )}
 
-          <p role="note" className="rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
-            Publicação definitiva e retenção de anexos publicados pertencem ao EX-1E (indisponível nesta etapa).
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
+            <span>Pronto para congelar uma versão imutável, proteger anexos publicados e exportar?</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => setActiveTab("publish")}>
+              <ShieldCheck className="mr-1.5 size-3.5" aria-hidden="true" />
+              Abrir Publicação e versões
+            </Button>
+          </div>
         </TabsContent>
 
         <TabsContent value="preview" className="pt-2">
@@ -464,6 +480,17 @@ export function ExamEditorWorkspace({
           ) : (
             <p className="text-sm text-muted-foreground">Salve ou recarregue a prova para visualizar a prévia.</p>
           )}
+        </TabsContent>
+
+        <TabsContent value="publish" className="pt-2">
+          <ExamPublishWorkspace
+            examId={examId}
+            ownerId={ownerId}
+            dirty={dirty}
+            onPublished={(published) => {
+              setNotice(`Versão ${published.versionNumber} publicada de forma imutável.`);
+            }}
+          />
         </TabsContent>
       </Tabs>
 

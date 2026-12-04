@@ -6,6 +6,10 @@ import type {
   ExamStudioErrorCode, ExamSummary, ListInput, Page, QuestionApproval, RevisionInput, SaveExam,
 } from "./contracts";
 import type { QuestionDraft, QuestionInput, QuestionSummary, QuestionVersion, SaveQuestion } from "./authoring";
+import type {
+  ExamExportFormat, ExamExportMode, ExamPublicationReadiness, ExamVersionDiff,
+  PublishedExamVersionDetail, PublishedExamVersionSummary, PublishExamRequest,
+} from "./publish/contracts";
 
 export class ExamStudioApiError extends Error {
   constructor(
@@ -123,6 +127,61 @@ export const ExamStudioClient = {
 
   getExamPreview: (id: string, operation: SessionOperation) =>
     apiRequest<ExamPreview>(`/api/exam-studio/exams/${encodeURIComponent(id)}/preview`, { operation }),
+
+  getPublishReadiness: (id: string, operation: SessionOperation) =>
+    apiRequest<ExamPublicationReadiness>(`/api/exam-studio/exams/${encodeURIComponent(id)}/publish`, { operation }),
+
+  publishExam: (id: string, payload: PublishExamRequest, operation: SessionOperation) =>
+    apiRequest<PublishedExamVersionDetail>(`/api/exam-studio/exams/${encodeURIComponent(id)}/publish`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+      operation,
+    }),
+
+  listExamVersions: (id: string, operation: SessionOperation) =>
+    apiRequest<{ items: PublishedExamVersionSummary[] }>(`/api/exam-studio/exams/${encodeURIComponent(id)}/versions`, { operation }),
+
+  getExamVersion: (id: string, versionId: string, operation: SessionOperation, compareTo?: string) => {
+    const qs = compareTo ? `?compareTo=${encodeURIComponent(compareTo)}` : "";
+    return apiRequest<{ version: PublishedExamVersionDetail; diff?: ExamVersionDiff }>(
+      `/api/exam-studio/exams/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}${qs}`,
+      { operation },
+    );
+  },
+
+  async downloadExamVersionExport(
+    id: string,
+    versionId: string,
+    format: ExamExportFormat,
+    mode: ExamExportMode,
+    operation: SessionOperation,
+  ): Promise<{ blob: Blob; fileName: string; contentType: string }> {
+    operation.assertCurrent();
+    const response = await fetch(
+      `/api/exam-studio/exams/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/export?format=${encodeURIComponent(format)}&mode=${encodeURIComponent(mode)}`,
+      {
+        cache: "no-store",
+        signal: operation.signal,
+        headers: { "x-studyai-session-user": operation.userId },
+      },
+    );
+    operation.assertCurrent();
+    if (!response.ok) {
+      const data = (await response.json().catch(() => ({}))) as Partial<ExamStudioErrorBody> & { error?: string };
+      const code = (response.status === 429 ? "RATE_LIMITED" : data.error ?? "UNKNOWN") as ExamStudioApiError["code"];
+      throw new ExamStudioApiError(response.status, code, data.field, data.currentRevision);
+    }
+    const blob = await response.blob();
+    operation.assertCurrent();
+    const disposition = response.headers.get("content-disposition") ?? "";
+    const match = /filename="([^"]+)"/.exec(disposition);
+    const fileName = match?.[1] ?? `prova-v${versionId.slice(0, 8)}.${format}`;
+    return {
+      blob,
+      fileName,
+      contentType: response.headers.get("content-type") ?? "application/octet-stream",
+    };
+  },
 
   listQuestions: (input: ListInput, operation: SessionOperation) =>
     apiRequest<Page<QuestionSummary>>(`/api/exam-studio/questions${listQuery(input)}`, { operation }),
