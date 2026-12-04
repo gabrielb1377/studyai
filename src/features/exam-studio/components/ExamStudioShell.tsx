@@ -1,8 +1,9 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BookOpen, FileText, Sparkles, Upload } from "lucide-react";
+import { ArrowLeft, BookOpen, ClipboardList, FileText, Sparkles, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/page-heading";
 import { useAuth } from "@/features/account/AuthProvider";
@@ -13,6 +14,8 @@ import { QuestionBankWorkspace } from "./QuestionBankWorkspace";
 import { ExamEditorWorkspace } from "./ExamEditorWorkspace";
 import { ExamImportWorkspace } from "./ExamImportWorkspace";
 import { ExamAIGeneratorWorkspace } from "./ExamAIGeneratorWorkspace";
+import { ExamApplicationsWorkspace } from "./ExamApplicationsWorkspace";
+import { ExamApplicationDetailWorkspace } from "./ExamApplicationDetailWorkspace";
 
 export function ExamStudioShell({
   title,
@@ -20,12 +23,14 @@ export function ExamStudioShell({
   action,
   view,
   examId,
+  applicationId,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
-  view: "exams" | "questions" | "editor" | "import" | "ai";
+  view: "exams" | "questions" | "editor" | "import" | "ai" | "applications" | "application-detail";
   examId?: string;
+  applicationId?: string;
 }) {
   const pathname = usePathname();
   const auth = useAuth();
@@ -61,6 +66,16 @@ export function ExamStudioShell({
               Gerar com IA
             </Link>
           </Button>
+          <Button
+            asChild
+            size="sm"
+            variant={pathname.startsWith("/provas/studio/aplicacoes") ? "default" : "ghost"}
+          >
+            <Link href="/provas/studio/aplicacoes">
+              <ClipboardList className="mr-1.5 size-4" aria-hidden="true" />
+              Aplicações
+            </Link>
+          </Button>
         </div>
         <Button asChild size="sm" variant="outline">
           <Link href="/provas">
@@ -75,19 +90,27 @@ export function ExamStudioShell({
       ) : !auth.session || scope.userId !== auth.session.user.id ? (
         <section className="space-y-3 rounded-xl border bg-card p-5">
           <p className="text-sm text-muted-foreground">
-            Entre na sua conta para criar provas, gerenciar o banco de questões e visualizar prévias do Exam Studio.
+            Entre na sua conta para criar provas, gerenciar o banco de questões, abrir aplicações e visualizar prévias do Exam Studio.
           </p>
           <Button asChild size="sm">
             <Link href="/conta">Abrir Conta</Link>
           </Button>
         </section>
       ) : (
-        <div key={`${auth.session.user.id}:${scope.generation}:${view}:${examId ?? ""}`}>
+        <div key={`${auth.session.user.id}:${scope.generation}:${view}:${examId ?? ""}:${applicationId ?? ""}`}>
           {view === "exams" && <ExamListWorkspace ownerId={auth.session.user.id} />}
           {view === "questions" && <QuestionBankWorkspace ownerId={auth.session.user.id} />}
           {view === "editor" && examId && <ExamEditorWorkspace examId={examId} ownerId={auth.session.user.id} />}
           {view === "import" && <ExamImportWorkspace ownerId={auth.session.user.id} />}
           {view === "ai" && <ExamAIGeneratorWorkspace ownerId={auth.session.user.id} />}
+          {view === "applications" && (
+            <Suspense fallback={<p role="status" className="py-4 text-sm text-muted-foreground">Carregando aplicações…</p>}>
+              <ExamApplicationsWorkspace ownerId={auth.session.user.id} />
+            </Suspense>
+          )}
+          {view === "application-detail" && applicationId && (
+            <ExamApplicationDetailWorkspace applicationId={applicationId} ownerId={auth.session.user.id} />
+          )}
         </div>
       )}
     </div>

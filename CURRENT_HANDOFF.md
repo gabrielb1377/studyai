@@ -1,3 +1,11 @@
+## EX-2A — integração em validação
+
+- Base `3df615e69f6e7b34d151bb612081d964ec8831d4`, worktree `D:/studyai-ex2`, branch `feature/ex2a-application-foundation`. A implementação recuperada inclui contratos, aplicações, convites, participantes, interface e migration 0008.
+- A conta que recebe convite privado deve ter o e-mail verificado. Operações idempotentes usam bloqueios transacionais para chamadas concorrentes. O teste de interface verifica a tabela desktop visível.
+- Antes da última alteração de segurança, o gate local registrou 39 testes de contratos/migrations e 16 testes integrados de EX-1A–E e EX-2A, com PostgreSQL 18 descartável e Chromium, sem retries. O teste negativo reproduziu ingresso indevido por e-mail não verificado e passou após a correção. Após a correção, os dois testes EX-2A voltaram a passar. Typecheck, lint (zero erros, 41 avisos) e build passaram. CI remota pendente neste registro.
+- A migration 0008 integra schema e readiness. O ensaio descartável verificou 46 tabelas, upgrade, reaplicação, rollback e preservação de dados. A demonstração usa portas 3013 e 54633 e permanece separada.
+- A EX-2A deve ser revisada por Draft PR antes de qualquer merge. A execução de tentativas pertence à EX-2B.
+
 # Handoff atual — StudyAI V1.3 (Integração)
 
 ## Estado atual — EX-1D: Geração inteligente, correção assistida e revisão humana (homologação local)
