@@ -21,7 +21,15 @@ import {
   evaluatePublicationChecklist,
   type DiffSnapshot,
 } from "@/features/exam-studio/publish/diff";
-import { exportPublishedExam } from "@/features/exam-studio/publish/exporter";
+import {
+  analyzeExportLimitations,
+  EMBEDDABLE_IMAGE_MIMES,
+  exportPublishedExam,
+  MAX_EMBEDDED_IMAGE_BYTES,
+  MAX_TOTAL_EMBEDDED_IMAGE_BYTES,
+  type ResolvedExportAsset,
+} from "@/features/exam-studio/publish/exporter";
+import { CloudDatabase } from "@/server/cloud/CloudDatabase";
 import { query, transaction } from "@/server/database/Postgres";
 import { secureHash } from "@/server/security/Crypto";
 import { ExamStudioError, projectQuestion } from "./validation";
@@ -122,6 +130,7 @@ async function resolveMediaStatuses(
   owner: string,
   items: ExamInput["items"],
   questionsById: Map<string, QuestionInput>,
+  lockFiles = false,
 ): Promise<RetainedAssetStatus[]> {
   const collected: Array<AssetRef & { questionVersionId: string; questionTitle: string }> = [];
   const seen = new Set<string>();
@@ -140,7 +149,7 @@ async function resolveMediaStatuses(
   const fileIds = [...new Set(collected.map((a) => a.fileId))];
   const [filesRes, retainedRes] = await Promise.all([
     client.query<FileRow>(
-      "SELECT id, mime_type, hash FROM files WHERE user_id = $1 AND id = ANY($2::text[])",
+      `SELECT id, mime_type, hash FROM files WHERE user_id = $1 AND id = ANY($2::text[])${lockFiles ? " FOR SHARE" : ""}`,
       [owner, fileIds],
     ),
     client.query<{ file_id: string }>(
@@ -169,9 +178,31 @@ async function resolveMediaStatuses(
       ...asset,
       available,
       retainedByPublishedVersion: retainedSet.has(asset.fileId),
+      ...(file ? { mimeType: file.mime_type } : {}),
       ...(issue ? { issue } : {}),
     };
   });
+}
+
+function collectQuestionTexts(items: ExamInput["items"], questionsById: Map<string, QuestionInput>): string[] {
+  const texts: string[] = [];
+  for (const item of items) {
+    const q = questionsById.get(item.questionVersionId);
+    if (!q) continue;
+    texts.push(q.title, q.prompt);
+    if (q.correction.justification?.prompt) texts.push(q.correction.justification.prompt);
+    for (const a of q.assets) texts.push(a.alternative);
+    if ("options" in q.fields) q.fields.options.forEach((o) => texts.push(o.text));
+    if ("left" in q.fields) {
+      q.fields.left.forEach((l) => texts.push(l.text));
+      q.fields.right.forEach((r) => texts.push(r.text));
+    }
+    if ("entries" in q.fields) q.fields.entries.forEach((e) => texts.push(e.text));
+    if ("blanks" in q.fields) q.fields.blanks.forEach((b) => texts.push(b.text));
+    if ("unit" in q.fields && q.fields.unit) texts.push(q.fields.unit);
+    if ("hint" in q.fields && q.fields.hint) texts.push(q.fields.hint);
+  }
+  return texts;
 }
 
 function buildDiffSnapshot(
@@ -242,11 +273,18 @@ async function toDetail(
       ...(includeAuthorData ? { authorQuestion: q } : {}),
     };
   });
+  const exportWarnings = analyzeExportLimitations({
+    title: row.payload.title,
+    instructions: row.payload.instructions,
+    texts: collectQuestionTexts(row.payload.items, questionsById),
+    mediaAssets,
+  });
   return {
     ...toSummary(row, fallbackNumber),
     instructions: row.payload.instructions,
     items,
     mediaAssets,
+    exportWarnings,
   };
 }
 
@@ -281,6 +319,13 @@ export const ExamPublishStore = {
     const targetSnapshot = buildDiffSnapshot(`Rascunho atual (rev. ${exam.revision})`, exam.draft, questionsById);
     const diffFromLatest = computeExamVersionDiff(baseSnapshot, targetSnapshot);
 
+    const exportWarnings = analyzeExportLimitations({
+      title: exam.draft.title,
+      instructions: exam.draft.instructions,
+      texts: collectQuestionTexts(exam.draft.items, questionsById),
+      mediaAssets,
+    });
+
     return {
       examId: exam.id,
       revision: exam.revision,
@@ -292,6 +337,7 @@ export const ExamPublishStore = {
       totalUnits: exam.draft.items.reduce((sum, item) => sum + item.maxUnits, 0),
       questionCount: exam.draft.items.length,
       mediaAssets,
+      exportWarnings,
       latestVersionId: latestSummary?.id ?? null,
       latestVersionNumber: latestSummary?.versionNumber ?? 0,
       alreadyPublishedCurrentRevision,
@@ -395,7 +441,8 @@ export const ExamPublishStore = {
         ...(latestRow?.payload.items.map((item) => item.questionVersionId) ?? []),
       ];
       const questionsById = await loadQuestionVersions(client, owner, allQuestionIds);
-      const mediaAssets = await resolveMediaStatuses(client, owner, exam.draft.items, questionsById);
+      // Bloqueia linhas de `files` em FOR SHARE na transação para serializar contra DELETE/PUT concorrente.
+      const mediaAssets = await resolveMediaStatuses(client, owner, exam.draft.items, questionsById, true);
 
       const checklist = evaluatePublicationChecklist({
         archived: exam.archived,
@@ -501,6 +548,31 @@ export const ExamPublishStore = {
     const versionNumber = rows.length - index;
     // Em modo student, nunca carrega authorQuestion na projeção do exportador.
     const detail = await toDetail({ query }, owner, row, versionNumber, mode === "answer_key");
-    return exportPublishedExam(detail, format, mode);
+    const resolvedAssets = new Map<string, ResolvedExportAsset>();
+    if (format === "pdf" || format === "html") {
+      let totalLoadedBytes = 0;
+      for (const asset of detail.mediaAssets) {
+        if (!asset.available || asset.kind !== "image") continue;
+        if (!asset.mimeType || !EMBEDDABLE_IMAGE_MIMES.has(asset.mimeType.toLowerCase())) continue;
+        const key = `${asset.fileId}:${asset.hash}`;
+        if (resolvedAssets.has(key)) continue;
+        try {
+          const file = await CloudDatabase.file(owner, asset.fileId);
+          if (!file || file.hash !== asset.hash || !EMBEDDABLE_IMAGE_MIMES.has(file.mimeType.toLowerCase())) continue;
+          if (file.content.byteLength > MAX_EMBEDDED_IMAGE_BYTES) continue;
+          if (totalLoadedBytes + file.content.byteLength > MAX_TOTAL_EMBEDDED_IMAGE_BYTES) continue;
+          totalLoadedBytes += file.content.byteLength;
+          resolvedAssets.set(key, {
+            fileId: file.id,
+            hash: file.hash,
+            mimeType: file.mimeType,
+            bytes: new Uint8Array(file.content),
+          });
+        } catch {
+          // Falha de leitura do armazenamento não interrompe a exportação; gera aviso explícito no documento.
+        }
+      }
+    }
+    return exportPublishedExam(detail, format, mode, resolvedAssets);
   },
 };

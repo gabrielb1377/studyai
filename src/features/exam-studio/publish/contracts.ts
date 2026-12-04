@@ -16,7 +16,15 @@ export type RetainedAssetStatus = AssetRef & {
   questionTitle: string;
   available: boolean;
   retainedByPublishedVersion: boolean;
+  mimeType?: string;
   issue?: string;
+};
+
+export type ExportLimitationWarning = {
+  code: "MEDIA_NOT_EMBEDDABLE_IN_PDF" | "MEDIA_UNAVAILABLE" | "UNSUPPORTED_PDF_GLYPHS";
+  message: string;
+  fileId?: string;
+  kind?: AssetRef["kind"];
 };
 
 export type ExamChangeSummary = {
@@ -89,6 +97,7 @@ export type PublishedExamVersionDetail = PublishedExamVersionSummary & {
   instructions: string;
   items: PublishedExamItemSnapshot[];
   mediaAssets: RetainedAssetStatus[];
+  exportWarnings?: ExportLimitationWarning[];
 };
 
 export type ExamPublicationReadiness = {
@@ -102,6 +111,7 @@ export type ExamPublicationReadiness = {
   totalUnits: number;
   questionCount: number;
   mediaAssets: RetainedAssetStatus[];
+  exportWarnings?: ExportLimitationWarning[];
   latestVersionId: ExamStudioId | null;
   latestVersionNumber: number;
   alreadyPublishedCurrentRevision: boolean;

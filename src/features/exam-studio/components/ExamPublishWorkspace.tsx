@@ -346,6 +346,20 @@ export function ExamPublishWorkspace({
             </ul>
           </div>
         )}
+
+        {(readiness.exportWarnings?.length ?? 0) > 0 && (
+          <div role="note" className="space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+            <p className="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+              Limitações de exportação detectadas ({readiness.exportWarnings!.length})
+            </p>
+            <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
+              {readiness.exportWarnings!.map((w, idx) => (
+                <li key={`${w.code}:${w.fileId ?? idx}`}>{w.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       {/* 2. Comparação de versões */}
@@ -588,6 +602,20 @@ export function ExamPublishWorkspace({
                     </Button>
                   </div>
                 </div>
+
+                {(selectedDetail.exportWarnings?.length ?? 0) > 0 && (
+                  <div role="note" aria-label="Limitações conhecidas de exportação" className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                    <p className="flex items-center gap-1.5 font-semibold">
+                      <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                      Avisos antes da exportação ({selectedDetail.exportWarnings!.length})
+                    </p>
+                    <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
+                      {selectedDetail.exportWarnings!.map((w, idx) => (
+                        <li key={`${w.code}:${w.fileId ?? idx}`}>{w.message}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {/* Prévia estruturada antes do download */}
                 <div

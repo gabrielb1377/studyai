@@ -119,14 +119,18 @@ export function versionExportEndpoint(
       rawFormat as ExamExportFormat,
       rawMode as ExamExportMode,
     );
+    const headers: Record<string, string> = {
+      "Content-Type": file.contentType,
+      "Content-Disposition": `attachment; filename="${file.fileName}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (rawFormat === "html") {
+      headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
+    }
     return new Response(Uint8Array.from(file.body).buffer, {
       status: 200,
-      headers: {
-        "Content-Type": file.contentType,
-        "Content-Disposition": `attachment; filename="${file.fileName}"`,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+      headers,
     });
   });
 }

@@ -959,6 +959,23 @@ export const CloudDatabase = {
           });
         });
       }
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "23503" &&
+        "message" in error &&
+        typeof error.message === "string" &&
+        error.message.includes("retained by a published exam version")
+      ) {
+        throw new Response(
+          JSON.stringify({
+            code: "FILE_RETAINED_BY_PUBLISHED_EXAM",
+            error: "Este arquivo está vinculado a uma versão publicada de prova e não pode ser substituído.",
+          }),
+          { status: 409, headers: { "content-type": "application/json" } },
+        );
+      }
       throw error;
     }
 
@@ -984,18 +1001,37 @@ export const CloudDatabase = {
   },
   async deleteFile(userId:string,id:string){
     if(!hasPostgres()){memory.files.delete(`${userId}:${id}`);return;}
-    const retained=await query<{exists:boolean}>("SELECT EXISTS (SELECT 1 FROM exam_studio_published_assets WHERE owner_id=$1 AND file_id=$2) AS exists",[userId,id]);
-    if(retained.rows[0]?.exists){
-      throw new Response(
-        JSON.stringify({
-          code:"FILE_RETAINED_BY_PUBLISHED_EXAM",
-          error:"Este arquivo está vinculado a uma versão publicada de prova e não pode ser removido.",
-        }),
-        {status:409,headers:{"content-type":"application/json"}},
-      );
+    let storageKey:string|null|undefined;
+    try{
+      storageKey=await transaction(async(client)=>{
+        const locked=await client.query<{storage_key:string|null}>("SELECT storage_key FROM files WHERE user_id=$1 AND id=$2 FOR UPDATE",[userId,id]);
+        if(!locked.rows[0])return undefined;
+        const retained=await client.query<{exists:boolean}>("SELECT EXISTS (SELECT 1 FROM exam_studio_published_assets WHERE owner_id=$1 AND file_id=$2) AS exists",[userId,id]);
+        if(retained.rows[0]?.exists){
+          throw new Response(
+            JSON.stringify({
+              code:"FILE_RETAINED_BY_PUBLISHED_EXAM",
+              error:"Este arquivo está vinculado a uma versão publicada de prova e não pode ser removido.",
+            }),
+            {status:409,headers:{"content-type":"application/json"}},
+          );
+        }
+        const result=await client.query<{storage_key:string|null}>("DELETE FROM files WHERE user_id=$1 AND id=$2 RETURNING storage_key",[userId,id]);
+        return result.rows[0]?.storage_key;
+      });
+    }catch(error){
+      if(error instanceof Response)throw error;
+      if(error&&typeof error==="object"&&"code" in error&&error.code==="23503"&&"message" in error&&typeof error.message==="string"&&error.message.includes("retained by a published exam version")){
+        throw new Response(
+          JSON.stringify({
+            code:"FILE_RETAINED_BY_PUBLISHED_EXAM",
+            error:"Este arquivo está vinculado a uma versão publicada de prova e não pode ser removido.",
+          }),
+          {status:409,headers:{"content-type":"application/json"}},
+        );
+      }
+      throw error;
     }
-    const result=await query<{storage_key:string|null}>("DELETE FROM files WHERE user_id=$1 AND id=$2 RETURNING storage_key",[userId,id]);
-    const storageKey=result.rows[0]?.storage_key;
     if(storageKey)await ObjectStorage.delete(storageKey);
   },
   async saveApiKey(userId: string, provider: string, encryptedKey: string, keyHint: string) {
