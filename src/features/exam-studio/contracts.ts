@@ -87,7 +87,7 @@ export type ListInput = {
 export type Page<T> = { items: T[]; page: number; limit: number; hasMore: boolean };
 export type ExamStudioErrorCode =
   | "INVALID_INPUT" | "NOT_FOUND" | "REVISION_CONFLICT" | "IDEMPOTENCY_CONFLICT"
-  | "INVALID_REFERENCE" | "ARCHIVED" | "EXAM_STUDIO_UNAVAILABLE";
+  | "INVALID_REFERENCE" | "ARCHIVED" | "EXAM_STUDIO_UNAVAILABLE" | "PUBLISH_BLOCKED";
 export type ExamStudioErrorBody = {
   error: ExamStudioErrorCode;
   field?: string;

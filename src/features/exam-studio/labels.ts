@@ -62,6 +62,8 @@ export function describeExamStudioError(error: unknown): string {
         return "Este recurso está arquivado e não aceita alterações.";
       case "EXAM_STUDIO_UNAVAILABLE":
         return "O Exam Studio exige banco de dados PostgreSQL configurado e disponível.";
+      case "PUBLISH_BLOCKED":
+        return "A publicação foi bloqueada por itens obrigatórios pendentes no checklist.";
       case "INVALID_INPUT":
         return error.field ? `Campo inválido: ${error.field}.` : "Verifique os campos obrigatórios antes de salvar.";
       case "PAYLOAD_TOO_LARGE":

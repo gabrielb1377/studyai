@@ -861,12 +861,28 @@ export const CloudDatabase = {
         "UPDATE storage_reservations SET status='expired', updated_at=NOW() WHERE user_id=$1 AND kind='files' AND status='reserved' AND expires_at <= NOW()",
         [userId],
       );
-      const existingRes = await client.query<{ size_bytes: string; storage_key: string | null }>(
-        "SELECT size_bytes::text, storage_key FROM files WHERE user_id=$1 AND id=$2",
+      const existingRes = await client.query<{ size_bytes: string; storage_key: string | null; hash: string; mime_type: string }>(
+        "SELECT size_bytes::text, storage_key, hash, mime_type FROM files WHERE user_id=$1 AND id=$2",
         [userId, id],
       );
-      const existingSize = Number(existingRes.rows[0]?.size_bytes ?? 0);
-      const prevKey = existingRes.rows[0]?.storage_key ?? undefined;
+      const existingRow = existingRes.rows[0];
+      if (existingRow && (existingRow.hash !== hash || existingRow.mime_type !== mimeType)) {
+        const retainedRes = await client.query<{ exists: boolean }>(
+          "SELECT EXISTS (SELECT 1 FROM exam_studio_published_assets WHERE owner_id=$1 AND file_id=$2) AS exists",
+          [userId, id],
+        );
+        if (retainedRes.rows[0]?.exists) {
+          throw new Response(
+            JSON.stringify({
+              code: "FILE_RETAINED_BY_PUBLISHED_EXAM",
+              error: "Este arquivo está vinculado a uma versão publicada de prova e não pode ser substituído.",
+            }),
+            { status: 409, headers: { "content-type": "application/json" } },
+          );
+        }
+      }
+      const existingSize = Number(existingRow?.size_bytes ?? 0);
+      const prevKey = existingRow?.storage_key ?? undefined;
 
       const [sumFiles, sumPending] = await Promise.all([
         client.query<{ total: string }>("SELECT COALESCE(SUM(size_bytes), 0)::text AS total FROM files WHERE user_id=$1", [userId]),
@@ -968,6 +984,16 @@ export const CloudDatabase = {
   },
   async deleteFile(userId:string,id:string){
     if(!hasPostgres()){memory.files.delete(`${userId}:${id}`);return;}
+    const retained=await query<{exists:boolean}>("SELECT EXISTS (SELECT 1 FROM exam_studio_published_assets WHERE owner_id=$1 AND file_id=$2) AS exists",[userId,id]);
+    if(retained.rows[0]?.exists){
+      throw new Response(
+        JSON.stringify({
+          code:"FILE_RETAINED_BY_PUBLISHED_EXAM",
+          error:"Este arquivo está vinculado a uma versão publicada de prova e não pode ser removido.",
+        }),
+        {status:409,headers:{"content-type":"application/json"}},
+      );
+    }
     const result=await query<{storage_key:string|null}>("DELETE FROM files WHERE user_id=$1 AND id=$2 RETURNING storage_key",[userId,id]);
     const storageKey=result.rows[0]?.storage_key;
     if(storageKey)await ObjectStorage.delete(storageKey);
