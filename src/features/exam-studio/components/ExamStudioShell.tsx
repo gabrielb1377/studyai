@@ -1,0 +1,95 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowLeft, BookOpen, FileText, Sparkles, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageHeading } from "@/components/page-heading";
+import { useAuth } from "@/features/account/AuthProvider";
+import { SessionOperationManager } from "@/features/account/SessionOperationManager";
+
+import { ExamListWorkspace } from "./ExamListWorkspace";
+import { QuestionBankWorkspace } from "./QuestionBankWorkspace";
+import { ExamEditorWorkspace } from "./ExamEditorWorkspace";
+import { ExamImportWorkspace } from "./ExamImportWorkspace";
+import { ExamAIGeneratorWorkspace } from "./ExamAIGeneratorWorkspace";
+
+export function ExamStudioShell({
+  title,
+  description,
+  action,
+  view,
+  examId,
+}: {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+  view: "exams" | "questions" | "editor" | "import" | "ai";
+  examId?: string;
+}) {
+  const pathname = usePathname();
+  const auth = useAuth();
+  const scope = SessionOperationManager.current();
+
+  return (
+    <div className="space-y-5">
+      <PageHeading eyebrow="Exam Studio" title={title} description={description} action={action} />
+
+      <nav aria-label="Navegação do Exam Studio" className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant={pathname === "/provas/studio" ? "default" : "ghost"}>
+            <Link href="/provas/studio">
+              <FileText className="mr-1.5 size-4" aria-hidden="true" />
+              Provas
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant={pathname === "/provas/studio/questoes" ? "default" : "ghost"}>
+            <Link href="/provas/studio/questoes">
+              <BookOpen className="mr-1.5 size-4" aria-hidden="true" />
+              Banco de questões
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant={pathname === "/provas/studio/importar" ? "default" : "ghost"}>
+            <Link href="/provas/studio/importar">
+              <Upload className="mr-1.5 size-4" aria-hidden="true" />
+              Importar
+            </Link>
+          </Button>
+          <Button asChild size="sm" variant={pathname === "/provas/studio/gerar-ia" ? "default" : "ghost"}>
+            <Link href="/provas/studio/gerar-ia">
+              <Sparkles className="mr-1.5 size-4" aria-hidden="true" />
+              Gerar com IA
+            </Link>
+          </Button>
+        </div>
+        <Button asChild size="sm" variant="outline">
+          <Link href="/provas">
+            <ArrowLeft className="mr-1.5 size-4" aria-hidden="true" />
+            Semana de Prova
+          </Link>
+        </Button>
+      </nav>
+
+      {auth.isLoading || scope.suspended ? (
+        <p role="status" className="py-6 text-sm text-muted-foreground">Preparando sua sessão…</p>
+      ) : !auth.session || scope.userId !== auth.session.user.id ? (
+        <section className="space-y-3 rounded-xl border bg-card p-5">
+          <p className="text-sm text-muted-foreground">
+            Entre na sua conta para criar provas, gerenciar o banco de questões e visualizar prévias do Exam Studio.
+          </p>
+          <Button asChild size="sm">
+            <Link href="/conta">Abrir Conta</Link>
+          </Button>
+        </section>
+      ) : (
+        <div key={`${auth.session.user.id}:${scope.generation}:${view}:${examId ?? ""}`}>
+          {view === "exams" && <ExamListWorkspace ownerId={auth.session.user.id} />}
+          {view === "questions" && <QuestionBankWorkspace ownerId={auth.session.user.id} />}
+          {view === "editor" && examId && <ExamEditorWorkspace examId={examId} ownerId={auth.session.user.id} />}
+          {view === "import" && <ExamImportWorkspace ownerId={auth.session.user.id} />}
+          {view === "ai" && <ExamAIGeneratorWorkspace ownerId={auth.session.user.id} />}
+        </div>
+      )}
+    </div>
+  );
+}

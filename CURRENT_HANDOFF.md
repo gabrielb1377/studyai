@@ -1,6 +1,27 @@
 # Handoff atual — StudyAI V1.3 (Integração)
 
-## Estado atual — Encerramento definitivo MM-2 pronto no PR #2, aguardando autorização de incorporação (01/12/2026)
+## Estado atual — EX-1D: Geração inteligente, correção assistida e revisão humana (homologação local)
+
+- **Gate EX-1A/B/C homologado remotamente**: Draft [PR #3](https://github.com/gabrielb1377/studyai/pull/3) (`integration/v1.3-ex1`, SHA `901a3ae3da04b260fb1d7f09e13eccf7b20796ba`), [CI 47005261608](https://github.com/gabrielb1377/studyai/actions/runs/47005261608) **6/6 verde** (sem merge em `v1.3-development`).
+- **Worktree isolada EX-1D**: `D:/studyai-ex1-ai`, branch `feature/ex1d-exam-ai`, baseada em `901a3ae`. **Permanece estritamente local** (sem push, PR ou merge até revisão).
+- **Checkpoints locais EX-1D**:
+  - **EX-1D.1 (`234be71`)**: contratos em `src/features/exam-studio/ai/contracts.ts` e especificação em `docs/EX1D_AI_EXAM_CONTRACT.md` reutilizando os 10 formatos EX-1A e a governança existente (`withAIQuota`, `QuotaService`, `AIService`/`ProviderManager`, `AIResponseCache`, `UntrustedDataBoundary`, `OutputValidator`, `TokenCounter`, `SessionOperationManager`), preservando exatamente **33 skills**, **10 ferramentas** e flags desligadas por padrão.
+  - **EX-1D.2/3/5 (`3381c21`)**: correção determinística pura para os 8 formatos objetivos + modo manual sem IA + sugestões determinísticas de rubrica (`deterministicGrader.ts`), executor governado com reserva/reconciliação única por tentativa, reparo único com identidade própria (`${requestId}:repair`), cache isolado por conta+contexto, BYOK estrito, semáforo de concorrência (`<= 2`), proteção `<UNTRUSTED_MATERIAL_DATA>` (`ExamAIExecutor.ts`) e rotas `/api/exam-studio/ai/generate` e `/api/exam-studio/ai/grade-assist` (`ExamAIClient.ts`).
+  - **EX-1D.4/6 (`75a51e9`)**: interface `/provas/studio/gerar-ia` (`ExamAIGeneratorWorkspace.tsx`, `ExamStudioShell.tsx`) com configuração completa, estimativa de consumo pré-execução (não-cobrança), geração em lotes cancelável, revisão humana, comparação com fontes autorizadas, edição com `QuestionEditorForm`, testador de correção + comparação manual, fallback manual sem IA e persistência explícita somente como rascunho.
+  - **EX-1D.7**: `ex1a-contracts` + `ex1b-unit-contracts` + `ex1c-import-unit` + `ex1d-ai-unit` **26/26** (`retries=0`); `ex1d-ai-e2e` (Chromium + PG18 `54641` + role restrita `studyai_ex1a_app`, 360/768/1280px, light/dark/AMOLED, CSRF/IDOR, fallback manual, A→B→A) **2/2**; regressões `ex1a-api` + `ex1b-exam-studio` + `ex1c-import-e2e` **9/9**; `typecheck`, `lint` (**0 erros, 41 avisos preexistentes**), `build` e `git diff --check` verdes.
+- **Ambiente de demonstração preservado**: `http://127.0.0.1:3013` e PG18 `54633` intactos. Custo adicional R$ 0/mês. Próxima etapa após revisão: integração EX-1D e planejamento EX-1E (publicação definitiva e retenção de mídia).
+
+## Histórico — EX-1A, fundação de autoria do Exam Studio
+
+- A MM-2 foi incorporada pelo [PR #2](https://github.com/gabrielb1377/studyai/pull/2). A base local e remota é `22ea0d15f1e353fab94882244e69cb137b27d307` em `v1.3-development`, com [CI pós-merge 46772206536](https://github.com/gabrielb1377/studyai/actions/runs/46772206536) 6/6.
+- A worktree `D:/studyai-ex1-backend` usa `feature/ex1-exam-studio-backend`. O checkpoint `af903a5cefd3b64940e511a1238a770775729de4` fixa os tipos compartilhados para iniciar o frontend. Consulte o HEAD desta branch para o backend e o [contrato HTTP, exemplos e estados de interface](docs/EX1A_AUTHORING_CONTRACT.md).
+- A migration aditiva `0005` está no schema canônico de `npm run db:migrate` e na readiness. As quatro tabelas preservam revisões privadas; questões aprovadas e versões de prova são imutáveis. As rotas de autoria usam sessão ativa, CSRF em mutações, limite de requisições e ownership.
+- A prévia omite respostas e rubricas. Arquivamento mantém versões referenciadas. A publicação definitiva e a retenção de anexos para versões publicadas pertencem ao EX-1E. Tentativas de participante continuam nos fluxos existentes. O vínculo editorial com tentativas, adjudicação de respostas e monitoramento ficam para o EX-2.
+- Validação descartável incluiu instalação, upgrade e rollback/reaplicação em PostgreSQL 18.4, preservação de dados anteriores, contratos dos dez tipos e cenário de API com duas contas e role sem DDL ou TRUNCATE. Evidências locais em `test-results/ex1a`. A CI remota do EX-1A ainda depende da futura publicação autorizada da branch.
+- Gate local sem retries com 66 testes distintos aprovados. O ensaio standalone incluiu readiness e restauração do schema com 41 tabelas. O typecheck, o lint (0 erros e 41 avisos preexistentes), o build e o diff check passaram.
+- Reversão em ambiente descartável pode usar `migrations/0005_ex1a_exam_studio.rollback.sql` e reaplicar pelo comando oficial. Depois que houver dados de autoria, preservar as tabelas em caso de reversão de código. Qualquer remoção de dados exige snapshot verificado e autorização.
+
+## Histórico — Preparação da incorporação MM-2 (01/12/2026)
 
 - **PR aberto (sem merge)**: [PR #2](https://github.com/gabrielb1377/studyai/pull/2) (`v1.3-development` ← `integration/v1.3-mm2`), em `D:/studyai-integration`. Pais do merge `9416158`: `ffbb58bd52a9828633e6a4e726a02a97f63261f5` (`v1.3-development`, Lotes A–E) e `58cb19f64ba37a66c5b0250da4f3530c7437656e` (`feature/mm2-learning-experience`, MM-2A–F), ancestral comum `de68844`.
 - **Correção da migration 0004 e CI PostgreSQL (`870a0fe`, `96ead17`)**:

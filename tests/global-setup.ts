@@ -17,6 +17,7 @@ const pageRoutes = [
   "/configuracoes",
   "/conta",
   "/estudo",
+  "/estudo/revisao",
   "/importar",
   "/lab",
   "/organizar",

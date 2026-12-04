@@ -116,7 +116,7 @@ test("Semana de Prova abre Tutor, Flashcards, Quiz e Simulado com contexto no de
   await expect(page.locator(`a[href="${examLearningHref(studyId, "exam", examId)}"]`)).toHaveCount(2);
 
   await page.locator(`a[href="${examLearningHref(studyId, "tutor", examId)}"]`).click();
-  await expect(page).toHaveURL(new RegExp(`tema=${studyId}.*aba=ia.*origem=provas.*prova=${examId}`));
+  await expect(page).toHaveURL(new RegExp(`tema=${studyId}.*aba=ia.*origem=provas.*prova=${examId}`), { timeout: 15_000 });
   await expect(page.getByText("Utilizando contexto do tema atual")).toBeVisible();
 
   await page.goto(examLearningHref(studyId, "flashcards"));

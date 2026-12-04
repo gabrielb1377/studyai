@@ -60,8 +60,9 @@ for (const count of [20, 100]) {
     await expect(page.getByText("studyai-db", { exact: true })).toBeVisible();
     await writeSimulatedDocuments(page, count);
     await page.reload();
+    await expect(page.getByText("studyai-db", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => (await readIndexedDBStore(page, "documents")).length).toBe(count);
-    await expect(page.getByRole("cell", { name: String(count), exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: String(count), exact: true }).first()).toBeVisible({ timeout: 10_000 });
   });
 }
 

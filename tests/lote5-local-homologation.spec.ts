@@ -569,7 +569,7 @@ test.describe("Lote 5 — Homologação Local Completa (Custo Zero: Standalone +
           const tableCount = await clonePool.query<{ c: string }>(
             "SELECT COUNT(*)::text AS c FROM pg_tables WHERE schemaname = 'public'",
           );
-          expect(Number(tableCount.rows[0].c)).toBe(35);
+          expect(Number(tableCount.rows[0].c)).toBe(42);
           const restoredUser = await clonePool.query<{ email: string }>(
             "SELECT email FROM users WHERE id = $1",
             [userId],

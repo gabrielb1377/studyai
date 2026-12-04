@@ -13,8 +13,11 @@ async function register(page: Page, email: string, name = "Conta Offline") {
   await page.getByLabel("Nome").fill(name);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Senha").fill(password);
-  await page.getByRole("button", { name: "Cadastrar" }).click();
-  await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible();
+  await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith("/auth/register") && res.request().method() === "POST"),
+    page.getByRole("button", { name: "Cadastrar" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible({ timeout: 10_000 });
 }
 
 async function ensureControlledByServiceWorker(page: Page) {

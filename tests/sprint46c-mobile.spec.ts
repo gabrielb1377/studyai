@@ -1,19 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const routes = ["/", "/biblioteca", "/estudo", "/estudo/revisao", "/provas", "/tutor"];
+
+async function gotoWorkspace(page: Page, path: string) {
+  await page.goto(path);
+  // O shell só monta após a preparação da sessão, mesmo no modo offline.
+  await expect(page.locator("main#conteudo"), `Workspace pronto em ${path}`).toBeVisible({ timeout: 10_000 });
+}
 
 for (const width of [320, 360, 390, 768, 1280]) {
   test(`rotas principais cabem em ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
     for (const path of routes) {
-      await page.goto(path);
-      // O shell só monta após a preparação da sessão, mesmo no modo offline.
-      await expect(page.getByRole("main"), `Workspace pronto em ${path}`).toBeVisible({ timeout: 10_000 });
+      await gotoWorkspace(page, path);
       await expect(page.locator("main h1").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width);
     }
 
-    await page.goto("/");
+    await gotoWorkspace(page, "/");
     const stats = page.getByRole("region", { name: "Resumo dos dados de estudo" });
     await expect(stats).toBeVisible();
     expect(await stats.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
@@ -24,7 +28,7 @@ for (const width of [320, 360, 390, 768, 1280]) {
 
 test("menu mobile devolve o foco e Provas tem atalho direto", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/");
+  await gotoWorkspace(page, "/");
   const trigger = page.getByRole("button", { name: "Abrir menu", exact: true });
   await trigger.focus();
   await page.keyboard.press("Enter");
