@@ -1,3 +1,21 @@
+## EX-2B — implementação local em andamento
+
+- Worktree `D:/studyai-ex2b`, branch `feature/ex2b-attempt-lifecycle`, continuação do checkpoint `3ea79af5f26e80741b4e628c9e411e0f6d0d4e7f`. Conferir o HEAD real e a CI antes de considerar o gate concluído.
+- A junction `node_modules` foi substituída por cópia local das dependências dos lockfiles idênticos. A worktree `D:/studyai-ex2` foi preservada; o registro abaixo descreve o checkpoint anterior.
+- Implementação em desenvolvimento: API autenticada de tentativas, relógio de servidor, gravação idempotente com revisão, projeção sem gabaritos, mídia autorizada e interface do participante. A conclusão e a segurança integral ainda dependem dos testes pendentes.
+- PostgreSQL 18 descartável e role restrita: teste focado de tentativa e regressão EX-2A passaram; navegador verificou início, resposta, reload e envio; 9 testes de contratos/políticas passaram. Resultados anteriores não substituem o gate final.
+- A confirmação antecipada com entrada tardia bloqueada não libera questões nem anexos antes do horário. Passaram testes focados de recuperação offline, dez formatos com justificativa, duas abas, A→B→A, mídia restrita, concorrência, expiração, revogação e migration descartável; typecheck, lint (0 erros, 41 avisos) e build passaram com Node 22; a CI remota permanece pendente.
+- Risco observado: uma execução EX-2A ficou na preparação da sessão e falhou aos 15 s; a repetição isolada passou sem retries. Causa não comprovada, não declarar a intermitência corrigida. Não há homologação de produção.
+- Expiração de tentativas é atualmente verificada quando a API é consultada, sem tarefa de fundo; mídia requer verificação de integridade e autorização por tentativa. Não afirmar homologação nem suporte completo a produção.
+
+## EX-2B — checkpoint local de persistência inicial
+
+- Worktree `D:/studyai-ex2b`, branch `feature/ex2b-attempt-lifecycle`, baseada no merge homologado `4c13000a5b8b97b417bbebe50ce4d65912d2c98f`. Contratos iniciais no commit `907b0be`.
+- A migration 0009 adiciona tabelas de tentativas e operações idempotentes, índices e vínculos entre aplicação, versão e participante. Schema e readiness foram atualizados. Banco descartável PostgreSQL 18 confirmou 48 tabelas e 7 testes de instalação, upgrade, reaplicação e rollback. A role sintética não tinha CREATE nem TRUNCATE.
+- A auditoria das worktrees está em `docs/EX2B_WORKTREE_AUDIT.md`. A junction `node_modules` da worktree atual depende da worktree `D:/studyai-ex2`.
+- Naquele checkpoint, serviços, interface e gate ainda estavam pendentes; o registro mais recente acima prevalece.
+- Naquele checkpoint, o próximo passo era implementar transações e APIs de tentativa.
+
 ## EX-2A — integração em validação
 
 - Base `3df615e69f6e7b34d151bb612081d964ec8831d4`, worktree `D:/studyai-ex2`, branch `feature/ex2a-application-foundation`. A implementação recuperada inclui contratos, aplicações, convites, participantes, interface e migration 0008.

@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import { runIdempotentIntent } from "../ExamStudioClient";
 import { formatUnits } from "../labels";
+import { ExamAttemptWorkspace } from "../attempts/ExamAttemptWorkspace";
 import {
   allowedNextStatuses,
   answerKeyVisibilities,
@@ -97,6 +98,12 @@ export function ExamApplicationDetailWorkspace({
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
 
   const pendingIntents = useRef(new Map<string, string>());
+  const updateAttemptCount = useCallback((attemptsUsed: number) => {
+    setDetail(current => {
+      if (!current || current.viewerRole !== "participant" || current.participant.attemptsUsed === attemptsUsed) return current;
+      return {...current, participant: {...current.participant, attemptsUsed, attemptsRemaining: Math.max(0, current.policy.maxAttempts - attemptsUsed)}};
+    });
+  }, []);
 
   const syncFormFromDetail = useCallback((data: ExamApplicationDetailResponse) => {
     if (data.viewerRole !== "organizer") return;
@@ -400,9 +407,9 @@ export function ExamApplicationDetailWorkspace({
           </dl>
 
           <div className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-            Participação confirmada em {formatDateTimeBr(detail.participant.acceptedAt)}. A execução da prova com
-            cronômetro no servidor e salvamento automático será habilitada no próximo checkpoint (EX-2B).
+            Participação confirmada em {formatDateTimeBr(detail.participant.acceptedAt)}.
           </div>
+          <ExamAttemptWorkspace applicationId={applicationId} ownerId={ownerId} maxAttempts={detail.policy.maxAttempts} canStart={detail.status === "open"} onAttemptCountChange={updateAttemptCount} />
         </section>
       </div>
     );
