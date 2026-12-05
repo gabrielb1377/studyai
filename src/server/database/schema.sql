@@ -660,6 +660,8 @@ CREATE TABLE IF NOT EXISTS exam_studio_application_attempts (
   submitted_at TIMESTAMPTZ,
   finalized_at TIMESTAMPTZ,
   last_saved_at TIMESTAMPTZ,
+  last_activity_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  session_id TEXT NOT NULL,
   revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
   answers JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(answers) = 'object'),
   start_key TEXT NOT NULL CHECK (char_length(start_key) BETWEEN 1 AND 120),
@@ -675,6 +677,12 @@ CREATE TABLE IF NOT EXISTS exam_studio_application_attempts (
     OR (status = 'submitted' AND finalized_at IS NOT NULL AND submitted_at IS NOT NULL)
     OR (status IN ('expired', 'invalidated') AND finalized_at IS NOT NULL AND submitted_at IS NULL))
 );
+-- Reaplicação sobre o checkpoint local anterior de 0009, sem atribuir sessão de outra conta.
+ALTER TABLE exam_studio_application_attempts
+  ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp();
+ALTER TABLE exam_studio_application_attempts
+  ADD COLUMN IF NOT EXISTS session_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE exam_studio_application_attempts ALTER COLUMN session_id DROP DEFAULT;
 CREATE UNIQUE INDEX IF NOT EXISTS exam_studio_one_open_attempt
   ON exam_studio_application_attempts (application_id, user_id) WHERE status = 'in_progress';
 CREATE INDEX IF NOT EXISTS exam_studio_attempts_user_app

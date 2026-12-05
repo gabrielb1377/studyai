@@ -41,3 +41,11 @@ test("valida os demais formatos e valores malformados", () => {
   expect(validateAttemptAnswer(calculation, { kind: "calculation", value: 12, unit: "m" })).toBe(true);
   expect(validateAttemptAnswer(calculation, { kind: "calculation", value: Number.NaN })).toBe(false);
 });
+
+test("justificativa é aceita somente quando solicitada e respeita o limite", () => {
+  const base: ParticipantQuestion = {...common, kind: "true_false", fields: {}};
+  const withPrompt: ParticipantQuestion = {...base, justificationPrompt: "Explique"};
+  expect(validateAttemptAnswer(withPrompt, {kind: "true_false", value: true, justification: "porque"})).toBe(true);
+  expect(validateAttemptAnswer(base, {kind: "true_false", value: true, justification: "porque"})).toBe(false);
+  expect(validateAttemptAnswer(withPrompt, {kind: "true_false", value: true, justification: "x".repeat(8001)})).toBe(false);
+});

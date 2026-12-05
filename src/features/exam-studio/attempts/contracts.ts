@@ -4,7 +4,7 @@ export const ATTEMPT_CONTRACT_VERSION = "ex2b.v1" as const;
 export const attemptStatuses = ["in_progress", "submitted", "expired", "invalidated"] as const;
 export type AttemptStatus = (typeof attemptStatuses)[number];
 
-export type AttemptAnswer =
+export type AttemptAnswer = (
   | { kind: "single_choice"; optionId: string }
   | { kind: "multiple_choice"; optionIds: string[] }
   | { kind: "true_false"; value: boolean }
@@ -12,7 +12,8 @@ export type AttemptAnswer =
   | { kind: "ordering"; entryIds: string[] }
   | { kind: "fill_blank"; values: Record<string, string> }
   | { kind: "short_answer" | "essay" | "programming"; text: string }
-  | { kind: "calculation"; value: number; unit?: string };
+  | { kind: "calculation"; value: number; unit?: string }
+) & { justification?: string };
 
 export type AttemptSnapshot = {
   contractVersion: typeof ATTEMPT_CONTRACT_VERSION;
@@ -71,7 +72,8 @@ export function validateAttemptAnswer(question: ParticipantQuestion, value: unkn
     calculation: ["kind", "value", "unit"],
     programming: ["kind", "text"],
   };
-  if (Object.keys(value).some((key) => !allowedFields[question.kind].includes(key))) return false;
+  if (Object.keys(value).some((key) => key !== "justification" && !allowedFields[question.kind].includes(key))) return false;
+  if (value.justification !== undefined && (question.justificationPrompt === null || !text(value.justification))) return false;
   switch (question.kind) {
     case "single_choice":
       return typeof value.optionId === "string" && question.fields.options.some(({ id }) => id === value.optionId);

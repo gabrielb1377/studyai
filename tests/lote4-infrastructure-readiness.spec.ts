@@ -473,6 +473,13 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0009, rollba
       // 1) Banco novo: aplicar schema.sql duas vezes, mantendo RLS e índices da 0004.
       await freshPool.query(schemaSql);
       await freshPool.query(schemaSql);
+      // Reaplica a 0009 após o checkpoint inicial sem colunas de sessão/atividade.
+      await freshPool.query("ALTER TABLE exam_studio_application_attempts DROP COLUMN session_id, DROP COLUMN last_activity_at");
+      await freshPool.query(m0009);
+      const attemptColumns = await freshPool.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'exam_studio_application_attempts' AND column_name IN ('session_id', 'last_activity_at') ORDER BY column_name",
+      );
+      expect(attemptColumns.rows.map(({column_name}) => column_name)).toEqual(["last_activity_at", "session_id"]);
       const freshTables = await freshPool.query<{ tablename: string }>(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
       );
