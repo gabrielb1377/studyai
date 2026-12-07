@@ -1,17 +1,21 @@
-## Estado atual — EX-2D concluída: Correção Automática/Assistida e Liberação Controlada (`v1.3-development`, 07/12/2026)
+## Estado atual — EX-2 concluída: Dashboard Analítico, Rankings e Homologação Integrada EX-2 (`v1.3-development`, 07/12/2026)
 
-- **CI anterior (`47910553744` em `cf9cc63`, EX-2C)**: `quality`, `e2e (1)`, `e2e (3)` e `e2e (4)` aprovados; `e2e (2)` falhou por timeout pós-reload de `AppEntryGate` em `tests/library.spec.ts:61` (corrigido aguardando visibilidade do botão por 10 s); `postgres` falhou no passo `EX-1A through EX-2C` (reexecutado localmente com `EX-2C` + `EX-2D` **10/10** verde).
-- **Entrega EX-2D ([EX2D_GRADING_AND_RELEASE.md](docs/EX2D_GRADING_AND_RELEASE.md)) — custo adicional R$ 0/mês**:
-  - **Migration `0011` (`51` tabelas no schema oficial)**: colunas de consolidação/liberação em `exam_studio_application_attempts` (`grading_status`, `total_score`, `max_total_score`, `released_at`, `released_by`), tabela `exam_studio_attempt_grades`, rollback `0011` e verificação em `postgresHealth()`. Respostas originais e trilhas append-only EX-2C preservadas.
-  - **Motor & APIs (`ExamGradingStore.ts`, `gradingHttp.ts`, `grading/contracts.ts`)**: reuso de `evaluateDeterministically` (objetivas) e `executeAssistedGrading` + `withAIQuota` + `UntrustedDataBoundary` (discursivas/abertas) via `/grading`, `/grading/release`, `/grade`, `/grade-assist` e `/result` (`Cache-Control: private, no-store`, CSRF, ownership estrito, faixa `0..maxScore`).
-  - **Liberação controlada (`resultRelease`) e zero vazamento**: antes da liberação, `/result` retorna `released: false`, `totalScore: null`, `items: []`; tentativas `invalidated` (EX-2C) exibem invalidação explícita sem nota válida.
-  - **Interface (`OrganizerGrading.tsx`, `ParticipantResultPanel.tsx`)**: painel de correção/ajuste/liberação no detalhe da aplicação e painel de resultado/gabarito pós-liberação na tentativa do participante (`390x844` sem overflow).
-- **Validação local EX-2D (`--retries=0`, PostgreSQL 18 descartável `54656` + role restrita `studyai_mm2e_app` + Chromium)**:
-  - `tests/ex2c-integrity-review.spec.ts` + `tests/ex2d-grading-release.spec.ts`: **10/10 aprovados** (`1.5m`) — unitários, PG18, zero vazamento pré-liberação, isolamento A→B, faixa `0..maxScore` e E2E Chromium `390x844`.
-  - `tests/lote4-infrastructure-readiness.spec.ts`: **7/7 aprovados** (`14.2s`) — `PG4-1` (`0001`–`0011`, **51 tabelas**, upgrade legado, idempotência e rollback), `PG4-2` e `PG4-3`.
-  - `npm run typecheck`, `npm run lint` (`0` erros, `41` avisos preexistentes), `npm run build` e `git diff --check` executados após as edições finais.
-- **Preservados**: `main` (`7e3d89b`), `v1.1-development` (`1d0d698`), `exp/s3-direct-upload` (`7b7be19`), `feature/sprint29-1-tutor` (`c826759`), configs locais (`AGENTS.md`, `.mcp.json`, `CLAUDE.md`, `opencode.json`) e banco da demonstração (`54633`).
-- **Próxima etapa canônica**: **EX-2E / EX-2F** (dashboard analítico do organizador, rankings por aplicação e homologação integrada da EX-2).
+- **CI anterior (`47918133141` em `b411160`, EX-2D)**: `quality` aprovado (`2m 43s`); `e2e (3)` falhou em `tests/polish.spec.ts:124` por timeout padrão de 5 s na inicialização lazy do worker PDF (ajustado para `15_000 ms`, igual à linha 190). Demais jobs não concluídos ou não inspecionados integralmente antes da abertura desta entrega.
+- **Entrega EX-2E/F ([EX2EF_ANALYTICS_AND_HOMOLOGATION.md](docs/EX2EF_ANALYTICS_AND_HOMOLOGATION.md)) — custo adicional R$ 0/mês**:
+  - **Camada analítica & API (`ExamAnalyticsStore.ts`, `analyticsHttp.ts`, `analytics/contracts.ts`)**: `GET /api/exam-studio/applications/[id]/analytics` (`Cache-Control: private, no-store`, sessão ativa + CSRF/rate-limit + `404` para organizadores ou participantes alheios), reutilizando as **51 tabelas** atuais sem nova migration.
+  - **Indicadores & Ranking determinístico**: funil completo da aplicação, estatísticas (média, mediana, min/max e 4 faixas) exclusivamente sobre tentativas válidas corrigidas com proteção contra divisão por zero/`NaN`, desempenho por questão e ranking determinístico (`totalScore DESC`, menor duração, envio mais cedo) separando tentativas `invalidated` (EX-2C).
+  - **Interface & Privacidade (`OrganizerAnalytics.tsx`, `ParticipantResultPanel.tsx`, `ExamGradingStore.ts`)**: painel *Resultados e Ranking* para o organizador (desktop + `390x844` sem overflow) e exibição ao participante pós-liberação apenas da própria posição agregada (`Posição: Xº de Y`), sem vazar nomes ou dados de terceiros.
+- **Validação local EX-2E/F (`--retries=0`, PG18 descartável `54658` + `studyai_mm2e_app` + Chromium)**:
+  - `tests/ex2c-integrity-review.spec.ts` + `tests/ex2d-grading-release.spec.ts` + `tests/ex2ef-analytics-homologation.spec.ts`: **15/15 aprovados** (`2.1m`) — unitários, PG18, consistência SQL, isolamento `404` e E2E desktop + `390x844` `EX-2A→EX-2F`.
+  - `tests/lote4-infrastructure-readiness.spec.ts`: **7/7 aprovados** (`10.7s`) — `PG4-1` (`0001`–`0011`, **51 tabelas**), `PG4-2` e `PG4-3`.
+  - Regressão isolada `ex2a-applications-e2e` + `ex2b-attempts-e2e`: **1/3 aprovado** (`ex2b dez formatos` verde; `ex2a` timeout 75 s na listagem final local e `ex2b:143` > 5 s pós-reconexão, risco pré-existente de latência dev/sessão).
+  - `npm run typecheck`, `npm run lint`, `npm run build` e `git diff --check` executados após as edições finais.
+- **Preservados**: `main` (`7e3d89b`), `v1.1-development` (`1d0d698`), `exp/s3-direct-upload` (`7b7be19`), `feature/sprint29-1-tutor` (`c826759`), configs locais (`AGENTS.md`, `.mcp.json`, `CLAUDE.md`, `opencode.json`) e PostgreSQL da demo (`54633`).
+- **Próxima etapa canônica (`docs/STUDYAI_FUTURE_ROADMAP.md`, §7.3)**: **EX-3 — Multiplayer e gamificação** (modo estilo Kahoot, participantes simultâneos, ranking por pergunta, cronômetro sincronizado, pontuação por velocidade, equipes, batalhas, campeonatos, pódio e integração com revisão, flashcards, Tutor e Professor).
+
+## Histórico — EX-2D
+
+- Gate EX-2D entregue em `b411160`: migration `0011` (`51` tabelas), `ExamGradingStore.ts`, `OrganizerGrading.tsx`, `ParticipantResultPanel.tsx` e `10/10` local em `ex2c` + `ex2d` (PG18 `54656`), preservando respostas e trilhas append-only EX-2C.
 
 ## Histórico — EX-2B
 

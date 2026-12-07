@@ -121,7 +121,8 @@ test("PDF original persiste no OPFS e Ctrl+F navega e destaca ocorrências", asy
     buffer: createTextPdf(["Vetores possuem indices", "Vetores armazenam dados"]),
   });
   await page.getByRole("button", { name: "Importar", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Extração concluída" })).toBeVisible();
+  // First lazy PDF.js worker startup can outlast 5s on a cold dev server.
+  await expect(page.getByRole("button", { name: "Extração concluída" })).toBeVisible({ timeout: 15_000 });
   const [material] = await readIndexedDBStore<{ id: string; studyId: string; persistentBinary?: boolean }>(page, "documents");
   expect(material.persistentBinary).toBe(true);
 

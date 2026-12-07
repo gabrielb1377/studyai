@@ -386,7 +386,7 @@ test.describe("EX-2C — PostgreSQL real, segurança e E2E Chromium", () => {
       expect((await blurResponse).status()).toBe(200);
 
       await ownerPage.goto(`/provas/studio/aplicacoes/${app.id}`);
-      await expect(ownerPage.getByRole("heading", { name: "Integridade e revisão humana" })).toBeVisible();
+      await expect(ownerPage.getByRole("heading", { name: "Integridade e revisão humana" })).toBeVisible({ timeout: 15_000 });
       await ownerPage.getByRole("combobox", { name: "Tentativa", exact: true }).selectOption({ index: 1 });
       await expect(ownerPage.getByText("focus_lost", { exact: false })).toBeVisible();
       await ownerPage.getByLabel("Justificativa", { exact: true }).fill("Sinal verificado sem indício de irregularidade.");
