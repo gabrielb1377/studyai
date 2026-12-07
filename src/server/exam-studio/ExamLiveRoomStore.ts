@@ -9,12 +9,21 @@ import type { ExamInput } from "@/features/exam-studio/contracts";
 import { formatExpectedAnswer, toSyntheticAnswer } from "@/features/exam-studio/grading/contracts";
 import {
   EX3A_CONTRACT_VERSION,
+  computeLivePoints,
   isLiveAnswerWithinDeadline,
+  LIVE_POINTS_PER_UNIT,
+  liveTeamsFor,
   normalizeRoomCode,
+  normalizeTeamKey,
+  pickBalancedTeam,
+  rankLiveParticipants,
+  rankLiveTeams,
   resolveLiveRoomTransition,
   validateDeterministicExamCompatibility,
   validateLiveRoomConfig,
   type EligibleLiveExamVersion,
+  type LiveLeaderboardEntry,
+  type LiveMatchMode,
   type LiveRoomState,
   type LiveRoomStatus,
   type LiveRoomsDashboard,
@@ -55,7 +64,10 @@ type LiveRoomRow = {
   request_hash: string;
   started_at: Date | null;
   finished_at: Date | null;
+  match_mode: LiveMatchMode;
+  team_count: number | null;
   server_now: Date;
+  elapsed_ms: string | null;
 };
 
 type ExamVersionRow = {
@@ -176,9 +188,12 @@ export const ExamLiveRoomStore = {
         current_question_index: number;
         created_at: Date;
         participant_count: string;
+        match_mode: LiveMatchMode;
+        team_count: number | null;
       }>(
         `SELECT r.id, r.code, r.title, r.status, r.host_user_id,
                 r.question_duration_seconds, r.question_count, r.current_question_index, r.created_at,
+                r.match_mode, r.team_count,
                 (SELECT COUNT(*)::text FROM exam_studio_live_participants AS p WHERE p.room_id = r.id) AS participant_count
          FROM exam_studio_live_rooms AS r
          WHERE r.host_user_id = $1
@@ -198,6 +213,8 @@ export const ExamLiveRoomStore = {
         questionCount: r.question_count,
         currentQuestionIndex: r.current_question_index,
         participantCount: Number(r.participant_count) || 0,
+        matchMode: r.match_mode,
+        teamCount: r.team_count,
         createdAt: r.created_at.toISOString(),
       }));
 
@@ -216,6 +233,8 @@ export const ExamLiveRoomStore = {
       examVersionId: string;
       title: string;
       questionDurationSeconds: number;
+      matchMode?: unknown;
+      teamCount?: unknown;
       requestId: string;
     },
   ): Promise<{ id: string; code: string; status: LiveRoomStatus }> {
@@ -228,6 +247,8 @@ export const ExamLiveRoomStore = {
         examVersionId: parsed.examVersionId,
         title: parsed.title,
         questionDurationSeconds: parsed.questionDurationSeconds,
+        matchMode: parsed.matchMode,
+        teamCount: parsed.teamCount,
       });
 
       const existing = await client.query<{
@@ -285,8 +306,8 @@ export const ExamLiveRoomStore = {
         `INSERT INTO exam_studio_live_rooms (
            id, code, host_user_id, exam_id, exam_version_id, title,
            status, question_duration_seconds, question_count, current_question_index,
-           request_key, request_hash
-         ) VALUES ($1,$2,$3,$4,$5,$6,'lobby',$7,$8,-1,$9,$10)`,
+           request_key, request_hash, match_mode, team_count
+         ) VALUES ($1,$2,$3,$4,$5,$6,'lobby',$7,$8,-1,$9,$10,$11,$12)`,
         [
           roomId,
           createdCode,
@@ -298,6 +319,8 @@ export const ExamLiveRoomStore = {
           items.length,
           input.requestId,
           requestHash,
+          parsed.matchMode,
+          parsed.teamCount,
         ],
       );
 
@@ -322,7 +345,11 @@ export const ExamLiveRoomStore = {
         code: string;
         host_user_id: string;
         status: LiveRoomStatus;
-      }>("SELECT id, code, host_user_id, status FROM exam_studio_live_rooms WHERE code = $1 FOR UPDATE", [code]);
+        team_count: number | null;
+      }>(
+        "SELECT id, code, host_user_id, status, team_count FROM exam_studio_live_rooms WHERE code = $1 FOR UPDATE",
+        [code],
+      );
       const room = roomRes.rows[0];
       if (!room) throw new LiveRoomError("NOT_FOUND", 404);
       if (room.host_user_id === userId) throw new LiveRoomError("HOST_CANNOT_JOIN", 409);
@@ -346,13 +373,72 @@ export const ExamLiveRoomStore = {
 
       const displayName = await loadUserDisplayName(client, userId);
       const participantId = randomUUID();
+      let teamKey: string | null = null;
+      let teamLabel: string | null = null;
+      if (room.team_count !== null) {
+        const counts = await client.query<{ team_key: string; n: string }>(
+          `SELECT team_key, COUNT(*)::text AS n FROM exam_studio_live_participants
+           WHERE room_id = $1 AND team_key IS NOT NULL GROUP BY team_key`,
+          [room.id],
+        );
+        const memberCounts = Object.fromEntries(counts.rows.map((r) => [r.team_key, Number(r.n)]));
+        teamKey = pickBalancedTeam(room.team_count, memberCounts);
+        teamLabel = liveTeamsFor(room.team_count).find((t) => t.key === teamKey)?.label ?? null;
+      }
       await client.query(
-        `INSERT INTO exam_studio_live_participants (id, room_id, user_id, display_name, request_key)
-         VALUES ($1,$2,$3,$4,$5)`,
-        [participantId, room.id, userId, displayName, requestId],
+        `INSERT INTO exam_studio_live_participants (id, room_id, user_id, display_name, request_key, team_key, team_label)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [participantId, room.id, userId, displayName, requestId, teamKey, teamLabel],
       );
 
       return { roomId: room.id, code: room.code, status: room.status, participantId };
+    });
+  },
+
+  async setTeam(
+    userId: string,
+    sessionId: string,
+    rawCode: string,
+    rawTeamKey: unknown,
+  ): Promise<{ code: string; teamKey: string; teamLabel: string }> {
+    const code = normalizeRoomCode(rawCode);
+    if (!code) throw new LiveRoomError("NOT_FOUND", 404);
+
+    return transaction(async (client) => {
+      await assertSession(client, sessionId, userId);
+      const roomRes = await client.query<{
+        id: string;
+        code: string;
+        status: LiveRoomStatus;
+        match_mode: LiveMatchMode;
+        team_count: number | null;
+      }>(
+        "SELECT id, code, status, match_mode, team_count FROM exam_studio_live_rooms WHERE code = $1 FOR UPDATE",
+        [code],
+      );
+      const room = roomRes.rows[0];
+      if (!room) throw new LiveRoomError("NOT_FOUND", 404);
+
+      const partRes = await client.query<{ id: string }>(
+        "SELECT id FROM exam_studio_live_participants WHERE room_id = $1 AND user_id = $2 FOR UPDATE",
+        [room.id, userId],
+      );
+      const participant = partRes.rows[0];
+      // Host e usuários de fora recebem 404: a sala não existe para eles.
+      if (!participant) throw new LiveRoomError("NOT_FOUND", 404);
+
+      if (room.match_mode !== "teams") throw new LiveRoomError("NOT_TEAM_MODE", 409);
+      if (room.status !== "lobby") throw new LiveRoomError("TEAM_LOCKED", 409);
+      const teamKey = normalizeTeamKey(rawTeamKey, room.team_count);
+      if (!teamKey) throw new LiveRoomError("INVALID_INPUT", 400, "teamKey");
+      const teamLabel = liveTeamsFor(room.team_count).find((t) => t.key === teamKey)?.label ?? teamKey;
+
+      await client.query(
+        "UPDATE exam_studio_live_participants SET team_key = $2, team_label = $3 WHERE id = $1",
+        [participant.id, teamKey, teamLabel],
+      );
+      // Sem bump de revision: trocar de equipe não deve invalidar o expectedRevision do host.
+      return { code: room.code, teamKey, teamLabel };
     });
   },
 
@@ -367,7 +453,8 @@ export const ExamLiveRoomStore = {
         `SELECT id, code, host_user_id, exam_id, exam_version_id, title,
                 status, question_duration_seconds, question_count, current_question_index,
                 question_started_at, question_ends_at, revision, request_key, request_hash,
-                started_at, finished_at, clock_timestamp() AS server_now
+                started_at, finished_at, match_mode, team_count, clock_timestamp() AS server_now,
+                FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - question_started_at)) * 1000)::bigint AS elapsed_ms
          FROM exam_studio_live_rooms
          WHERE code = $1`,
         [code],
@@ -381,8 +468,11 @@ export const ExamLiveRoomStore = {
         user_id: string;
         display_name: string;
         joined_at: Date;
+        team_key: string | null;
+        team_label: string | null;
+        total_points: number;
       }>(
-        `SELECT id, user_id, display_name, joined_at
+        `SELECT id, user_id, display_name, joined_at, team_key, team_label, total_points
          FROM exam_studio_live_participants
          WHERE room_id = $1
          ORDER BY joined_at ASC, id ASC`,
@@ -430,8 +520,10 @@ export const ExamLiveRoomStore = {
               is_correct: boolean;
               score_units: number;
               submitted_at: Date;
+              points_awarded: number;
+              response_time_ms: number;
             }>(
-              `SELECT answer, is_correct, score_units, submitted_at
+              `SELECT answer, is_correct, score_units, submitted_at, points_awarded, response_time_ms
                FROM exam_studio_live_answers
                WHERE room_id = $1 AND question_index = $2 AND participant_id = $3`,
               [room.id, room.current_question_index, selfParticipant.id],
@@ -444,7 +536,17 @@ export const ExamLiveRoomStore = {
                 answer: ansRow.answer,
                 // Zero leakage while question is still open!
                 ...(room.status === "question_reveal"
-                  ? { isCorrect: ansRow.is_correct, scoreUnits: ansRow.score_units }
+                  ? {
+                      isCorrect: ansRow.is_correct,
+                      scoreUnits: ansRow.score_units,
+                      pointsAwarded: ansRow.points_awarded,
+                      basePoints: ansRow.is_correct ? ansRow.score_units * LIVE_POINTS_PER_UNIT : 0,
+                      speedBonus: Math.max(
+                        0,
+                        ansRow.points_awarded - (ansRow.is_correct ? ansRow.score_units * LIVE_POINTS_PER_UNIT : 0),
+                      ),
+                      responseTimeMs: ansRow.response_time_ms,
+                    }
                   : {}),
               };
             }
@@ -460,6 +562,86 @@ export const ExamLiveRoomStore = {
               correctCount,
             };
           }
+        }
+      }
+
+      // Placar: durante question_open só rodadas anteriores contam (sigilo da rodada aberta).
+      let leaderboard: LiveRoomState["leaderboard"] = null;
+      let teamStandings: LiveRoomState["teamStandings"] = null;
+      const showBoard =
+        room.status === "question_reveal" ||
+        room.status === "finished" ||
+        (room.status === "question_open" && room.current_question_index > 0);
+      if (showBoard) {
+        const cutoff = room.status === "question_open" ? room.current_question_index : room.question_count;
+        const aggRes = await client.query<{
+          id: string;
+          hidden_points: number;
+          correct_time_ms: string;
+        }>(
+          `SELECT p.id,
+                  COALESCE(SUM(a.points_awarded) FILTER (WHERE a.question_index >= $2), 0)::int AS hidden_points,
+                  COALESCE(SUM(a.response_time_ms) FILTER (WHERE a.is_correct AND a.question_index < $2), 0)::bigint AS correct_time_ms
+           FROM exam_studio_live_participants AS p
+           LEFT JOIN exam_studio_live_answers AS a ON a.participant_id = p.id
+           WHERE p.room_id = $1
+           GROUP BY p.id`,
+          [room.id, cutoff],
+        );
+        const agg = new Map(aggRes.rows.map((r) => [r.id, r]));
+        const roundMap = new Map<
+          string,
+          { points: number; base: number; bonus: number; timeMs: number }
+        >();
+        if (room.status === "question_reveal") {
+          const roundRes = await client.query<{
+            participant_id: string;
+            is_correct: boolean;
+            score_units: number;
+            points_awarded: number;
+            response_time_ms: number;
+          }>(
+            `SELECT participant_id, is_correct, score_units, points_awarded, response_time_ms
+             FROM exam_studio_live_answers WHERE room_id = $1 AND question_index = $2`,
+            [room.id, room.current_question_index],
+          );
+          for (const r of roundRes.rows) {
+            const base = r.is_correct ? r.score_units * LIVE_POINTS_PER_UNIT : 0;
+            roundMap.set(r.participant_id, {
+              points: r.points_awarded,
+              base,
+              bonus: Math.max(0, r.points_awarded - base),
+              timeMs: r.response_time_ms,
+            });
+          }
+        }
+        const isReveal = room.status === "question_reveal";
+        const ranked = rankLiveParticipants(
+          participantsRes.rows.map((p) => ({
+            participantId: p.id,
+            displayName: p.display_name,
+            joinedAt: p.joined_at.toISOString(),
+            teamKey: p.team_key,
+            points: Math.max(0, p.total_points - (agg.get(p.id)?.hidden_points ?? 0)),
+            correctTimeMs: Number(agg.get(p.id)?.correct_time_ms ?? 0),
+          })),
+        );
+        const teamLabelByKey = new Map(participantsRes.rows.map((p) => [p.id, p.team_label]));
+        const selfId = selfParticipant?.id;
+        leaderboard = ranked.map((row): LiveLeaderboardEntry => {
+          const round = roundMap.get(row.participantId);
+          return {
+            ...row,
+            isSelf: row.participantId === selfId,
+            teamLabel: teamLabelByKey.get(row.participantId) ?? null,
+            roundPoints: isReveal ? (round?.points ?? 0) : null,
+            roundBasePoints: isReveal ? (round?.base ?? 0) : null,
+            roundSpeedBonus: isReveal ? (round?.bonus ?? 0) : null,
+            roundResponseTimeMs: isReveal && round ? round.timeMs : null,
+          };
+        });
+        if (room.match_mode === "teams") {
+          teamStandings = rankLiveTeams(liveTeamsFor(room.team_count), ranked);
         }
       }
 
@@ -480,12 +662,19 @@ export const ExamLiveRoomStore = {
           startedAt: room.started_at?.toISOString() ?? null,
           finishedAt: room.finished_at?.toISOString() ?? null,
           revision: room.revision,
+          matchMode: room.match_mode,
+          teamCount: room.team_count,
         },
+        teams: liveTeamsFor(room.team_count).map((t) => ({ key: t.key, label: t.label })),
+        leaderboard,
+        teamStandings,
         participants: participantsRes.rows.map((p) => ({
           participantId: p.id,
           displayName: p.display_name,
           joinedAt: p.joined_at.toISOString(),
           isSelf: p.user_id === userId,
+          teamKey: p.team_key,
+          teamLabel: p.team_label,
         })),
         currentQuestion,
         responseCountForRound,
@@ -512,7 +701,8 @@ export const ExamLiveRoomStore = {
         `SELECT id, code, host_user_id, exam_id, exam_version_id, title,
                 status, question_duration_seconds, question_count, current_question_index,
                 question_started_at, question_ends_at, revision, request_key, request_hash,
-                started_at, finished_at, clock_timestamp() AS server_now
+                started_at, finished_at, match_mode, team_count, clock_timestamp() AS server_now,
+                FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - question_started_at)) * 1000)::bigint AS elapsed_ms
          FROM exam_studio_live_rooms
          WHERE code = $1 AND host_user_id = $2
          FOR UPDATE`,
@@ -583,7 +773,8 @@ export const ExamLiveRoomStore = {
         `SELECT id, code, host_user_id, exam_id, exam_version_id, title,
                 status, question_duration_seconds, question_count, current_question_index,
                 question_started_at, question_ends_at, revision, request_key, request_hash,
-                started_at, finished_at, clock_timestamp() AS server_now
+                started_at, finished_at, match_mode, team_count, clock_timestamp() AS server_now,
+                FLOOR(EXTRACT(EPOCH FROM (clock_timestamp() - question_started_at)) * 1000)::bigint AS elapsed_ms
          FROM exam_studio_live_rooms
          WHERE code = $1
          FOR SHARE`,
@@ -657,11 +848,20 @@ export const ExamLiveRoomStore = {
       const scoreUnits = Math.max(0, Math.min(currentItem.maxUnits, evalResult.result.suggestedUnits));
       const isCorrect = scoreUnits >= currentItem.maxUnits;
 
+      // Tempo e pontos 100% do relógio do banco (clock_timestamp - question_started_at).
+      const points = computeLivePoints({
+        isCorrect,
+        scoreUnits,
+        elapsedMs: Number(room.elapsed_ms ?? room.question_duration_seconds * 1000),
+        durationMs: room.question_duration_seconds * 1000,
+      });
+
       const inserted = await client.query<{ submitted_at: Date }>(
         `INSERT INTO exam_studio_live_answers (
            id, room_id, participant_id, question_index, item_id,
-           answer, is_correct, score_units, max_units, request_key, request_hash
-         ) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11)
+           answer, is_correct, score_units, max_units, request_key, request_hash,
+           response_time_ms, points_awarded
+         ) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13)
          RETURNING submitted_at`,
         [
           randomUUID(),
@@ -675,7 +875,13 @@ export const ExamLiveRoomStore = {
           currentItem.maxUnits,
           input.requestId,
           requestHash,
+          points.elapsedMs,
+          points.total,
         ],
+      );
+      await client.query(
+        "UPDATE exam_studio_live_participants SET total_points = total_points + $2 WHERE id = $1",
+        [participant.id, points.total],
       );
 
       return {

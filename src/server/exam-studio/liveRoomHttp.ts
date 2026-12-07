@@ -51,6 +51,8 @@ export async function createLiveRoomEndpoint(request: Request) {
       "examVersionId",
       "title",
       "questionDurationSeconds",
+      "matchMode",
+      "teamCount",
       "requestId",
     ]);
     const examVersionId = resourceId(raw.examVersionId, "examVersionId");
@@ -60,6 +62,8 @@ export async function createLiveRoomEndpoint(request: Request) {
       title: typeof raw.title === "string" ? raw.title : "",
       questionDurationSeconds:
         typeof raw.questionDurationSeconds === "number" ? raw.questionDurationSeconds : Number(raw.questionDurationSeconds),
+      matchMode: raw.matchMode,
+      teamCount: raw.teamCount,
       requestId,
     });
     await requireActiveSession(request, user, true);
@@ -99,6 +103,24 @@ export async function joinLiveRoomEndpoint(request: Request, params: Promise<{ c
     const joined = await ExamLiveRoomStore.joinRoom(user.sub, user.sessionId, code, requestId);
     await requireActiveSession(request, user, true);
     return reply(joined, 200);
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function setLiveRoomTeamEndpoint(request: Request, params: Promise<{ code: string }>) {
+  try {
+    requireCsrf(request);
+    const user = await requireActiveSession(request);
+    requireSessionOwner(request, user.sub);
+    if (!hasPostgres({ allowMissing: true })) return reply({ error: "UNAVAILABLE" }, 503);
+    const rate = await rateLimitStrict(`exam-studio:live-team:${user.sub}`, 60, 60_000);
+    if (!rate.allowed) return rateLimitRejection(rate, "Aguarde antes de trocar de equipe novamente.");
+    const { code } = await params;
+    const raw = object(await jsonBody(request, 4 * 1024), ["teamKey"]);
+    const result = await ExamLiveRoomStore.setTeam(user.sub, user.sessionId, code, raw.teamKey);
+    await requireActiveSession(request, user, true);
+    return reply(result);
   } catch (error) {
     return handleError(error);
   }

@@ -52,7 +52,14 @@ export const LiveRoomClient = {
 
   createRoom: (
     ownerId: string,
-    input: { examVersionId: string; title: string; questionDurationSeconds: number; requestId: string },
+    input: {
+      examVersionId: string;
+      title: string;
+      questionDurationSeconds: number;
+      matchMode?: "individual" | "teams";
+      teamCount?: number;
+      requestId: string;
+    },
   ) => call<{ id: string; code: string; status: LiveRoomStatus }>(ownerId, "/api/exam-studio/live-rooms", input),
 
   getState: (ownerId: string, code: string) =>
@@ -63,6 +70,13 @@ export const LiveRoomClient = {
       ownerId,
       `/api/exam-studio/live-rooms/${encodeURIComponent(code)}/join`,
       { requestId },
+    ),
+
+  setTeam: (ownerId: string, code: string, teamKey: string) =>
+    call<{ code: string; teamKey: string; teamLabel: string }>(
+      ownerId,
+      `/api/exam-studio/live-rooms/${encodeURIComponent(code)}/team`,
+      { teamKey },
     ),
 
   advanceRoom: (
