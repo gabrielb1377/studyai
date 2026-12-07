@@ -95,7 +95,7 @@ async function assertSession(client: PoolClient, sessionId: string, userId: stri
   if (!res.rowCount) throw new LiveRoomError("AUTH_REQUIRED", 401);
 }
 
-async function loadExamQuestionsSnapshot(client: PoolClient, ownerId: string, examVersionId: string) {
+export async function loadExamQuestionsSnapshot(client: PoolClient, ownerId: string, examVersionId: string) {
   const versionRes = await client.query<ExamVersionRow>(
     "SELECT id, owner_id, exam_id, source_revision, payload FROM exam_studio_exam_versions WHERE id = $1 AND owner_id = $2",
     [examVersionId, ownerId],
@@ -645,6 +645,15 @@ export const ExamLiveRoomStore = {
         }
       }
 
+      let myErrorCount: number | null = null;
+      if (room.status === "finished" && selfParticipant) {
+        const errRes = await client.query<{ n: string }>(
+          "SELECT COUNT(*)::text AS n FROM exam_studio_live_answers WHERE participant_id = $1 AND is_correct = FALSE",
+          [selfParticipant.id],
+        );
+        myErrorCount = Number(errRes.rows[0]?.n) || 0;
+      }
+
       return {
         contractVersion: EX3A_CONTRACT_VERSION,
         viewerRole: isHost ? "host" : "participant",
@@ -676,6 +685,7 @@ export const ExamLiveRoomStore = {
           teamKey: p.team_key,
           teamLabel: p.team_label,
         })),
+        myErrorCount,
         currentQuestion,
         responseCountForRound,
         myAnswer,

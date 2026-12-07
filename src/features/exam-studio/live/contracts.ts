@@ -408,6 +408,8 @@ export type LiveRoomState = {
   leaderboard: LiveLeaderboardEntry[] | null;
   teamStandings: LiveTeamStanding[] | null;
   participants: LiveRoomParticipantView[];
+  /** Erros do próprio participante; somente em sala encerrada (ponte com o estudo). */
+  myErrorCount: number | null;
   currentQuestion: {
     questionIndex: number;
     itemId: string;

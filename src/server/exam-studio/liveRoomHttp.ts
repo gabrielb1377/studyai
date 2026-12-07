@@ -2,11 +2,13 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import type { LiveRoomTransitionAction } from "@/features/exam-studio/live/contracts";
+import { isStudyActionType } from "@/features/exam-studio/live/studyBridgeContracts";
 import { apiError, jsonBody, requireActiveSession, requireCsrf, requireSessionOwner } from "@/server/auth/http";
 import { hasPostgres } from "@/server/database/Postgres";
 import { rateLimitStrict } from "@/server/security/RateLimit";
 import { rateLimitRejection } from "@/server/security/RateLimitHttp";
 import { ExamLiveRoomStore, LiveRoomError } from "./ExamLiveRoomStore";
+import { LiveStudyBridgeService } from "./LiveStudyBridgeService";
 import { ExamStudioError, identifier, object, resourceId } from "./validation";
 
 function reply(value: unknown, status = 200) {
@@ -119,6 +121,25 @@ export async function setLiveRoomTeamEndpoint(request: Request, params: Promise<
     const { code } = await params;
     const raw = object(await jsonBody(request, 4 * 1024), ["teamKey"]);
     const result = await ExamLiveRoomStore.setTeam(user.sub, user.sessionId, code, raw.teamKey);
+    await requireActiveSession(request, user, true);
+    return reply(result);
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function liveStudyActionEndpoint(request: Request, params: Promise<{ code: string }>) {
+  try {
+    requireCsrf(request);
+    const user = await requireActiveSession(request);
+    requireSessionOwner(request, user.sub);
+    if (!hasPostgres({ allowMissing: true })) return reply({ error: "UNAVAILABLE" }, 503);
+    const rate = await rateLimitStrict(`exam-studio:live-study:${user.sub}`, 30, 60_000);
+    if (!rate.allowed) return rateLimitRejection(rate, "Aguarde antes de repetir a ação de estudo.");
+    const { code } = await params;
+    const raw = object(await jsonBody(request, 4 * 1024), ["action"]);
+    if (!isStudyActionType(raw.action)) throw new LiveRoomError("INVALID_INPUT", 400, "action");
+    const result = await LiveStudyBridgeService.run(user.sub, user.sessionId, code, raw.action);
     await requireActiveSession(request, user, true);
     return reply(result);
   } catch (error) {
