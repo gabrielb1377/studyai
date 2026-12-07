@@ -148,6 +148,8 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
     expect(lastHealthSql).toContain("exam_studio_live_rooms");
     expect(lastHealthSql).toContain("exam_studio_live_participants");
     expect(lastHealthSql).toContain("exam_studio_live_answers");
+    expect(lastHealthSql).toContain("match_mode");
+    expect(lastHealthSql).toContain("points_awarded");
 
     schemaReadyResult = true;
     const h2 = await pgMod.postgresHealth();
@@ -466,6 +468,8 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
     const rb0011 = readFileSync(path.join(process.cwd(), "migrations/0011_ex2d_grading_and_release.rollback.sql"), "utf8");
     const m0012 = readFileSync(path.join(process.cwd(), "migrations/0012_ex3a_live_rooms.sql"), "utf8");
     const rb0012 = readFileSync(path.join(process.cwd(), "migrations/0012_ex3a_live_rooms.rollback.sql"), "utf8");
+    const m0013 = readFileSync(path.join(process.cwd(), "migrations/0013_ex3b_scoring_teams_podium.sql"), "utf8");
+    const rb0013 = readFileSync(path.join(process.cwd(), "migrations/0013_ex3b_scoring_teams_podium.rollback.sql"), "utf8");
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0005.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0006.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0007.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
@@ -473,7 +477,8 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0009.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0010.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0011.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(m0012.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
+    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0012.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
+    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(m0013.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
 
     await adminPool.query(`CREATE DATABASE ${freshDb}`);
     await adminPool.query(`CREATE DATABASE ${legacyDb}`);
@@ -491,6 +496,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       await freshPool.query(m0010);
       await freshPool.query(m0011);
       await freshPool.query(m0012);
+      await freshPool.query(m0013);
       const attemptColumns = await freshPool.query<{ column_name: string }>(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'exam_studio_application_attempts' AND column_name IN ('session_id', 'last_activity_at') ORDER BY column_name",
       );
@@ -531,8 +537,9 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
         "feedback_reports_owner_created_idx",
       ]);
 
-      // 2) Banco legado pré-0001 (31 tabelas: sem exam_attempts, sem 0002–0012)
+      // 2) Banco legado pré-0001 (31 tabelas: sem exam_attempts, sem 0002–0013)
       await legacyPool.query(schemaSql);
+      await legacyPool.query(rb0013);
       await legacyPool.query(rb0012);
       await legacyPool.query(rb0011);
       await legacyPool.query(rb0010);
@@ -562,10 +569,10 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
         "INSERT INTO usage_quotas (user_id, date, minute_bucket, requests_count, tokens_count) VALUES ('u-leg', CURRENT_DATE, 0, 12, 4500)",
       );
 
-      // Aplicar novamente a sequência 0001–0012 para verificar idempotência.
+      // Aplicar novamente a sequência 0001–0013 para verificar idempotência.
       for (const sql of [
-        m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012,
-        m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012,
+        m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012, m0013,
+        m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012, m0013,
       ]) {
         await legacyPool.query(sql);
       }
@@ -592,6 +599,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       ).rejects.toThrow();
 
       // Upgrade de banco anterior à 0004 via schema.sql preserva dados.
+      await legacyPool.query(rb0013);
       await legacyPool.query(rb0012);
       await legacyPool.query(rb0011);
       await legacyPool.query(rb0010);
@@ -611,6 +619,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       );
       expect(Number(upgradedCount.rows[0].count)).toBe(54);
 
+      await legacyPool.query(rb0013);
       await legacyPool.query(rb0012);
       await legacyPool.query(rb0011);
       await legacyPool.query(rb0010);
@@ -638,6 +647,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       expect(rtAfter.rowCount).toBe(1);
 
       // Ensaio de rollback em ordem inversa, preservando dados base.
+      await legacyPool.query(rb0013);
       await legacyPool.query(rb0012);
       await legacyPool.query(rb0011);
       await legacyPool.query(rb0010);
@@ -668,6 +678,7 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       await legacyPool.query(m0010);
       await legacyPool.query(m0011);
       await legacyPool.query(m0012);
+      await legacyPool.query(m0013);
       const finalCount = await legacyPool.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
       );
