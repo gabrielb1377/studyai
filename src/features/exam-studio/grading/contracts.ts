@@ -81,6 +81,8 @@ export type ParticipantAttemptResult = {
   totalScore: number | null;
   maxTotalScore: number | null;
   releasedAt: string | null;
+  rankPosition: number | null;
+  rankTotal: number | null;
   message: string;
   items: ParticipantItemResult[];
 };
@@ -253,6 +255,8 @@ export function projectParticipantAttemptResult(input: {
   scoreVisibility: ScoreVisibility;
   answerKeyVisibility: AnswerKeyVisibility;
   serverNowMs: number;
+  rankPosition?: number | null;
+  rankTotal?: number | null;
   items: Array<{
     itemId: string;
     prompt: string;
@@ -289,6 +293,8 @@ export function projectParticipantAttemptResult(input: {
       totalScore: null,
       maxTotalScore: null,
       releasedAt: null,
+      rankPosition: null,
+      rankTotal: null,
       message: "Tentativa invalidada após revisão humana. A nota não é contabilizada.",
       items: [],
     };
@@ -307,6 +313,8 @@ export function projectParticipantAttemptResult(input: {
       totalScore: null,
       maxTotalScore: null,
       releasedAt: null,
+      rankPosition: null,
+      rankTotal: null,
       message: "Aguardando liberação de resultados pelo organizador.",
       items: [],
     };
@@ -324,6 +332,8 @@ export function projectParticipantAttemptResult(input: {
     totalScore: input.totalScore,
     maxTotalScore: input.maxTotalScore,
     releasedAt: input.releasedAt,
+    rankPosition: input.rankPosition ?? null,
+    rankTotal: input.rankTotal ?? null,
     message: answerKeyReleased
       ? "Resultado e gabarito liberados."
       : "Resultado liberado. Gabarito não disponibilizado para esta aplicação.",

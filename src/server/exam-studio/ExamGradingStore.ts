@@ -10,6 +10,7 @@ import { evaluateDeterministically } from "@/features/exam-studio/ai/determinist
 import {
   computeGradingRollup,
   projectParticipantAttemptResult,
+  resolveParticipantRelease,
   toSyntheticAnswer,
   type AttemptGradingStatus,
   type AttemptItemGrade,
@@ -18,6 +19,7 @@ import {
   type OrganizerGradingOverview,
   type ParticipantAttemptResult,
 } from "@/features/exam-studio/grading/contracts";
+import { rankValidAttempts } from "@/features/exam-studio/analytics/contracts";
 import { transaction } from "@/server/database/Postgres";
 import { AttemptError } from "./ExamAttemptStore";
 
@@ -603,6 +605,8 @@ export const ExamGradingStore = {
           totalScore: null,
           maxTotalScore: null,
           releasedAt: null,
+          rankPosition: null,
+          rankTotal: null,
           message: "Tentativa ainda em andamento.",
           items: [],
         };
@@ -637,6 +641,74 @@ export const ExamGradingStore = {
         )
       ).rows[0];
 
+      const allGraded =
+        items.length > 0 && gradeRows.length === items.length && gradeRows.every((g) => g.final_score !== null);
+      const releaseState = resolveParticipantRelease({
+        attemptStatus: row.status,
+        gradingStatus: refreshed.grading_status,
+        releasedAt: refreshed.released_at?.toISOString() ?? null,
+        allGraded,
+        appStatus: row.app_status,
+        closesAt: row.closes_at?.toISOString() ?? null,
+        scoreVisibility: row.score_visibility,
+        answerKeyVisibility: row.answer_key_visibility,
+        serverNowMs: row.server_now.getTime(),
+      });
+
+      let rankPosition: number | null = null;
+      let rankTotal: number | null = null;
+      if (releaseState.scoreReleased && !releaseState.invalidated) {
+        const rankRows = await client.query<{
+          id: string;
+          participant_id: string;
+          user_id: string;
+          attempt_number: number;
+          status: AttemptStatus;
+          grading_status: AttemptGradingStatus;
+          total_score: number | null;
+          max_total_score: number | null;
+          started_at: Date;
+          submitted_at: Date | null;
+          finalized_at: Date | null;
+          released_at: Date | null;
+        }>(
+          `SELECT id, participant_id, user_id, attempt_number, status, grading_status,
+                  total_score, max_total_score, started_at, submitted_at, finalized_at, released_at
+           FROM exam_studio_application_attempts
+           WHERE application_id = $1
+             AND status NOT IN ('in_progress', 'invalidated')
+             AND grading_status IN ('graded', 'released')
+             AND total_score IS NOT NULL
+             AND max_total_score IS NOT NULL
+             AND max_total_score > 0
+             AND (released_at IS NOT NULL OR $2 <> 'manual' OR id = $3)`,
+          [applicationId, row.score_visibility, row.id],
+        );
+        const { ranking } = rankValidAttempts(
+          rankRows.rows.map((item) => ({
+            attemptId: item.id,
+            participantId: item.participant_id,
+            userId: item.user_id,
+            displayName: "",
+            email: "",
+            attemptNumber: item.attempt_number,
+            status: item.status,
+            gradingStatus: item.grading_status,
+            totalScore: item.total_score,
+            maxTotalScore: item.max_total_score,
+            startedAt: item.started_at.toISOString(),
+            submittedAt: item.submitted_at?.toISOString() ?? null,
+            finalizedAt: item.finalized_at?.toISOString() ?? null,
+            releasedAt: item.released_at?.toISOString() ?? null,
+          })),
+        );
+        const match = ranking.find((entry) => entry.attemptId === row.id);
+        if (match && ranking.length > 0) {
+          rankPosition = match.rank;
+          rankTotal = ranking.length;
+        }
+      }
+
       const gradesByItem = new Map(gradeRows.map((g) => [g.item_id, g]));
       return projectParticipantAttemptResult({
         attemptId: row.id,
@@ -647,6 +719,8 @@ export const ExamGradingStore = {
         totalScore: refreshed.total_score,
         maxTotalScore: refreshed.max_total_score,
         releasedAt: refreshed.released_at?.toISOString() ?? null,
+        rankPosition,
+        rankTotal,
         appStatus: row.app_status,
         closesAt: row.closes_at?.toISOString() ?? null,
         scoreVisibility: row.score_visibility,
