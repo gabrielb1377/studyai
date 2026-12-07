@@ -136,7 +136,14 @@ test("EX-2B UI: início, autosave, reload e envio", async ({ browser, baseURL })
     await expect(secondTab.getByRole("region", {name: "Tentativa da prova"}).getByRole("alert")).toContainText("alterada em outra sessão");
     await expect(secondTab.getByLabel("Verdadeiro", {exact: true})).toBeChecked();
     await secondTab.close({runBeforeUnload: false});
+    const confirmedSave = page.waitForResponse(response => {
+      const request = response.request();
+      if (request.method() !== "POST" || !response.url().includes(`/applications/${app.id}/attempts/`)) return false;
+      try { return request.postDataJSON()?.action === "save" && response.status() === 200; } catch { return false; }
+    });
     await page.getByLabel("Falso", {exact: true}).check();
+    const persisted = await confirmedSave;
+    expect((await persisted.json() as {answers: Record<string, {value?: boolean}>}).answers["item-1"].value).toBe(false);
     await expect(page.getByText("Respostas salvas")).toBeVisible();
     expect((await page.request.post("/auth/logout", {headers: participant.write})).status()).toBe(200);
     const organizerInSameBrowser = await login(page.request, org.email, org.id);
@@ -147,6 +154,7 @@ test("EX-2B UI: início, autosave, reload e envio", async ({ browser, baseURL })
     await login(page.request, bob.email, bob.id);
     await page.reload();
     await expect(page.getByLabel("Falso", {exact: true})).toBeChecked();
+    await expect(page.getByRole("alert").filter({hasText: "Armazenamento local indisponível"})).toHaveCount(0);
     await page.getByRole("button", {name: "Revisar e enviar"}).click();
     await page.getByRole("button", {name: "Confirmar envio"}).click();
     await expect(page.getByRole("heading", {name: "Prova enviada"})).toBeVisible();

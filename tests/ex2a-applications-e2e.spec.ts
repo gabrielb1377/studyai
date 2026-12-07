@@ -88,6 +88,13 @@ test("EX-2A UI: fluxo guiado do organizador, convite, participante, revogação,
     });
     expect(pub.status()).toBe(201);
 
+    // Confirma a lista real do organizador antes de testar sua apresentação.
+    const initialList = await page.request.get("/api/exam-studio/applications?scope=organizer&limit=50", {
+      headers: {...org.auth.headers, "x-studyai-session-user": org.account.id},
+    });
+    expect(initialList.status()).toBe(200);
+    expect((await initialList.json() as {items: unknown[]}).items).toHaveLength(0);
+
     // 1. Estado vazio útil e abertura do assistente.
     await page.setViewportSize({ width: 1280, height: 820 });
     await page.goto("/provas/studio/aplicacoes");
