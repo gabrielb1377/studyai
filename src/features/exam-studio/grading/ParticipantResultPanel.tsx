@@ -72,9 +72,16 @@ export function ParticipantResultPanel({
           <h4 className="text-base font-semibold">Resultado final</h4>
           <p className="text-xs text-muted-foreground">{result.message}</p>
         </div>
-        <Badge className="text-sm">
-          {formatUnits(result.totalScore ?? 0)} / {formatUnits(result.maxTotalScore ?? 0)}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          {result.rankPosition !== null && result.rankTotal !== null && (
+            <Badge variant="outline" className="text-xs">
+              Posição: {result.rankPosition}º de {result.rankTotal}
+            </Badge>
+          )}
+          <Badge className="text-sm">
+            {formatUnits(result.totalScore ?? 0)} / {formatUnits(result.maxTotalScore ?? 0)}
+          </Badge>
+        </div>
       </div>
 
       <ul className="space-y-3">

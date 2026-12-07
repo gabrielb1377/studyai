@@ -25,6 +25,7 @@ import { formatUnits } from "../labels";
 import { ExamAttemptWorkspace } from "../attempts/ExamAttemptWorkspace";
 import { OrganizerIntegrity } from "../integrity/OrganizerIntegrity";
 import { OrganizerGrading } from "../grading/OrganizerGrading";
+import { OrganizerAnalytics } from "../analytics/OrganizerAnalytics";
 import {
   allowedNextStatuses,
   answerKeyVisibilities,
@@ -95,6 +96,7 @@ export function ExamApplicationDetailWorkspace({
   const [inviteExpiryHours, setInviteExpiryHours] = useState("168");
   const [lastCreatedCode, setLastCreatedCode] = useState<{ code: string; hint: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [analyticsVersion, setAnalyticsVersion] = useState(0);
 
   // Destructive confirmation state (accessible inline confirmation, no window.confirm)
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
@@ -900,8 +902,24 @@ export function ExamApplicationDetailWorkspace({
         )}
       </section>
 
-      <OrganizerIntegrity key={`${ownerId}:${applicationId}`} ownerId={ownerId} applicationId={applicationId} />
-      <OrganizerGrading key={`grading:${ownerId}:${applicationId}`} ownerId={ownerId} applicationId={applicationId} />
+      <OrganizerIntegrity
+        key={`${ownerId}:${applicationId}`}
+        ownerId={ownerId}
+        applicationId={applicationId}
+        onUpdated={() => setAnalyticsVersion((v) => v + 1)}
+      />
+      <OrganizerGrading
+        key={`grading:${ownerId}:${applicationId}`}
+        ownerId={ownerId}
+        applicationId={applicationId}
+        onUpdated={() => setAnalyticsVersion((v) => v + 1)}
+      />
+      <OrganizerAnalytics
+        key={`analytics:${ownerId}:${applicationId}`}
+        ownerId={ownerId}
+        applicationId={applicationId}
+        refreshKey={analyticsVersion}
+      />
       {/* Participants section */}
       <section aria-labelledby="ex2a-participants-heading" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -54,7 +54,15 @@ function renderAnswerSummary(answer: AttemptAnswer | null): string {
   return answer.justification ? `${main}\nJustificativa: ${answer.justification}` : main;
 }
 
-export function OrganizerGrading({ ownerId, applicationId }: { ownerId: string; applicationId: string }) {
+export function OrganizerGrading({
+  ownerId,
+  applicationId,
+  onUpdated,
+}: {
+  ownerId: string;
+  applicationId: string;
+  onUpdated?: () => void;
+}) {
   const [overview, setOverview] = useState<OrganizerGradingOverview | null>(null);
   const [selectedAttemptId, setSelectedAttemptId] = useState<string>("");
   const [draftScores, setDraftScores] = useState<Record<string, string>>({});
@@ -115,6 +123,7 @@ export function OrganizerGrading({ ownerId, applicationId }: { ownerId: string; 
         feedback: draftFeedbacks[itemId] ?? "",
       });
       await load();
+      onUpdated?.();
       setMessage("Nota e feedback salvos.");
     } catch {
       setError("Não foi possível salvar a nota da questão.");
@@ -133,6 +142,7 @@ export function OrganizerGrading({ ownerId, applicationId }: { ownerId: string; 
         requestId: crypto.randomUUID(),
       });
       await load();
+      onUpdated?.();
       setMessage("Sugestão assistida por IA registrada. Revise e ajuste se necessário.");
     } catch {
       setError("Correção assistida indisponível no momento; preencha a nota manualmente.");
@@ -148,6 +158,7 @@ export function OrganizerGrading({ ownerId, applicationId }: { ownerId: string; 
     try {
       const res = await GradingClient.releaseResults(ownerId, applicationId, attemptIds);
       await load();
+      onUpdated?.();
       setMessage(
         res.releasedCount > 0
           ? `${res.releasedCount} resultado(s) liberado(s) para o(s) participante(s).`
@@ -210,11 +221,11 @@ export function OrganizerGrading({ ownerId, applicationId }: { ownerId: string; 
       ) : (
         <div className="space-y-4 border-t pt-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <label className="grid gap-1 text-sm font-medium sm:min-w-80">
+            <label className="grid min-w-0 gap-1 text-sm font-medium sm:min-w-80">
               Tentativa finalizada
               <select
                 aria-label="Tentativa para correção"
-                className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
+                className="h-9 w-full max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-sm"
                 value={selectedAttemptId}
                 onChange={(e) => setSelectedAttemptId(e.target.value)}
               >
