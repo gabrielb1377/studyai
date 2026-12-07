@@ -142,7 +142,7 @@ jobs:
           FEEDBACK_ADMIN_USER_IDS: mm2e-admin-fixture
           MM2E_PG_FIXTURE: "1"
           PLAYWRIGHT_PORT: "3208"
-      - name: EX-1A through EX-2C with PostgreSQL, Chromium and restricted role
+      - name: EX-1A through EX-2D with PostgreSQL, Chromium and restricted role
         id: ex1_integration
         run: npm run test:e2e -- -c playwright.ex1a.config.ts --retries=0 --trace=retain-on-failure --output=test-results/ex1-integration
         env:
@@ -158,6 +158,7 @@ jobs:
           EX2A_PG_FIXTURE: "1"
           EX2B_PG_FIXTURE: "1"
           EX2C_PG_FIXTURE: "1"
+          EX2D_PG_FIXTURE: "1"
           PLAYWRIGHT_PORT: "3214"
       - uses: actions/upload-artifact@v4
         if: failure() && steps.ex1_integration.outcome == 'failure'

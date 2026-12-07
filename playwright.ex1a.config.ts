@@ -22,6 +22,7 @@ if (process.env.EX1E_PG_FIXTURE === "1") specs.push("ex1e-publish-pg.spec.ts", "
 if (process.env.EX2A_PG_FIXTURE === "1") specs.push("ex2a-applications-pg.spec.ts", "ex2a-applications-e2e.spec.ts");
 if (process.env.EX2B_PG_FIXTURE === "1") specs.push("ex2b-attempts-pg.spec.ts", "ex2b-attempts-e2e.spec.ts");
 if (process.env.EX2C_PG_FIXTURE === "1") specs.push("ex2c-integrity-review.spec.ts");
+if (process.env.EX2D_PG_FIXTURE === "1") specs.push("ex2d-grading-release.spec.ts");
 
 export default defineConfig({
   testDir: "./tests",

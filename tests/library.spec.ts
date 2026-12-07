@@ -58,6 +58,7 @@ test("combina disciplina e tipo, permite recuperar a busca por teclado e preserv
   const list = page.getByRole("button", { name: "Visualização Lista" });
   await list.click();
   await page.reload();
+  await expect(list).toBeVisible({ timeout: 10_000 });
   await expect(list).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("article")).toHaveCount(2);
   await page.getByRole("button", { name: "Visualização Grade" }).click();

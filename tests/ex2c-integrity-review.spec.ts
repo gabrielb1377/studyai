@@ -40,7 +40,7 @@ test.describe("EX-2C — Contratos de integridade e revisão humana", () => {
     const m0010 = readFileSync(path.join(process.cwd(), "migrations/0010_ex2c_integrity_and_review.sql"), "utf8")
       .replace(/\r\n/g, "\n")
       .trimEnd();
-    expect(schemaSql.endsWith(m0010)).toBe(true);
+    expect(schemaSql.includes(m0010)).toBe(true);
   });
 });
 
@@ -368,6 +368,7 @@ test.describe("EX-2C — PostgreSQL real, segurança e E2E Chromium", () => {
       });
 
       await page.goto(`/provas/studio/aplicacoes/${app.id}`);
+      await expect(page.locator("main#conteudo")).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: "Iniciar prova" }).click();
       await page.getByRole("button", { name: "Confirmar início" }).click();
       await expect(page.getByText(`Participante: ${bob.id}`, { exact: false })).toBeVisible();
