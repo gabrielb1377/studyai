@@ -1,4 +1,12 @@
-## Estado atual — EX-3A concluída: Fundação de Salas Multiplayer e Cronômetro Sincronizado (`v1.3-development`, 07/12/2026)
+## Estado atual — EX-3B concluída: Pontuação por velocidade, ranking por rodada, pódio e equipes (`v1.3-development`, 07/12/2026)
+
+- **CI de `c15fe69` (run `47929051003`)**: `quality` e `e2e (1,3,4)` aprovados; `postgres` e `e2e (2)` falharam por `tests/ex2d-grading-release.spec.ts:141` (`schema.sql.endsWith(m0011)`, obsoleto após a `0012`). Corrigido para `includes` (e idem para `0012` em `ex3a-live-rooms.spec.ts`). Não foi timeout.
+- **Entrega EX-3B ([EX3B_SCORING_TEAMS_PODIUM.md](docs/EX3B_SCORING_TEAMS_PODIUM.md)) — R$ 0/mês**: migration `0013` + rollback (colunas `match_mode`, `team_count`, `team_key`, `team_label`, `total_points`, `response_time_ms`, `points_awarded`; schema segue com `54` tabelas), pontuação base + bônus de velocidade (até +50%, linear) com tempo medido pelo PostgreSQL, ranking com desempate determinístico, modo equipes (2 a 4; troca só no `lobby`; vence a maior média por integrante), `POST /live-rooms/[code]/team`, sigilo em `question_open` e UI modular (`LiveRoomLeaderboard`, `LiveRoomPodium`, `LiveRoomTeamPicker`).
+- **Validação local (`--retries=0`, PG18 descartável na porta `54713`, encerrado ao final)**: `ex3b` 8/8, `ex3a` 5/5, `ex2d` 5/5 e `lote4` 7/7; `typecheck`, `lint` (0 erros; nenhum aviso nos arquivos novos), `build` e `git diff --check` aprovados. A cadeia completa EX-1A–EX-3B da CI não foi reexecutada localmente.
+- **Preservados**: `main`, `v1.1-development`, `exp/s3-direct-upload`, `feature/sprint29-1-tutor` e configs locais de agentes fora dos commits.
+- **Próxima etapa**: EX-3C (campeonatos encadeados e conversão de erros em flashcards/revisão espaçada/Tutor/Professor), ainda não iniciada.
+
+## Histórico — EX-3A concluída: Fundação de Salas Multiplayer e Cronômetro Sincronizado (`v1.3-development`, 07/12/2026)
 
 - **CI anterior (`47925458140` em `282e29a`, EX-2E/F)**: `quality` e `e2e (1..4)` aprovados (incluindo `tests/polish.spec.ts:124`); job `postgres` cancelado por atingir o limite anterior de `15m0s` executando toda a trilha acumulada sequencialmente (elevado para `timeout-minutes: 30` em `.github/workflows/ci.yml`, alinhado com `e2e`).
 - **Entrega EX-3A ([EX3A_LIVE_MULTIPLAYER_ROOMS.md](docs/EX3A_LIVE_MULTIPLAYER_ROOMS.md)) — custo adicional R$ 0/mês**:
