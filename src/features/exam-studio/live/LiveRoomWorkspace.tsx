@@ -11,13 +11,19 @@ import { formatUnits, questionKindLabels } from "../labels";
 import {
   computeRemainingSeconds,
   MAX_QUESTION_DURATION_SECONDS,
+  MAX_TEAM_COUNT,
   MIN_QUESTION_DURATION_SECONDS,
+  MIN_TEAM_COUNT,
   normalizeRoomCode,
+  type LiveMatchMode,
   type LiveRoomState,
   type LiveRoomsDashboard,
   type LiveRoomStatus,
 } from "./contracts";
 import { LiveRoomApiError, LiveRoomClient } from "./LiveRoomClient";
+import { LiveRoomLeaderboard, LiveRoomTeamStandings } from "./LiveRoomLeaderboard";
+import { LiveRoomPodium } from "./LiveRoomPodium";
+import { LiveRoomTeamPicker } from "./LiveRoomTeamPicker";
 
 const statusLabels: Record<LiveRoomStatus, string> = {
   lobby: "Lobby",
@@ -45,6 +51,10 @@ function describeLiveError(err: unknown): string {
         return "Você já enviou sua resposta nesta rodada.";
       case "INVALID_ANSWER":
         return "Selecione ou preencha uma resposta válida antes de enviar.";
+      case "TEAM_LOCKED":
+        return "As equipes ficam travadas depois que a partida começa.";
+      case "NOT_TEAM_MODE":
+        return "Esta sala está no modo individual.";
       case "REVISION_CONFLICT":
         return "O estado da sala foi atualizado em outra ação; recarregue o estado atual.";
       default:
@@ -66,6 +76,8 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
   const [selectedExamVersionId, setSelectedExamVersionId] = useState<string>("");
   const [roomTitle, setRoomTitle] = useState<string>("Sala ao vivo");
   const [durationSeconds, setDurationSeconds] = useState<string>("30");
+  const [matchMode, setMatchMode] = useState<LiveMatchMode>("individual");
+  const [teamCount, setTeamCount] = useState<number>(2);
 
   // Participant join state
   const [joinCodeInput, setJoinCodeInput] = useState<string>("");
@@ -187,10 +199,26 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
         examVersionId: selectedExamVersionId,
         title: roomTitle.trim() || "Sala ao vivo",
         questionDurationSeconds: parsedSecs,
+        matchMode,
+        ...(matchMode === "teams" ? { teamCount } : {}),
         requestId: crypto.randomUUID(),
       });
       setActiveCode(created.code);
       setNotice(`Sala ${created.code} criada no lobby.`);
+    } catch (err) {
+      setError(describeLiveError(err));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleSelectTeam = async (teamKey: string) => {
+    if (!activeCode) return;
+    setBusyKey("team");
+    setError(null);
+    try {
+      await LiveRoomClient.setTeam(ownerId, activeCode, teamKey);
+      setRoomState(await LiveRoomClient.getState(ownerId, activeCode));
     } catch (err) {
       setError(describeLiveError(err));
     } finally {
@@ -392,6 +420,48 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                   />
                 </label>
 
+                <fieldset className="min-w-0 space-y-2">
+                  <legend className="text-sm font-medium">Modo de disputa</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["individual", "Individual"],
+                        ["teams", "Batalha de equipes"],
+                      ] as const
+                    ).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={matchMode === mode}
+                        data-testid={`live-mode-${mode}`}
+                        onClick={() => setMatchMode(mode)}
+                        className={`min-w-0 break-words rounded-lg border px-2 py-2 text-sm font-medium ${
+                          matchMode === mode ? "border-primary bg-primary/10" : "bg-background hover:bg-muted"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {matchMode === "teams" && (
+                    <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                      Número de equipes ({MIN_TEAM_COUNT} a {MAX_TEAM_COUNT})
+                      <select
+                        aria-label="Número de equipes"
+                        className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-sm"
+                        value={teamCount}
+                        onChange={(e) => setTeamCount(Number(e.target.value))}
+                      >
+                        {Array.from({ length: MAX_TEAM_COUNT - MIN_TEAM_COUNT + 1 }, (_, i) => MIN_TEAM_COUNT + i).map((n) => (
+                          <option key={n} value={n}>
+                            {n} equipes
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </fieldset>
+
                 <Button
                   type="submit"
                   disabled={busyKey !== null || !selectedExam || !selectedExam.compatible}
@@ -421,6 +491,7 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                       <p className="text-xs text-muted-foreground">
                         {room.viewerRole === "host" ? "Host" : "Participante"} · {statusLabels[room.status]} ·{" "}
                         {room.participantCount} participante(s) · {room.questionDurationSeconds}s/pergunta
+                        {room.matchMode === "teams" ? ` · ${room.teamCount} equipes` : ""}
                       </p>
                     </div>
                     <Button type="button" size="sm" variant="outline" onClick={() => setActiveCode(room.code)}>
@@ -451,7 +522,8 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
               </div>
               <p className="text-xs text-muted-foreground">
                 Código da sala: <strong className="font-mono text-foreground">{roomState.room.code}</strong> ·{" "}
-                {roomState.room.questionCount} questão(ões) · {roomState.room.questionDurationSeconds}s por pergunta
+                {roomState.room.questionCount} questão(ões) · {roomState.room.questionDurationSeconds}s por pergunta ·{" "}
+                {roomState.room.matchMode === "teams" ? `Batalha de ${roomState.room.teamCount} equipes` : "Individual"}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -467,6 +539,14 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
 
           {roomState.room.status === "lobby" && (
             <div className="space-y-4">
+              {roomState.room.matchMode === "teams" && (
+                <LiveRoomTeamPicker
+                  state={roomState}
+                  busy={busyKey !== null}
+                  onSelect={(key) => void handleSelectTeam(key)}
+                />
+              )}
+
               <div className="space-y-2">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                   <Users className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -483,6 +563,7 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                       <li key={p.participantId} className="rounded-lg border bg-muted/20 px-3 py-2 text-sm">
                         <span className="font-medium">{p.displayName}</span>
                         {p.isSelf && <span className="ml-2 text-xs text-muted-foreground">(você)</span>}
+                        {p.teamLabel && <span className="block text-xs text-muted-foreground">{p.teamLabel}</span>}
                       </li>
                     ))}
                   </ul>
@@ -562,6 +643,15 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                   </Button>
                 </div>
               )}
+
+              {roomState.leaderboard && (
+                <div className="space-y-3 border-t pt-3">
+                  <p className="text-xs text-muted-foreground">
+                    Placar consolidado das rodadas anteriores (a rodada atual só aparece na revelação).
+                  </p>
+                  <LiveRoomLeaderboard entries={roomState.leaderboard} limit={5} title="Ranking até a rodada anterior" />
+                </div>
+              )}
             </div>
           )}
 
@@ -593,8 +683,9 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                 <div role="status" className="rounded-lg border bg-muted/20 p-3 text-sm">
                   {roomState.myAnswer ? (
                     roomState.myAnswer.isCorrect ? (
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                        Você acertou esta rodada!
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-300" data-testid="live-my-points">
+                        Você acertou esta rodada! +{roomState.myAnswer.pointsAwarded ?? 0} pts (base{" "}
+                        {roomState.myAnswer.basePoints ?? 0} + velocidade {roomState.myAnswer.speedBonus ?? 0})
                       </span>
                     ) : (
                       <span className="font-semibold text-destructive">
@@ -604,6 +695,13 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                   ) : (
                     <span className="text-muted-foreground">Você não enviou resposta dentro do prazo desta rodada.</span>
                   )}
+                </div>
+              )}
+
+              {roomState.leaderboard && (
+                <div className="space-y-3">
+                  <LiveRoomLeaderboard entries={roomState.leaderboard} limit={5} showRound title="Ranking parcial" />
+                  {roomState.teamStandings && <LiveRoomTeamStandings standings={roomState.teamStandings} />}
                 </div>
               )}
 
@@ -624,6 +722,9 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                 Todas as {roomState.room.questionCount} questão(ões) foram concluídas com{" "}
                 {roomState.participants.length} participante(s) conectado(s).
               </p>
+              {roomState.leaderboard && (
+                <LiveRoomPodium leaderboard={roomState.leaderboard} teamStandings={roomState.teamStandings} />
+              )}
               <Button type="button" variant="outline" onClick={handleExitRoom}>
                 Voltar para Ao Vivo
               </Button>
