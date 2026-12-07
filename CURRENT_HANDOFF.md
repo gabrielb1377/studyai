@@ -1,3 +1,24 @@
+## EX-2B — implementação local em andamento
+
+- Revisão do PR #5: o início após expiração agora cria a próxima tentativa na mesma transação e associa sua chave idempotente; a revisão de envio desconsidera respostas vazias e o cálculo pode ser limpo. Validação local: 10 testes de contratos/políticas, 3 testes integrados PostgreSQL/Chromium e repetição do teste de interface ampliado (1/1), sem retries; typecheck, lint (0 erros, 41 avisos), build e diff-check aprovados. A CI anterior 47890568869 passou 6/6 no HEAD 7d2b230; conferir a nova CI no HEAD atualizado antes do merge. Registros de CI pendente abaixo são históricos.
+
+- Worktree `D:/studyai-ex2b`, branch `feature/ex2b-attempt-lifecycle`, continuação do checkpoint `3ea79af5f26e80741b4e628c9e411e0f6d0d4e7f`. Conferir o HEAD real e a CI antes de considerar o gate concluído.
+- A junction `node_modules` foi substituída por cópia local das dependências dos lockfiles idênticos. A worktree `D:/studyai-ex2` foi preservada; o registro abaixo descreve o checkpoint anterior.
+- Implementação em desenvolvimento: API autenticada de tentativas, relógio de servidor, gravação idempotente com revisão, projeção sem gabaritos, mídia autorizada e interface do participante. A conclusão e a segurança integral ainda dependem dos testes pendentes.
+- PostgreSQL 18 descartável e role restrita: teste focado de tentativa e regressão EX-2A passaram; navegador verificou início, resposta, reload e envio; 9 testes de contratos/políticas passaram. Resultados anteriores não substituem o gate final.
+- A confirmação antecipada com entrada tardia bloqueada não libera questões nem anexos antes do horário. Passaram testes focados de recuperação offline, dez formatos com justificativa, duas abas, A→B→A, mídia restrita, concorrência, expiração, revogação e migration descartável; typecheck, lint (0 erros, 41 avisos) e build passaram com Node 22; a CI remota permanece pendente.
+- A CI `47453238374` do PR #5 ficou 5/6: PostgreSQL falhou no teste EX-2B porque um aviso de inicialização obsoleta após troca de conta interceptou o botão. O trace mostrou mudança de geração durante uma transação local; a correção distingue apenas cancelamentos comprovadamente obsoletos e mantém avisos de falhas reais. O teste agora aguarda confirmação real do autosave e passou localmente; a próxima CI deve validar o novo HEAD.
+- Risco separado: a EX-2A apresentou lentidão local na preparação e, em outra execução, a lista aguardou respostas de API; a consulta real de prontidão foi acrescentada sem remover assertions e o teste isolado passou. A causa completa da intermitência anterior de sessão não foi comprovada. Não há homologação de produção.
+- Expiração de tentativas é atualmente verificada quando a API é consultada, sem tarefa de fundo; mídia requer verificação de integridade e autorização por tentativa. Não afirmar homologação nem suporte completo a produção.
+
+## EX-2B — checkpoint local de persistência inicial
+
+- Worktree `D:/studyai-ex2b`, branch `feature/ex2b-attempt-lifecycle`, baseada no merge homologado `4c13000a5b8b97b417bbebe50ce4d65912d2c98f`. Contratos iniciais no commit `907b0be`.
+- A migration 0009 adiciona tabelas de tentativas e operações idempotentes, índices e vínculos entre aplicação, versão e participante. Schema e readiness foram atualizados. Banco descartável PostgreSQL 18 confirmou 48 tabelas e 7 testes de instalação, upgrade, reaplicação e rollback. A role sintética não tinha CREATE nem TRUNCATE.
+- A auditoria das worktrees está em `docs/EX2B_WORKTREE_AUDIT.md`. A junction `node_modules` da worktree atual depende da worktree `D:/studyai-ex2`.
+- Naquele checkpoint, serviços, interface e gate ainda estavam pendentes; o registro mais recente acima prevalece.
+- Naquele checkpoint, o próximo passo era implementar transações e APIs de tentativa.
+
 ## EX-2A — integração em validação
 
 - Base `3df615e69f6e7b34d151bb612081d964ec8831d4`, worktree `D:/studyai-ex2`, branch `feature/ex2a-application-foundation`. A implementação recuperada inclui contratos, aplicações, convites, participantes, interface e migration 0008.

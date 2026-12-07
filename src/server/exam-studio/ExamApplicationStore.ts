@@ -410,7 +410,7 @@ export const ExamApplicationStore = {
     const page = filters.page ?? 1;
     const limit = filters.limit ?? 20;
     const { rows } = await query<
-      ApplicationRow & { participant_id: string; participant_status: ParticipantStatus; participant_accepted_at: Date | null }
+      ApplicationRow & { participant_id: string; participant_status: ParticipantStatus; participant_accepted_at: Date | null; attempts_used: number }
     >(
       `SELECT
          a.id, a.owner_id, a.exam_id, a.exam_version_id, a.name, a.instructions, a.status,
@@ -423,7 +423,8 @@ export const ExamApplicationStore = {
          v.source_revision AS version_number_fallback,
          p.id AS participant_id,
          p.status AS participant_status,
-         p.accepted_at AS participant_accepted_at
+         p.accepted_at AS participant_accepted_at,
+         (SELECT count(*)::int FROM exam_studio_application_attempts t WHERE t.application_id = a.id AND t.user_id = p.user_id) AS attempts_used
        FROM exam_studio_application_participants AS p
        JOIN exam_studio_applications AS a ON a.id = p.application_id
        JOIN exam_studio_exam_versions AS v ON v.id = a.exam_version_id AND v.owner_id = a.owner_id
@@ -443,7 +444,7 @@ export const ExamApplicationStore = {
             id: row.participant_id,
             status: row.participant_status,
             acceptedAt: iso(row.participant_accepted_at),
-            attemptsUsed: 0,
+            attemptsUsed: row.attempts_used,
           },
           serverTime,
         ),
@@ -619,13 +620,17 @@ export const ExamApplicationStore = {
       throw new ExamApplicationError("NOT_FOUND", 404);
     }
 
+    const attempts = await query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM exam_studio_application_attempts WHERE application_id = $1 AND user_id = $2",
+      [applicationId, viewerId],
+    );
     return projectParticipantApplicationView(
       toSummary(row, emptyCounts()),
       {
         id: participant.id,
         status: participant.status,
         acceptedAt: iso(participant.accepted_at),
-        attemptsUsed: 0,
+        attemptsUsed: attempts.rows[0].count,
       },
       new Date().toISOString(),
     );

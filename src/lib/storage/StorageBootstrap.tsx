@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, RotateCw, X } from "lucide-react";
 import { STORAGE_ERROR_EVENT, StorageError, StorageManager } from "./StorageManager";
+import { currentDatabaseGeneration } from "./Database";
+
+/** Uma inicialização anterior à troca de conta não representa falha da nova sessão. */
+export function isObsoleteInitializationError(error: unknown, startedGeneration: number, currentGeneration: number) {
+  if (startedGeneration === currentGeneration || !(error instanceof Error)) return false;
+  return /^A conta mudou durante (a abertura do armazenamento local|a transação local|a operação de armazenamento)\. Tente novamente\.$/i.test(error.message);
+}
 
 type StorageNotice = {
   code?: string;
@@ -14,6 +21,7 @@ export function StorageBootstrap() {
 
   const initialize = () => {
     setNotice(null);
+    const generation = currentDatabaseGeneration();
     void StorageManager.initialize().catch((cause) => {
       const message = cause instanceof Error
         ? cause.message
@@ -21,7 +29,7 @@ export function StorageBootstrap() {
       const code = cause instanceof StorageError ? cause.code : "UNAVAILABLE";
       if (
         (cause instanceof Error && cause.name === "SessionChangedError") ||
-        /conta mudou durante a abertura/i.test(message)
+        isObsoleteInitializationError(cause, generation, currentDatabaseGeneration())
       ) {
         return;
       }
