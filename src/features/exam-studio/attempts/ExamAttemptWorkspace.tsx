@@ -7,6 +7,7 @@ import type { AssetRef, ParticipantQuestion } from "../contracts";
 import { ExamAttemptClient, AttemptApiError } from "./ExamAttemptClient";
 import { isAnswered, type AttemptAnswer, type AttemptSnapshot, type SaveAttemptAnswers } from "./contracts";
 import { ParticipantIntegrity } from "../integrity/ParticipantIntegrity";
+import { ParticipantResultPanel } from "../grading/ParticipantResultPanel";
 
 type Answers = Record<string, AttemptAnswer>;
 
@@ -204,7 +205,7 @@ export function ExamAttemptWorkspace({ applicationId, ownerId, maxAttempts, canS
   return <section className="space-y-4 border-t pt-4" aria-label="Tentativa da prova">
     {message && <div role="alert" className="space-y-2"><p>{message}</p>{dirty && <Button type="button" variant="outline" disabled={busy} onClick={() => {setMessage(null); void flush();}}>Tentar salvar novamente</Button>}</div>}
     {canStart && (!attempt || (attempt.status !== "in_progress" && attempt.attemptNumber < maxAttempts)) && (confirmStart ? <div className="space-y-2"><p>Ao confirmar, o prazo será controlado pelo servidor; se houver horário de abertura, as questões aparecerão somente nesse horário.</p><Button type="button" onClick={() => void start()} disabled={busy}>Confirmar início</Button>{" "}<Button type="button" variant="outline" onClick={() => setConfirmStart(false)} disabled={busy}>Cancelar</Button></div> : <Button type="button" onClick={() => {setMessage(null); setConfirmStart(true);}}>Iniciar prova</Button>)}
-    {attempt && attempt.status !== "in_progress" && <div role="status"><h3 className="font-semibold">{attempt.status === "submitted" ? "Prova enviada" : "Tentativa finalizada"}</h3><p>Comprovante: {attempt.attemptId}</p>{attempt.submittedAt && <p>Envio: {new Date(attempt.submittedAt).toLocaleString("pt-BR")}</p>}</div>}
+    {attempt && attempt.status !== "in_progress" && <div role="status" className="space-y-3"><h3 className="font-semibold">{attempt.status === "submitted" ? "Prova enviada" : attempt.status === "invalidated" ? "Tentativa invalidada" : "Tentativa finalizada"}</h3><p>Comprovante: {attempt.attemptId}</p>{attempt.submittedAt && <p>Envio: {new Date(attempt.submittedAt).toLocaleString("pt-BR")}</p>}<ParticipantResultPanel ownerId={ownerId} applicationId={applicationId} attemptId={attempt.attemptId} /></div>}
     {attempt?.status === "in_progress" && (attempt.questions.length === 0 ? <p role="status">Aguardando abertura em {new Date(attempt.startedAt).toLocaleString("pt-BR")}. As questões serão liberadas pelo servidor.</p> : <>
       <ParticipantIntegrity ownerId={ownerId} applicationId={applicationId} attemptId={attempt.attemptId} />
       <div className="flex flex-wrap justify-between gap-2"><p>Questão {index + 1} de {attempt.questions.length}</p><p role="timer">{seconds === null ? "Sem limite de tempo" : `Tempo restante: ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</p></div>
