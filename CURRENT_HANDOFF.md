@@ -1,4 +1,19 @@
-## EX-2B — implementação local em andamento
+## Estado atual — EX-2C concluída: Sinais de Integridade e Trilha de Revisão Humana (`v1.3-development`, 07/12/2026)
+
+- **Base EX-2B homologada**: PR #5 incorporado em `74d201cfacd08844da79cf5ae65319c9817ff1b9` (`v1.3-development`); CI do candidato `39b25af` aprovada **6/6** ([CI 47897847034](https://github.com/gabrielb1377/studyai/actions/runs/47897847034)).
+- **Entrega EX-2C ([EX2C_INTEGRITY_AND_REVIEW.md](docs/EX2C_INTEGRITY_AND_REVIEW.md)) — custo adicional R$ 0/mês**:
+  - **Sinais objetivos do participante (`ParticipantIntegrity.tsx`, `IntegrityClient.ts`)**: marca-d'água discreta (participante + tentativa) em `390x844` sem overflow, botão explícito de tela cheia + `fullscreenchange` (tratando rejeições de Promise), detecção com debounce de `visibility_hidden` e `focus_lost` em envio best-effort, e aviso transparente de que sinais auxiliam a revisão humana sem bloquear capturas ou detectar apps externos/autoria por IA.
+  - **Persistência & APIs (`0010_ex2c_integrity_and_review.sql`, `schema.sql`, `Postgres.ts`, `IntegrityStore.ts`, `integrityHttp.ts`)**: tabelas append-only `exam_studio_integrity_events` e `exam_studio_integrity_reviews` (triggers `55000` preservando apenas cascata LGPD), constraint `exam_studio_attempt_finalization_check` mantendo `submitted_at` e respostas em invalidação posterior, endpoints `/integrity` e `/review` com sessão ativa, CSRF, ownership estrito, whitelist sem metadados arbitrários, bloqueio pós-envio/expiração (`409`) e proteção anti-flood (`<= 5/s`, teto `300`/tentativa → `429`).
+  - **Trilha de revisão humana (`OrganizerIntegrity.tsx`, `ExamApplicationDetailWorkspace.tsx`)**: resumo e linha do tempo cronológica por tentativa e registro append-only de parecer (`cleared`, `flagged`, `invalidated`) com justificativa obrigatória (`1..2000` caracteres) e isolamento estrito entre organizadores.
+- **Validação local EX-2C (`--retries=0`, PostgreSQL 18 descartável `54655` + role restrita `studyai_mm2e_app` + Chromium)**:
+  - `tests/ex2c-integrity-review.spec.ts`: **5/5 aprovados** (`1.0m`) — 3 unitários (`contracts` + sync `0010`/`schema.sql`), API+PG (whitelist, CSRF, cross-user, pós-envio, flood `429`, triggers append-only, invalidação preservando envio/respostas) e E2E Chromium `390x844`.
+  - `tests/lote4-infrastructure-readiness.spec.ts`: **7/7 aprovados** (`11.8s`) — `PG4-1` (`0001`–`0010`, **50 tabelas**, upgrade legado, idempotência e rollback), `PG4-2` e `PG4-3`.
+  - Bateria integrada EX-2A/EX-2B: `ex2a-applications-e2e` **1/1**, `ex2a-applications-pg` **1/1**, `ex2b-attempts-e2e` **2/2**, `ex2b-attempts-pg` **1/1** (`5/5` aprovados).
+  - `npm run typecheck`, `npm run lint` (`0` erros, `41` avisos preexistentes), `npm run build` e `git diff --check` verdes.
+- **Preservados**: `main` (`7e3d89b`), `v1.1-development` (`1d0d698`), `exp/s3-direct-upload` (`7b7be19`), `feature/sprint29-1-tutor` (`c826759`), configs locais (`AGENTS.md`, `.mcp.json`, `CLAUDE.md`, `opencode.json`) e banco da demonstração (`54633`).
+- **Riscos residuais e próxima etapa**: validação em leitor de tela e dispositivo físico fora do escopo local; sinais dependem de navegador e revisão humana; respostas não confirmadas da EX-2B seguem em memória até confirmação. Próxima etapa canônica: **EX-2D** (correção automática/assistida reutilizando `deterministicGrader` + `ExamAIExecutor` e publicação controlada de notas/gabarito).
+
+## Histórico — EX-2B
 
 - Revisão do PR #5: o início após expiração agora cria a próxima tentativa na mesma transação e associa sua chave idempotente; a revisão de envio desconsidera respostas vazias e o cálculo pode ser limpo. Validação local: 10 testes de contratos/políticas, 3 testes integrados PostgreSQL/Chromium e repetição do teste de interface ampliado (1/1), sem retries; typecheck, lint (0 erros, 41 avisos), build e diff-check aprovados. A CI anterior 47890568869 passou 6/6 no HEAD 7d2b230; conferir a nova CI no HEAD atualizado antes do merge. Registros de CI pendente abaixo são históricos.
 

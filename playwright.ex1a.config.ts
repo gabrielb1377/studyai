@@ -21,6 +21,7 @@ if (process.env.EX1D_PG_FIXTURE === "1") specs.push("ex1d-ai-e2e.spec.ts", "ex1d
 if (process.env.EX1E_PG_FIXTURE === "1") specs.push("ex1e-publish-pg.spec.ts", "ex1e-publish-e2e.spec.ts");
 if (process.env.EX2A_PG_FIXTURE === "1") specs.push("ex2a-applications-pg.spec.ts", "ex2a-applications-e2e.spec.ts");
 if (process.env.EX2B_PG_FIXTURE === "1") specs.push("ex2b-attempts-pg.spec.ts", "ex2b-attempts-e2e.spec.ts");
+if (process.env.EX2C_PG_FIXTURE === "1") specs.push("ex2c-integrity-review.spec.ts");
 
 export default defineConfig({
   testDir: "./tests",

@@ -134,6 +134,29 @@ test("EX-2B: isolamento, revisão, idempotência, prazo e submissão", async ({ 
     expect(JSON.stringify(attempt)).not.toContain(SECRET);
     expect(JSON.stringify(attempt)).not.toContain("correction");
     const url = `${path}/${attempt.attemptId}`;
+    const integrity = `${url}/integrity`;
+    const timeline = `/api/exam-studio/applications/${app.id}/integrity`;
+    const signal = {eventType: "focus_lost", clientTimestamp: new Date().toISOString()};
+    expect((await bobCtx.post(integrity, {headers: participant.read, data: signal})).status()).toBe(403);
+    expect((await otherCtx.post(integrity, {headers: stranger.write, data: signal})).status()).toBe(404);
+    expect((await bobCtx.post(integrity, {headers: participant.write, data: {...signal, eventType: "invalid"}})).status()).toBe(400);
+    expect((await bobCtx.post(integrity, {headers: participant.write, data: signal})).status()).toBe(200);
+    await pool.query("UPDATE exam_studio_applications SET reconnect_policy='allow_resume_within_grace', reconnect_grace_seconds=0 WHERE id=$1", [app.id]);
+    expect((await bobCtx.post(integrity, {headers: participant.write, data: {...signal, clientTimestamp: new Date().toISOString()}})).status()).toBe(409);
+    await pool.query("UPDATE exam_studio_applications SET reconnect_policy='single_session_lock' WHERE id=$1", [app.id]);
+    expect((await otherCtx.get(timeline, {headers: stranger.read})).status()).toBe(404);
+    const listing = await ownerCtx.get(timeline, {headers: owner.read});
+    expect(listing.status()).toBe(200);
+    expect((await listing.json() as {events: unknown[]}).events).toHaveLength(1);
+    await pool.query(`INSERT INTO exam_studio_integrity_events (id,attempt_id,event_type,client_timestamp)
+      SELECT gen_random_uuid(),$1,'focus_lost',clock_timestamp() FROM generate_series(1,299)`, [attempt.attemptId]);
+    expect((await bobCtx.post(integrity, {headers: participant.write, data: {...signal, clientTimestamp: new Date().toISOString()}})).status()).toBe(429);
+    const review = `${url}/review`;
+    expect((await otherCtx.post(review, {headers: stranger.write, data: {status: "flagged", rationale: "teste"}})).status()).toBe(404);
+    expect((await ownerCtx.post(review, {headers: owner.write, data: {status: "flagged", rationale: " "}})).status()).toBe(400);
+    expect((await ownerCtx.post(review, {headers: owner.write, data: {status: "flagged", rationale: "Revisão humana"}})).status()).toBe(200);
+    await expect(pool.query("DELETE FROM exam_studio_integrity_events WHERE attempt_id=$1", [attempt.attemptId])).rejects.toThrow();
+    await expect(pool.query("UPDATE exam_studio_integrity_reviews SET rationale='alterada' WHERE attempt_id=$1", [attempt.attemptId])).rejects.toThrow();
     const otherSession = await playwright.request.newContext({baseURL});
     try {
       const sameUserOtherSession = await login(otherSession, bob.email, bob.id);
@@ -179,9 +202,15 @@ test("EX-2B: isolamento, revisão, idempotência, prazo e submissão", async ({ 
     const sent = await bobCtx.post(url, { headers: participant.write, data: submit });
     expect(sent.status()).toBe(200);
     const receipt = await sent.json() as { status: string; submittedAt: string };
+    expect((await bobCtx.post(integrity, {headers: participant.write, data: {...signal, clientTimestamp: new Date().toISOString()}})).status()).toBe(409);
     expect(receipt.status).toBe("submitted");
     expect(receipt.submittedAt).toBeTruthy();
     expect((await bobCtx.post(url, { headers: participant.write, data: submit })).status()).toBe(200);
+    expect((await ownerCtx.post(review, {headers: owner.write, data: {status: "invalidated", rationale: "Irregularidade confirmada"}})).status()).toBe(200);
+    const invalidated = await (await bobCtx.get(url, {headers: participant.read})).json() as {status: string; submittedAt: string; answers: Record<string, unknown>};
+    expect(invalidated.status).toBe("invalidated");
+    expect(invalidated.submittedAt).toBe(receipt.submittedAt);
+    expect(invalidated.answers["item-1"]).toBeTruthy();
     expect((await bobCtx.post(url, { headers: participant.write, data: { ...save, requestId: randomUUID(), expectedRevision: winner.revision + 1 } })).status()).toBe(409);
     expect((await bobCtx.post(path, { headers: participant.write, data: { requestId: randomUUID() } })).status()).toBe(409);
     expect((await bobCtx.get(assetUrl, {headers: participant.read})).status()).toBe(404);
