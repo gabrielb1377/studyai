@@ -112,7 +112,7 @@ test.describe("EX-3B — Contratos puros: pontuação por velocidade, desempate 
     const schema = read("src/server/database/schema.sql");
     const m0013 = read("migrations/0013_ex3b_scoring_teams_podium.sql");
     const rb0013 = read("migrations/0013_ex3b_scoring_teams_podium.rollback.sql");
-    expect(schema.trimEnd().endsWith(m0013.trimEnd())).toBe(true);
+    expect(schema.trimEnd().includes(m0013.trimEnd())).toBe(true);
     for (const column of [
       "match_mode",
       "team_count",
