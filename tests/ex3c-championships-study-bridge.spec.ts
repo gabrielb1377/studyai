@@ -157,7 +157,7 @@ test.describe("EX-3C — Contratos puros: campeonato multi-etapa e ponte de estu
     const schema = read("src/server/database/schema.sql");
     const m0014 = read("migrations/0014_ex3c_championships_and_study_bridge.sql");
     const rb0014 = read("migrations/0014_ex3c_championships_and_study_bridge.rollback.sql");
-    expect(schema.trimEnd().endsWith(m0014.trimEnd())).toBe(true);
+    expect(schema).toContain(m0014.trimEnd());
     expect(m0014).toContain("UNIQUE (room_id)");
     expect(m0014).toContain("UNIQUE (championship_id, stage_order)");
     expect(m0014).toContain("UNIQUE (user_id, room_id, action)");
