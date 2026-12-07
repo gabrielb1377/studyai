@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BookOpen, ClipboardList, FileText, Sparkles, Upload } from "lucide-react";
+import { ArrowLeft, BookOpen, ClipboardList, FileText, Radio, Sparkles, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/page-heading";
 import { useAuth } from "@/features/account/AuthProvider";
@@ -16,6 +16,7 @@ import { ExamImportWorkspace } from "./ExamImportWorkspace";
 import { ExamAIGeneratorWorkspace } from "./ExamAIGeneratorWorkspace";
 import { ExamApplicationsWorkspace } from "./ExamApplicationsWorkspace";
 import { ExamApplicationDetailWorkspace } from "./ExamApplicationDetailWorkspace";
+import { LiveRoomWorkspace } from "../live/LiveRoomWorkspace";
 
 export function ExamStudioShell({
   title,
@@ -24,13 +25,15 @@ export function ExamStudioShell({
   view,
   examId,
   applicationId,
+  liveCode,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
-  view: "exams" | "questions" | "editor" | "import" | "ai" | "applications" | "application-detail";
+  view: "exams" | "questions" | "editor" | "import" | "ai" | "applications" | "application-detail" | "live";
   examId?: string;
   applicationId?: string;
+  liveCode?: string;
 }) {
   const pathname = usePathname();
   const auth = useAuth();
@@ -76,6 +79,16 @@ export function ExamStudioShell({
               Aplicações
             </Link>
           </Button>
+          <Button
+            asChild
+            size="sm"
+            variant={pathname.startsWith("/provas/studio/ao-vivo") ? "default" : "ghost"}
+          >
+            <Link href="/provas/studio/ao-vivo">
+              <Radio className="mr-1.5 size-4" aria-hidden="true" />
+              Ao vivo
+            </Link>
+          </Button>
         </div>
         <Button asChild size="sm" variant="outline">
           <Link href="/provas">
@@ -111,6 +124,7 @@ export function ExamStudioShell({
           {view === "application-detail" && applicationId && (
             <ExamApplicationDetailWorkspace applicationId={applicationId} ownerId={auth.session.user.id} />
           )}
+          {view === "live" && <LiveRoomWorkspace ownerId={auth.session.user.id} initialCode={liveCode} />}
         </div>
       )}
     </div>

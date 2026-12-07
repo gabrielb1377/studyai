@@ -38,7 +38,7 @@ function AttemptMedia({ asset, applicationId, attemptId, ownerId }: {asset: Asse
   return <video controls src={url} aria-label={asset.alternative} className="max-h-96 max-w-full" />;
 }
 
-function AnswerControl({ question, answer, onChange }: { question: ParticipantQuestion; answer?: AttemptAnswer; onChange: (answer: AttemptAnswer) => void }) {
+export function AnswerControl({ question, answer, onChange }: { question: ParticipantQuestion; answer?: AttemptAnswer; onChange: (answer: AttemptAnswer) => void }) {
   switch (question.kind) {
     case "single_choice":
       return <div className="space-y-2">{question.fields.options.map(option => <label key={option.id} className="flex gap-2"><input type="radio" name="answer" checked={answer?.kind === "single_choice" && answer.optionId === option.id} onChange={() => onChange({kind: "single_choice", optionId: option.id})} />{option.text}</label>)}</div>;
