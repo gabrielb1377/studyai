@@ -1,6 +1,12 @@
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import type { AttemptAnswer } from "../attempts/contracts";
+import type {
+  ChampionshipDetail,
+  ChampionshipsDashboard,
+  ChampionshipStatus,
+} from "./championshipContracts";
 import type { LiveRoomState, LiveRoomStatus, LiveRoomsDashboard, LiveRoomTransitionAction } from "./contracts";
+import type { LiveStudyActionResult, StudyActionType } from "./studyBridgeContracts";
 
 export class LiveRoomApiError extends Error {
   constructor(
@@ -77,6 +83,41 @@ export const LiveRoomClient = {
       ownerId,
       `/api/exam-studio/live-rooms/${encodeURIComponent(code)}/team`,
       { teamKey },
+    ),
+
+  studyAction: (ownerId: string, code: string, action: StudyActionType) =>
+    call<LiveStudyActionResult>(ownerId, `/api/exam-studio/live-rooms/${encodeURIComponent(code)}/study-actions`, {
+      action,
+    }),
+
+  championships: (ownerId: string) => call<ChampionshipsDashboard>(ownerId, "/api/exam-studio/championships"),
+
+  createChampionship: (ownerId: string, input: { title: string; requestId: string; roomCodes?: string[] }) =>
+    call<{ id: string; status: ChampionshipStatus }>(ownerId, "/api/exam-studio/championships", input),
+
+  championship: (ownerId: string, id: string) =>
+    call<ChampionshipDetail>(ownerId, `/api/exam-studio/championships/${encodeURIComponent(id)}`),
+
+  addChampionshipStage: (
+    ownerId: string,
+    id: string,
+    input: {
+      roomCode?: string;
+      weightMultiplier?: number;
+      newRoom?: { examVersionId: string; title: string; questionDurationSeconds: number; requestId: string };
+    },
+  ) =>
+    call<{ championshipId: string; roomId: string; roomCode: string; stageOrder: number }>(
+      ownerId,
+      `/api/exam-studio/championships/${encodeURIComponent(id)}/rooms`,
+      input,
+    ),
+
+  finishChampionship: (ownerId: string, id: string) =>
+    call<{ id: string; status: ChampionshipStatus; finishedAt: string }>(
+      ownerId,
+      `/api/exam-studio/championships/${encodeURIComponent(id)}/finish`,
+      {},
     ),
 
   advanceRoom: (

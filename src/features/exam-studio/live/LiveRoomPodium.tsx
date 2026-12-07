@@ -3,6 +3,7 @@
 import { Medal } from "lucide-react";
 import type { LiveLeaderboardEntry, LiveTeamStanding } from "./contracts";
 import { LiveRoomLeaderboard, LiveRoomTeamStandings } from "./LiveRoomLeaderboard";
+import { LiveStudyActions } from "./LiveStudyActions";
 
 const placeStyles = [
   "border-amber-500/50 bg-amber-500/10",
@@ -13,9 +14,12 @@ const placeStyles = [
 export function LiveRoomPodium({
   leaderboard,
   teamStandings,
+  study,
 }: {
   leaderboard: LiveLeaderboardEntry[];
   teamStandings: LiveTeamStanding[] | null;
+  /** Presente apenas para o participante em sala encerrada (ponte com o estudo). */
+  study?: { ownerId: string; code: string; errorCount: number };
 }) {
   const top = leaderboard.slice(0, 3);
   const winningTeam = teamStandings?.[0] ?? null;
@@ -51,6 +55,7 @@ export function LiveRoomPodium({
       )}
       {teamStandings && <LiveRoomTeamStandings standings={teamStandings} title="Classificação das equipes" />}
       <LiveRoomLeaderboard entries={leaderboard} title="Classificação geral" />
+      {study && <LiveStudyActions ownerId={study.ownerId} code={study.code} errorCount={study.errorCount} />}
     </div>
   );
 }

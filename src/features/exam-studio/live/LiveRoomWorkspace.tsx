@@ -22,6 +22,7 @@ import {
 } from "./contracts";
 import { LiveRoomApiError, LiveRoomClient } from "./LiveRoomClient";
 import { LiveRoomLeaderboard, LiveRoomTeamStandings } from "./LiveRoomLeaderboard";
+import { LiveChampionshipPanel } from "./LiveChampionshipPanel";
 import { LiveRoomPodium } from "./LiveRoomPodium";
 import { LiveRoomTeamPicker } from "./LiveRoomTeamPicker";
 
@@ -502,6 +503,12 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
               </ul>
             </section>
           )}
+
+          <LiveChampionshipPanel
+            ownerId={ownerId}
+            eligibleExams={dashboard?.eligibleExams ?? []}
+            onOpenRoom={(code) => setActiveCode(code)}
+          />
         </div>
       ) : !roomState ? (
         <p role="status" className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
@@ -723,7 +730,15 @@ export function LiveRoomWorkspace({ ownerId, initialCode }: { ownerId: string; i
                 {roomState.participants.length} participante(s) conectado(s).
               </p>
               {roomState.leaderboard && (
-                <LiveRoomPodium leaderboard={roomState.leaderboard} teamStandings={roomState.teamStandings} />
+                <LiveRoomPodium
+                  leaderboard={roomState.leaderboard}
+                  teamStandings={roomState.teamStandings}
+                  study={
+                    roomState.viewerRole === "participant" && roomState.myErrorCount !== null
+                      ? { ownerId, code: roomState.room.code, errorCount: roomState.myErrorCount }
+                      : undefined
+                  }
+                />
               )}
               <Button type="button" variant="outline" onClick={handleExitRoom}>
                 Voltar para Ao Vivo
