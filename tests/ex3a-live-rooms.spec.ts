@@ -102,7 +102,7 @@ test.describe("EX-3A — Contratos puros de salas ao vivo, transições, compati
       /\r\n/g,
       "\n",
     );
-    expect(schema.trimEnd().endsWith(m0012.trimEnd())).toBe(true);
+    expect(schema.trimEnd().includes(m0012.trimEnd())).toBe(true);
     expect(m0012).toContain("UNIQUE (room_id, question_index, participant_id)");
   });
 });

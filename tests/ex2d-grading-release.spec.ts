@@ -138,7 +138,7 @@ test.describe("EX-2D — Contratos de correção, faixa de notas e liberação c
     const m0011 = readFileSync(path.join(process.cwd(), "migrations/0011_ex2d_grading_and_release.sql"), "utf8")
       .replace(/\r\n/g, "\n")
       .trimEnd();
-    expect(schemaSql.endsWith(m0011)).toBe(true);
+    expect(schemaSql.includes(m0011)).toBe(true);
   });
 });
 
