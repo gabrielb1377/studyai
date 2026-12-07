@@ -140,7 +140,8 @@ export const ExamAttemptStore = {
       if (current.rows[0]) {
         const checked = await enforceState(client, app, current.rows[0], app.session_family, await now(client));
         if (checked.status === "in_progress") throw new AttemptError("ALREADY_IN_PROGRESS", 409);
-        return snapshot(checked, await questions(client, app), await now(client));
+        // Continue na mesma transação: a nova chave deve identificar a nova
+        // tentativa, inclusive quando a resposta inicial for perdida e repetida.
       }
       const at = await now(client);
       const window = startWindow({

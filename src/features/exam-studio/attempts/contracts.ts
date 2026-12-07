@@ -12,7 +12,7 @@ export type AttemptAnswer = (
   | { kind: "ordering"; entryIds: string[] }
   | { kind: "fill_blank"; values: Record<string, string> }
   | { kind: "short_answer" | "essay" | "programming"; text: string }
-  | { kind: "calculation"; value: number; unit?: string }
+  | { kind: "calculation"; value: number | null; unit?: string }
 ) & { justification?: string };
 
 export type AttemptSnapshot = {
@@ -45,6 +45,19 @@ export type AttemptReceipt = {
   finalizedAt: string;
   revision: number;
 };
+
+/** Uma resposta parcial conta quando contém algum conteúdo efetivo. */
+export function isAnswered(answer: AttemptAnswer): boolean {
+  switch (answer.kind) {
+    case "multiple_choice": return answer.optionIds.length > 0;
+    case "matching": return answer.pairs.length > 0;
+    case "ordering": return answer.entryIds.length > 0;
+    case "fill_blank": return Object.values(answer.values).some(value => value.trim().length > 0);
+    case "short_answer": case "essay": case "programming": return answer.text.trim().length > 0;
+    case "calculation": return answer.value !== null;
+    default: return true;
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -100,7 +113,7 @@ export function validateAttemptAnswer(question: ParticipantQuestion, value: unkn
     case "programming":
       return text(value.text);
     case "calculation":
-      return typeof value.value === "number" && Number.isFinite(value.value) &&
+      return (value.value === null || (typeof value.value === "number" && Number.isFinite(value.value))) &&
         (value.unit === undefined || (typeof value.unit === "string" && value.unit.length <= 80));
   }
 }

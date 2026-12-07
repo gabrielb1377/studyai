@@ -227,6 +227,17 @@ test("EX-2B: isolamento, revisão, idempotência, prazo e submissão", async ({ 
     const expiring = await secondAttemptResponse.json() as {attemptId: string; revision: number};
     await pool.query("UPDATE exam_studio_application_attempts SET started_at = clock_timestamp() - INTERVAL '2 minutes', deadline_at = clock_timestamp() - INTERVAL '1 minute' WHERE id = $1", [expiring.attemptId]);
     const expiredAttempt = `${waitingPath}/${expiring.attemptId}`;
+    // A aplicação continua aberta e permite outra tentativa: repetir a mesma chave
+    // após expirar a anterior deve sempre recuperar a mesma nova tentativa.
+    await pool.query("UPDATE exam_studio_applications SET max_attempts = 3, late_entry_policy = 'allow_until_close', opens_at = NULL WHERE id = $1", [waitingApp.id]);
+    const restart = {requestId: randomUUID()};
+    const restartFirst = await bobCtx.post(waitingPath, {headers: participant.write, data: restart});
+    expect(restartFirst.status(), await restartFirst.text()).toBe(200);
+    const restarted = await restartFirst.json() as {attemptId: string; status: string};
+    expect(restarted.status).toBe("in_progress");
+    expect(restarted.attemptId).not.toBe(expiring.attemptId);
+    const restartReplay = await bobCtx.post(waitingPath, {headers: participant.write, data: restart});
+    expect((await restartReplay.json() as {attemptId: string}).attemptId).toBe(restarted.attemptId);
     const [expiredSubmit, expiredRead] = await Promise.all([
       bobCtx.post(expiredAttempt, {headers: participant.write, data: {requestId: randomUUID(), expectedRevision: expiring.revision, action: "submit"}}),
       bobCtx.get(expiredAttempt, {headers: participant.read}),

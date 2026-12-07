@@ -242,6 +242,24 @@ test("EX-2B UI: dez formatos de resposta preservados após reload", async ({brow
     await expect(page.getByLabel("Sua resposta")).toHaveValue("print(2)");
     await page.getByRole("button", {name: "Revisar e enviar"}).click();
     await expect(page.getByText("Você respondeu 10 de 10 questões.", {exact: false})).toBeVisible();
+    await page.getByRole("button", {name: "Continuar revisando"}).click();
+    await page.getByLabel("Sua resposta").fill("");
+    await page.getByRole("button", {name: "Anterior"}).click();
+    await page.getByLabel("Resposta numérica (m)").fill("");
+    await expect(page.getByLabel("Resposta numérica (m)")).toHaveValue("");
+    await page.getByRole("button", {name: "Revisar e enviar"}).click();
+    await expect(page.getByText("Você respondeu 8 de 10 questões.", {exact: false})).toBeVisible();
+    await page.getByRole("button", {name: "Continuar revisando"}).click();
+    for (let i = 0; i < 7; i++) await page.getByRole("button", {name: "Anterior"}).click();
+    await page.getByLabel("Opção B").uncheck();
+    await page.getByRole("button", {name: "Revisar e enviar"}).click();
+    await expect(page.getByText("Você respondeu 7 de 10 questões.", {exact: false})).toBeVisible();
+    await expect(page.getByText("Respostas salvas")).toBeVisible();
+    await page.reload();
+    for (let i = 0; i < 8; i++) await next.click();
+    await expect(page.getByLabel("Resposta numérica (m)")).toHaveValue("");
+    await page.getByRole("button", {name: "Revisar e enviar"}).click();
+    await expect(page.getByText("Você respondeu 7 de 10 questões.", {exact: false})).toBeVisible();
     await page.emulateMedia({reducedMotion: "reduce"});
     for (const theme of ["light", "dark", "amoled"]) {
       await page.evaluate(value => {document.documentElement.classList.remove("light", "dark", "amoled"); document.documentElement.classList.add(value);}, theme);

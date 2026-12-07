@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import type { AssetRef, ParticipantQuestion } from "../contracts";
 import { ExamAttemptClient, AttemptApiError } from "./ExamAttemptClient";
-import type { AttemptAnswer, AttemptSnapshot, SaveAttemptAnswers } from "./contracts";
+import { isAnswered, type AttemptAnswer, type AttemptSnapshot, type SaveAttemptAnswers } from "./contracts";
 
 type Answers = Record<string, AttemptAnswer>;
 
@@ -59,7 +59,7 @@ function AnswerControl({ question, answer, onChange }: { question: ParticipantQu
       return <div className="space-y-3">{question.fields.blanks.map(blank => <label key={blank.id} className="grid gap-1">{blank.text}<input className="rounded-md border bg-background p-2" value={values[blank.id] ?? ""} onChange={event => onChange({kind: "fill_blank", values: {...values, [blank.id]: event.target.value}})} /></label>)}</div>;
     }
     case "calculation":
-      return <label className="grid gap-1">Resposta numérica{question.fields.unit ? ` (${question.fields.unit})` : ""}<input type="number" className="rounded-md border bg-background p-2" value={answer?.kind === "calculation" ? answer.value : ""} onChange={event => { if (event.target.value !== "" && Number.isFinite(event.target.valueAsNumber)) onChange({kind: "calculation", value: event.target.valueAsNumber, ...(question.fields.unit ? {unit: question.fields.unit} : {})}); }} /></label>;
+      return <label className="grid gap-1">Resposta numérica{question.fields.unit ? ` (${question.fields.unit})` : ""}<input type="number" className="rounded-md border bg-background p-2" value={answer?.kind === "calculation" ? answer.value ?? "" : ""} onChange={event => { if (event.target.value === "" || Number.isFinite(event.target.valueAsNumber)) onChange({kind: "calculation", value: event.target.value === "" ? null : event.target.valueAsNumber, ...(question.fields.unit ? {unit: question.fields.unit} : {})}); }} /></label>;
     case "short_answer": case "essay": case "programming":
       return <label className="grid gap-1">Sua resposta<textarea className="min-h-28 rounded-md border bg-background p-2" value={answer?.kind === question.kind ? answer.text : ""} onChange={event => onChange({kind: question.kind, text: event.target.value})} /></label>;
   }
@@ -209,7 +209,7 @@ export function ExamAttemptWorkspace({ applicationId, ownerId, maxAttempts, canS
       <p role="status" className="text-sm text-muted-foreground">{busy ? "Salvando…" : dirty ? "Alterações pendentes" : "Respostas salvas"}</p>
       {attempt.questions[index] && (() => {const item = attempt.questions[index]; return <fieldset key={item.itemId} disabled={submitting} className="space-y-4"><legend className="whitespace-pre-wrap font-medium">{item.question.prompt}</legend>{item.question.assets.map(asset => <AttemptMedia key={`${asset.fileId}:${asset.hash}`} asset={asset} applicationId={applicationId} attemptId={attempt.attemptId} ownerId={ownerId} />)}<AnswerControl question={item.question} answer={answers[item.itemId]} onChange={value => change(item.itemId, value)} />{item.question.justificationPrompt && <label className="grid gap-1">{item.question.justificationPrompt}<textarea className="min-h-24 rounded-md border bg-background p-2" aria-label="Justificativa" disabled={!answers[item.itemId]} value={answers[item.itemId]?.justification ?? ""} onChange={event => {const answer = answers[item.itemId]; if (answer) change(item.itemId, {...answer, justification: event.target.value});}} />{!answers[item.itemId] && <span className="text-sm text-muted-foreground">Responda à questão para registrar a justificativa.</span>}</label>}</fieldset>;})()}
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={index === 0} onClick={() => setIndex(i => i - 1)}>Anterior</Button><Button type="button" variant="outline" disabled={index >= attempt.questions.length - 1} onClick={() => setIndex(i => i + 1)}>Próxima</Button><Button type="button" variant="outline" onClick={() => setConfirmSubmit(true)}>Revisar e enviar</Button></div>
-      {confirmSubmit && <div className="space-y-2 rounded-md border p-3"><p>Você respondeu {Object.keys(answers).length} de {attempt.questions.length} questões. Após o envio não será possível alterar as respostas.</p><Button type="button" disabled={busy} onClick={() => void submit()}>Confirmar envio</Button>{" "}<Button type="button" variant="outline" onClick={() => setConfirmSubmit(false)}>Continuar revisando</Button></div>}
+      {confirmSubmit && <div className="space-y-2 rounded-md border p-3"><p>Você respondeu {attempt.questions.filter(item => answers[item.itemId] && isAnswered(answers[item.itemId])).length} de {attempt.questions.length} questões. Após o envio não será possível alterar as respostas.</p><Button type="button" disabled={busy} onClick={() => void submit()}>Confirmar envio</Button>{" "}<Button type="button" variant="outline" onClick={() => setConfirmSubmit(false)}>Continuar revisando</Button></div>}
     </>)}
   </section>;
 }

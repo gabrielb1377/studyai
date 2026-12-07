@@ -1,8 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { validateAttemptAnswer, type AttemptAnswer } from "../src/features/exam-studio/attempts/contracts";
+import { isAnswered, validateAttemptAnswer, type AttemptAnswer } from "../src/features/exam-studio/attempts/contracts";
 import type { ParticipantQuestion } from "../src/features/exam-studio/contracts";
 
 const common = { prompt: "Questão", difficulty: "easy" as const, assets: [], justificationPrompt: null };
+test("respostas vazias não contam como respondidas e cálculo pode ser apagado", () => {
+  expect(isAnswered({kind: "multiple_choice", optionIds: []})).toBe(false);
+  expect(isAnswered({kind: "matching", pairs: []})).toBe(false);
+  expect(isAnswered({kind: "fill_blank", values: {a: "  "}})).toBe(false);
+  expect(isAnswered({kind: "essay", text: " "})).toBe(false);
+  expect(isAnswered({kind: "calculation", value: null})).toBe(false);
+  expect(isAnswered({kind: "calculation", value: 0})).toBe(true);
+  expect(validateAttemptAnswer({...common, kind: "calculation", fields: {unit: "m"}}, {kind: "calculation", value: null})).toBe(true);
+});
 test("valida respostas pelos IDs da questão e rejeita alternativas desconhecidas", () => {
   const question: ParticipantQuestion = { ...common, kind: "single_choice", fields: { options: [{ id: "a", text: "A" }, { id: "b", text: "B" }] } };
   expect(validateAttemptAnswer(question, { kind: "single_choice", optionId: "a" })).toBe(true);

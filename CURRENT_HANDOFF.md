@@ -1,5 +1,7 @@
 ## EX-2B — implementação local em andamento
 
+- Revisão do PR #5: o início após expiração agora cria a próxima tentativa na mesma transação e associa sua chave idempotente; a revisão de envio desconsidera respostas vazias e o cálculo pode ser limpo. Validação local: 10 testes de contratos/políticas, 3 testes integrados PostgreSQL/Chromium e repetição do teste de interface ampliado (1/1), sem retries; typecheck, lint (0 erros, 41 avisos), build e diff-check aprovados. A CI anterior 47890568869 passou 6/6 no HEAD 7d2b230; conferir a nova CI no HEAD atualizado antes do merge. Registros de CI pendente abaixo são históricos.
+
 - Worktree `D:/studyai-ex2b`, branch `feature/ex2b-attempt-lifecycle`, continuação do checkpoint `3ea79af5f26e80741b4e628c9e411e0f6d0d4e7f`. Conferir o HEAD real e a CI antes de considerar o gate concluído.
 - A junction `node_modules` foi substituída por cópia local das dependências dos lockfiles idênticos. A worktree `D:/studyai-ex2` foi preservada; o registro abaixo descreve o checkpoint anterior.
 - Implementação em desenvolvimento: API autenticada de tentativas, relógio de servidor, gravação idempotente com revisão, projeção sem gabaritos, mídia autorizada e interface do participante. A conclusão e a segurança integral ainda dependem dos testes pendentes.
