@@ -1,17 +1,20 @@
-## Estado atual — EX-2 concluída: Dashboard Analítico, Rankings e Homologação Integrada EX-2 (`v1.3-development`, 07/12/2026)
+## Estado atual — EX-3A concluída: Fundação de Salas Multiplayer e Cronômetro Sincronizado (`v1.3-development`, 07/12/2026)
 
-- **CI anterior (`47918133141` em `b411160`, EX-2D)**: `quality` aprovado (`2m 43s`); `e2e (3)` falhou em `tests/polish.spec.ts:124` por timeout padrão de 5 s na inicialização lazy do worker PDF (ajustado para `15_000 ms`, igual à linha 190). Demais jobs não concluídos ou não inspecionados integralmente antes da abertura desta entrega.
-- **Entrega EX-2E/F ([EX2EF_ANALYTICS_AND_HOMOLOGATION.md](docs/EX2EF_ANALYTICS_AND_HOMOLOGATION.md)) — custo adicional R$ 0/mês**:
-  - **Camada analítica & API (`ExamAnalyticsStore.ts`, `analyticsHttp.ts`, `analytics/contracts.ts`)**: `GET /api/exam-studio/applications/[id]/analytics` (`Cache-Control: private, no-store`, sessão ativa + CSRF/rate-limit + `404` para organizadores ou participantes alheios), reutilizando as **51 tabelas** atuais sem nova migration.
-  - **Indicadores & Ranking determinístico**: funil completo da aplicação, estatísticas (média, mediana, min/max e 4 faixas) exclusivamente sobre tentativas válidas corrigidas com proteção contra divisão por zero/`NaN`, desempenho por questão e ranking determinístico (`totalScore DESC`, menor duração, envio mais cedo) separando tentativas `invalidated` (EX-2C).
-  - **Interface & Privacidade (`OrganizerAnalytics.tsx`, `ParticipantResultPanel.tsx`, `ExamGradingStore.ts`)**: painel *Resultados e Ranking* para o organizador (desktop + `390x844` sem overflow) e exibição ao participante pós-liberação apenas da própria posição agregada (`Posição: Xº de Y`), sem vazar nomes ou dados de terceiros.
-- **Validação local EX-2E/F (`--retries=0`, PG18 descartável `54658` + `studyai_mm2e_app` + Chromium)**:
-  - `tests/ex2c-integrity-review.spec.ts` + `tests/ex2d-grading-release.spec.ts` + `tests/ex2ef-analytics-homologation.spec.ts`: **15/15 aprovados** (`2.1m`) — unitários, PG18, consistência SQL, isolamento `404` e E2E desktop + `390x844` `EX-2A→EX-2F`.
-  - `tests/lote4-infrastructure-readiness.spec.ts`: **7/7 aprovados** (`10.7s`) — `PG4-1` (`0001`–`0011`, **51 tabelas**), `PG4-2` e `PG4-3`.
-  - Regressão isolada `ex2a-applications-e2e` + `ex2b-attempts-e2e`: **1/3 aprovado** (`ex2b dez formatos` verde; `ex2a` timeout 75 s na listagem final local e `ex2b:143` > 5 s pós-reconexão, risco pré-existente de latência dev/sessão).
+- **CI anterior (`47925458140` em `282e29a`, EX-2E/F)**: `quality` e `e2e (1..4)` aprovados (incluindo `tests/polish.spec.ts:124`); job `postgres` cancelado por atingir o limite anterior de `15m0s` executando toda a trilha acumulada sequencialmente (elevado para `timeout-minutes: 30` em `.github/workflows/ci.yml`, alinhado com `e2e`).
+- **Entrega EX-3A ([EX3A_LIVE_MULTIPLAYER_ROOMS.md](docs/EX3A_LIVE_MULTIPLAYER_ROOMS.md)) — custo adicional R$ 0/mês**:
+  - **Migration `0012` (`54` tabelas no schema oficial)**: `exam_studio_live_rooms`, `exam_studio_live_participants` e `exam_studio_live_answers` (com `UNIQUE (room_id, question_index, participant_id)`), rollback `0012` e validação em `postgresHealth()`.
+  - **Motor & APIs (`ExamLiveRoomStore.ts`, `liveRoomHttp.ts`, `live/contracts.ts`)**: `GET/POST /api/exam-studio/live-rooms`, `GET /[code]`, `POST /[code]/join`, `POST /[code]/advance` e `POST /[code]/answer` (`Cache-Control: private, no-store`, CSRF, vínculo a versão publicada compatível exclusivamente com correção objetiva determinística via `evaluateDeterministically`, cronômetro autoritativo no servidor via `clock_timestamp()`, zero vazamento de gabarito em `question_open` e bloqueio de resposta duplicada/tardia).
+  - **Interface (`/provas/studio/ao-vivo`, `LiveRoomWorkspace.tsx`, `ExamStudioShell.tsx`)**: criação de sala pelo host, lobby com código copiável, pergunta sincronizada por servidor, reuso de `AnswerControl`, revelação controlada da rodada e encerramento (`390x844` + desktop sem overflow).
+- **Validação local EX-3A (`--retries=0`, PG18 descartável `54659` + `studyai_mm2e_app` + Chromium)**:
+  - `tests/ex3a-live-rooms.spec.ts`: **5/5 aprovados** (`1.5m`) — unitários, PG18 (isolamento host A/B `404`, bloqueio de prova mista, zero vazamento em `question_open`, duplicidade, rejeição pós-`question_ends_at`) e E2E Chromium simultâneo (host desktop + participante `390x844`).
+  - `tests/lote4-infrastructure-readiness.spec.ts`: **7/7 aprovados** (`14.2s`) — `PG4-1` (`0001`–`0012`, **54 tabelas**, upgrade e rollback), `PG4-2` e `PG4-3`.
   - `npm run typecheck`, `npm run lint`, `npm run build` e `git diff --check` executados após as edições finais.
 - **Preservados**: `main` (`7e3d89b`), `v1.1-development` (`1d0d698`), `exp/s3-direct-upload` (`7b7be19`), `feature/sprint29-1-tutor` (`c826759`), configs locais (`AGENTS.md`, `.mcp.json`, `CLAUDE.md`, `opencode.json`) e PostgreSQL da demo (`54633`).
-- **Próxima etapa canônica (`docs/STUDYAI_FUTURE_ROADMAP.md`, §7.3)**: **EX-3 — Multiplayer e gamificação** (modo estilo Kahoot, participantes simultâneos, ranking por pergunta, cronômetro sincronizado, pontuação por velocidade, equipes, batalhas, campeonatos, pódio e integração com revisão, flashcards, Tutor e Professor).
+- **Próxima etapa canônica (`docs/STUDYAI_FUTURE_ROADMAP.md`, §7.3)**: **EX-3B — Pontuação por velocidade, ranking por rodada e pódio** (sem antecipar EX-3C ou Onda 5).
+
+## Histórico — EX-2E/F
+
+- EX-2 encerrada em `282e29a`: `ExamAnalyticsStore.ts`, `OrganizerAnalytics.tsx`, `ParticipantResultPanel.tsx` (`Xº de Y`), `15/15` local (`ex2c` + `ex2d` + `ex2ef`), `7/7` `lote4` (`51` tabelas) e estabilização de `tests/polish.spec.ts:124`.
 
 ## Histórico — EX-2D
 
