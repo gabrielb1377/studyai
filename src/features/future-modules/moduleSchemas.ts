@@ -5,6 +5,8 @@
  */
 
 import { validateModeResult } from "@/features/ai-modes/aiModeDocument";
+import { ACADEMIC_SUITES, validateAcademicDocument } from "@/features/studio-suites/AcademicStudio";
+import { DOMAIN_KINDS, DOMAIN_MAX_DOCUMENTS, validateDomainRecord } from "@/features/studio-suites/DomainStudios";
 import { validateMediaProject } from "@/features/media/MediaProject";
 import { validateLensNote } from "@/features/simulations/StudyLens";
 import { validateScenarioAttempt } from "@/features/simulations/ScenarioSimulators";
@@ -30,6 +32,8 @@ export const MODULE_SPECS: Partial<Record<ModuleId, ModuleSpec>> = {
   sim_lens: { kinds: ["lens_note"], maxDocuments: 200, validate: validateLensNote },
   media: { kinds: ["cinema", "comics", "wiki", "stories"], maxDocuments: 200, validate: validateMediaProject },
   ai_mode: { kinds: ["result"], maxDocuments: 200, validate: validateModeResult },
+  studio_academic: { kinds: ACADEMIC_SUITES, maxDocuments: 100, validate: validateAcademicDocument },
+  studio_domain: { kinds: DOMAIN_KINDS, maxDocuments: DOMAIN_MAX_DOCUMENTS, validate: validateDomainRecord },
   sim_scenario: { kinds: ["attempt"], maxDocuments: 300, validate: validateScenarioAttempt },
 };
 

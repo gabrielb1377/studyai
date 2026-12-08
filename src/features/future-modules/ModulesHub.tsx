@@ -7,11 +7,13 @@ import { MinigamesPanel } from "@/features/gamification/MinigamesPanel";
 import { RpgPanel } from "@/features/gamification/RpgPanel";
 import { useGamification } from "@/features/gamification/useGamification";
 import { MediaPanel } from "@/features/media/MediaPanel";
+import { AcademicStudioPanel } from "@/features/studio-suites/AcademicStudioPanel";
+import { DomainStudioPanel } from "@/features/studio-suites/DomainStudioPanel";
 import { ScenariosPanel } from "@/features/simulations/ScenariosPanel";
 import { SimulationsPanel } from "@/features/simulations/SimulationsPanel";
 import { StudyLensPanel } from "@/features/simulations/StudyLensPanel";
 
-type TabId = "progresso" | "minijogos" | "rpg" | "laboratorios" | "lens" | "cenarios" | "midia" | "ia";
+type TabId = "progresso" | "minijogos" | "rpg" | "laboratorios" | "lens" | "cenarios" | "midia" | "ia" | "academico" | "tecnicos";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "progresso", label: "Progresso" },
@@ -22,6 +24,8 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "cenarios", label: "Cenários" },
   { id: "midia", label: "Mídia" },
   { id: "ia", label: "Modos de IA" },
+  { id: "academico", label: "Estúdio acadêmico" },
+  { id: "tecnicos", label: "Estúdios técnicos" },
 ];
 
 export function ModulesHub({ initialTab }: { initialTab?: string }) {
@@ -63,6 +67,8 @@ export function ModulesHub({ initialTab }: { initialTab?: string }) {
         {tab === "cenarios" ? <ScenariosPanel game={game} /> : null}
         {tab === "midia" ? <MediaPanel game={game} /> : null}
         {tab === "ia" ? <AIModesPanel game={game} /> : null}
+        {tab === "academico" ? <AcademicStudioPanel game={game} /> : null}
+        {tab === "tecnicos" ? <DomainStudioPanel game={game} /> : null}
       </div>
     </div>
   );

@@ -61,6 +61,26 @@ import {
   validateModeOutput,
 } from "../src/features/ai-modes/AIModeCatalog";
 import { validateModeResult } from "../src/features/ai-modes/aiModeDocument";
+import { isToolsEnabled } from "../src/features/ai/tools";
+import { getChatToolIntent } from "../src/features/ai/tools/ChatToolIntent";
+import { HARDENED_JS_WORKER_CSP } from "../src/features/lab/services/SafeExecutionService";
+import {
+  academicToStudioDocument,
+  citationMarkers,
+  emptyAcademicContent,
+  formatAbnt,
+  inTextCitation,
+  presentationBudget,
+  projectOrder,
+  referenceReport,
+  renderCitations,
+  tccChecklist,
+  validateAcademicContent,
+  validateAcademicDocument,
+  type AcademicContent,
+  type Reference,
+} from "../src/features/studio-suites/AcademicStudio";
+import { ipInSubnet, languageStats, parseCidr, splitSubnets, starCheck, subnetInfo, validateDomainRecord } from "../src/features/studio-suites/DomainStudios";
 import { testClientHeaders } from "./helpers/test-client-ip";
 
 const PASSWORD = "Wave6-Future-2026!";
@@ -1182,6 +1202,297 @@ test.describe("IA-2 — API de modos, PostgreSQL real, isolamento A→B e Chromi
     } finally {
       await mobile.close();
       await new Promise((resolve) => fake.server.close(resolve));
+    }
+  });
+});
+
+// --------------------------------------------------------------- STUDIO-1 / STUDIO-2
+
+const BOOK: Reference = { type: "book", authors: ["Tanenbaum, Andrew S.", "Wetherall, David J."], title: "Redes de computadores", year: 2011, publisher: "Pearson", place: "São Paulo" };
+const ARTICLE: Reference = { type: "article", authors: ["Silva, Maria"], title: "Aprendizagem espaçada", year: 2020, journal: "Revista de Educação", volume: "12", pages: "10-25" };
+const SITE: Reference = { type: "site", authors: ["Ministério da Educação"], title: "Diretrizes curriculares", url: "https://example.org/diretrizes", accessedAt: "2026-03-05" };
+const THESIS: Reference = { type: "thesis", authors: ["Souza, João"], title: "Modelos de revisão", year: 2019, publisher: "Universidade Federal Exemplo" };
+
+function academic(overrides: Partial<AcademicContent> = {}): AcademicContent {
+  return {
+    suite: "abnt",
+    sources: [{ id: "s1", label: "Livro de Redes, cap. 2", studyId: "study-redes", reference: BOOK }, { id: "s2", label: "Artigo de Silva", reference: ARTICLE }, { id: "s3", label: "Anotação sem referência" }],
+    sections: [
+      { id: "a1", title: "Introdução", body: "As camadas facilitam o projeto [@s1:45].", kind: "evidence", sourceIds: ["s1"] },
+      { id: "a2", title: "Prática", body: "A revisão espaçada ajuda [@s2].", kind: "evidence", sourceIds: [] },
+    ],
+    ...overrides,
+  };
+}
+const invalid = (fn: () => unknown) => catchValidation(fn);
+
+test.describe("STUDIO-1 — Estúdio acadêmico e autoral (motor puro)", () => {
+  test("ABNT: formata somente com os campos fornecidos e aponta o que falta, sem completar", () => {
+    expect(formatAbnt(BOOK)).toEqual({ ok: true, text: "TANENBAUM, Andrew S.; WETHERALL, David J.. Redes de computadores. São Paulo: Pearson, 2011." });
+    expect(formatAbnt(ARTICLE)).toEqual({ ok: true, text: "SILVA, Maria. Aprendizagem espaçada. Revista de Educação, v. 12, p. 10-25, 2020." });
+    expect(formatAbnt(SITE)).toEqual({ ok: true, text: "MINISTÉRIO DA EDUCAÇÃO. Diretrizes curriculares. Disponível em: https://example.org/diretrizes. Acesso em: 5 mar. 2026." });
+    expect(formatAbnt(THESIS)).toEqual({ ok: true, text: "SOUZA, João. Modelos de revisão. 2019. Trabalho acadêmico — Universidade Federal Exemplo." });
+    const incomplete = formatAbnt({ type: "book", authors: ["Autor, Um"], title: "Sem editora" });
+    expect(incomplete).toEqual({ ok: false, missing: ["ano", "editora/instituição", "local"] });
+    expect(formatAbnt({ type: "site", authors: [], title: "Sem autor" })).toMatchObject({ ok: false });
+  });
+
+  test("citações no texto: autor, ano, página, et al. e rótulo quando não há referência completa", () => {
+    const c = academic();
+    expect(inTextCitation(c.sources[0], "45")).toBe("(TANENBAUM; WETHERALL, 2011, p. 45)");
+    expect(inTextCitation({ id: "x", label: "Muitos", reference: { ...BOOK, authors: ["A, a", "B, b", "C, c", "D, d"] } })).toBe("(A et al., 2011)");
+    expect(inTextCitation(c.sources[2])).toBe("(Anotação sem referência)");
+    expect(citationMarkers("veja [@s1:45] e [@s2] e [@s1:3-4]")).toEqual([{ sourceId: "s1", page: "45" }, { sourceId: "s2", page: undefined }, { sourceId: "s1", page: "3-4" }]);
+    expect(renderCitations(c.sections[0].body, c.sources)).toBe("As camadas facilitam o projeto (TANENBAUM; WETHERALL, 2011, p. 45).");
+  });
+
+  test("referências: somente fontes citadas, ordenadas, e incompletas nunca preenchidas", () => {
+    const c = academic({ suite: "research" });
+    const report = referenceReport(c);
+    expect(report.entries.map((entry) => entry.sourceId)).toEqual(["s2", "s1"]); // ordem alfabética do texto formatado
+    expect(report.uncitedSources).toEqual(["s3"]);
+    const cited = referenceReport({ ...c, sections: [...c.sections, { id: "a3", title: "Nota", body: "Texto [@s3]", kind: "own", sourceIds: [] }] });
+    expect(cited.entries.find((entry) => entry.sourceId === "s3")).toMatchObject({ text: null, missing: ["referência completa"] });
+  });
+
+  test("validação rigorosa: evidência sem fonte, fonte inexistente, citação direta sem página e campos de outra suíte", () => {
+    expect(validateAcademicContent("abnt", academic()).sections).toHaveLength(2);
+    expect(invalid(() => validateAcademicContent("abnt", academic({ sections: [{ id: "a1", title: "T", body: "sem fonte", kind: "evidence", sourceIds: [] }] })))).toBe("content.sections.0.sourceIds");
+    expect(invalid(() => validateAcademicContent("abnt", academic({ sections: [{ id: "a1", title: "T", body: "cita [@s9]", kind: "own", sourceIds: [] }] })))).toBe("content.sections.0.body");
+    expect(invalid(() => validateAcademicContent("abnt", academic({ sections: [{ id: "a1", title: "T", body: "x", kind: "own", sourceIds: ["s9"] }] })))).toBe("content.sections.0.sourceIds");
+    expect(invalid(() => validateAcademicContent("research", academic({ suite: "research", sections: [{ id: "a1", title: "T", body: "x", kind: "evidence", sourceIds: ["s1"], quote: "trecho literal" }] })))).toBe("content.sections.0.page");
+    expect(invalid(() => validateAcademicContent("abnt", academic({ sections: [{ id: "a1", title: "T", body: "x", kind: "own", sourceIds: [], minutes: 3 }] })))).toBe("content.sections.0.minutes");
+    expect(invalid(() => validateAcademicContent("abnt", academic({ sources: [...academic().sources, { id: "s1", label: "dup" }] })))).toBe("content.sources");
+    // ABNT exige referência completa nas fontes citadas
+    expect(invalid(() => validateAcademicContent("abnt", academic({ sections: [{ id: "a1", title: "T", body: "cita [@s3]", kind: "own", sourceIds: [] }] })))).toBe("content.sources");
+    expect(invalid(() => validateAcademicContent("abnt", academic({ sources: [{ id: "s1", label: "Livro", reference: { ...BOOK, url: "javascript:alert(1)" } }] })))).toBe("content.sources.0.reference.url");
+  });
+
+  test("TCC: lista de verificação exige capítulos preenchidos e fonte em teoria/resultados", () => {
+    const base = emptyAcademicContent("tcc");
+    expect(tccChecklist(base).every((item) => !item.done)).toBe(true);
+    const long = "Texto suficientemente longo para contar como capítulo preenchido no trabalho.";
+    const filled: AcademicContent = { ...base, sources: [{ id: "s1", label: "Livro", reference: BOOK }], sections: base.sections.map((section) => ({ ...section, body: long, sourceIds: section.role === "theory" ? ["s1"] : [] })) };
+    const done = Object.fromEntries(tccChecklist(filled).map((item) => [item.id, item.done]));
+    expect(done).toEqual({ introduction: true, theory: true, method: true, results: false, conclusion: true });
+    expect(validateAcademicContent("tcc", filled).sections).toHaveLength(5);
+  });
+
+  test("Presentation: soma de minutos limitada ao tempo; Project: datas, dependências e ciclos", () => {
+    const deck: AcademicContent = { suite: "presentation", sources: [], totalMinutes: 10, sections: [{ id: "s1", title: "Abertura", body: "Boas-vindas", kind: "own", sourceIds: [], minutes: 4 }, { id: "s2", title: "Método", body: "Como foi feito", kind: "own", sourceIds: [], minutes: 5 }] };
+    expect(presentationBudget(deck)).toEqual({ planned: 9, total: 10, remaining: 1, withinBudget: true });
+    expect(invalid(() => validateAcademicContent("presentation", { ...deck, totalMinutes: 8 }))).toBe("content.sections");
+    expect(invalid(() => validateAcademicContent("presentation", { ...deck, totalMinutes: undefined }))).toBe("content.totalMinutes");
+
+    const mk = (id: string, dueDate: string, dependsOn: string[] = []) => ({ id, title: `Entrega ${id}`, body: "Detalhe", kind: "own" as const, sourceIds: [], dueDate, dependsOn });
+    const project: AcademicContent = { suite: "project", sources: [], startDate: "2026-03-01", sections: [mk("ent-c", "2026-04-10", ["ent-b"]), mk("ent-a", "2026-03-10"), mk("ent-b", "2026-03-20", ["ent-a"])] };
+    expect(projectOrder(project.sections).map((entry) => entry.id)).toEqual(["ent-a", "ent-b", "ent-c"]);
+    expect(validateAcademicContent("project", project).sections).toHaveLength(3);
+    expect(invalid(() => validateAcademicContent("project", { ...project, sections: [mk("ent-a", "2026-03-10", ["ent-b"]), mk("ent-b", "2026-03-20", ["ent-a"])] }))).toBe("content.sections"); // ciclo / prazo
+    expect(invalid(() => validateAcademicContent("project", { ...project, sections: [mk("ent-a", "2026-03-10", ["ent-z"])] }))).toBe("content.sections");
+    expect(invalid(() => validateAcademicContent("project", { ...project, sections: [mk("ent-a", "2026-02-10")] }))).toBe("content.sections");
+    expect(invalid(() => validateAcademicContent("project", { ...project, sections: [mk("ent-a", "10/03/2026")] }))).toBe("content.sections.0.dueDate");
+  });
+
+  test("documento: kind, título e promptText; exportação PDF/PPTX pelo Academy Studio com referências", async () => {
+    const ok = validateAcademicDocument("abnt", "Resenha de redes", academic());
+    expect(ok.promptText).toContain("As camadas facilitam o projeto");
+    expect(invalid(() => validateAcademicDocument("podcast", "Título", academic()))).toBe("kind");
+    expect(invalid(() => validateAcademicDocument("abnt", "ab", academic()))).toBe("title");
+    const pdfCustomization = getTemplateById("academic")!.defaultCustomization;
+    const pptCustomization = getTemplateById("academic-presentation")!.defaultCustomization;
+    const doc = academicToStudioDocument({ id: "d1", title: "Resenha de redes", content: academic() }, pdfCustomization);
+    const markdown = modelToMarkdown(buildDocumentModel(doc));
+    expect(markdown).toContain("(TANENBAUM; WETHERALL, 2011, p. 45)");
+    expect(markdown).toContain("Referências");
+    expect(markdown).toContain("SILVA, Maria. Aprendizagem espaçada. Revista de Educação, v. 12, p. 10-25, 2020.");
+    expect(markdown).not.toContain("Anotação sem referência —"); // fonte não citada não aparece nas referências
+    const pdf = await StudioPdfExporter.generate(buildDocumentModel(doc), pdfCustomization, { includeAnswers: true });
+    expect(Buffer.from(await pdf.blob.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+    const deck = academicToStudioDocument({ id: "d2", title: "Defesa", content: academic(), presentation: true }, pptCustomization);
+    const pptx = await StudioPptxExporter.generate(buildDeckModel(deck), pptCustomization);
+    expect(Buffer.from(await pptx.blob.arrayBuffer()).subarray(0, 2).toString()).toBe("PK");
+  });
+
+  test("sem segundo motor de exportação, sem geração de referências por IA e sem rede", () => {
+    const source = read("src/features/studio-suites/AcademicStudio.ts") + read("src/features/studio-suites/AcademicStudioPanel.tsx");
+    expect(source).not.toMatch(/pdf-lib|jszip|fetch\(|AIClient|AIService|withAIQuota/);
+    expect(read("src/features/studio-suites/AcademicStudioPanel.tsx")).toContain("StudioExportService");
+  });
+});
+
+test.describe("STUDIO-2 — Estúdios técnicos e de domínio (motor puro e isolamento)", () => {
+  test("Network: máscara, faixa, /31 e /32, divisão em blocos e pertencimento", () => {
+    const info = subnetInfo(parseCidr("192.168.10.37/24")!);
+    expect(info).toMatchObject({ network: "192.168.10.0", broadcast: "192.168.10.255", mask: "255.255.255.0", wildcard: "0.0.0.255", firstHost: "192.168.10.1", lastHost: "192.168.10.254", hosts: 254, private: true });
+    expect(subnetInfo(parseCidr("10.0.0.0/30")!)).toMatchObject({ hosts: 2, firstHost: "10.0.0.1", lastHost: "10.0.0.2" });
+    expect(subnetInfo(parseCidr("10.0.0.4/31")!)).toMatchObject({ hosts: 2, firstHost: "10.0.0.4", lastHost: "10.0.0.5" });
+    expect(subnetInfo(parseCidr("8.8.8.8/32")!)).toMatchObject({ hosts: 1, firstHost: "8.8.8.8", private: false });
+    expect(subnetInfo(parseCidr("172.20.0.1/12")!)).toMatchObject({ network: "172.16.0.0", private: true });
+    expect(subnetInfo(parseCidr("0.0.0.0/0")!)).toMatchObject({ mask: "0.0.0.0", broadcast: "255.255.255.255" });
+    for (const bad of ["300.1.1.1/24", "1.1.1/24", "1.1.1.1/33", "1.1.1.1", "01.1.1.1/24", "1.1.1.1/-1"]) expect(parseCidr(bad), bad).toBeNull();
+    const blocks = splitSubnets(parseCidr("192.168.10.0/24")!, 26)!;
+    expect(blocks.map((block) => block.network)).toEqual(["192.168.10.0", "192.168.10.64", "192.168.10.128", "192.168.10.192"]);
+    expect(splitSubnets(parseCidr("10.0.0.0/8")!, 24)).toBeNull(); // mais de 64 blocos
+    expect(splitSubnets(parseCidr("10.0.0.0/24")!, 16)).toBeNull();
+    expect(ipInSubnet("192.168.10.200", parseCidr("192.168.10.0/25")!)).toBe(false);
+    expect(ipInSubnet("192.168.10.100", parseCidr("192.168.10.0/25")!)).toBe(true);
+  });
+
+  test("Career STAR e Language: revisões determinísticas", () => {
+    expect(starCheck({ situation: "Equipe tinha prazo curto para entregar o módulo", task: "Eu precisava reduzir o tempo de build do projeto", action: "Eu analisei os logs e criei cache incremental para os testes", result: "O tempo caiu de 12 para 4 minutos em duas semanas" })).toEqual([]);
+    const weak = starCheck({ situation: "Prazo curto", task: "Entregar", action: "A equipe resolveu tudo junta em reunião", result: "Deu certo no final das contas para todos" });
+    expect(weak.length).toBeGreaterThanOrEqual(4);
+    expect(weak.some((issue) => issue.includes("número"))).toBe(true);
+    expect(weak.some((issue) => issue.includes("pessoalmente"))).toBe(true);
+    const stats = languageStats("I like coffee. I like coffee very much. Coffee helps me study, and coffee is nice!");
+    expect(stats).toMatchObject({ sentences: 3, repeated: ["coffee"] });
+    expect(stats.words).toBe(16);
+  });
+
+  test("registros: validação estrita por tipo e nenhuma execução no servidor", () => {
+    const ok = (kind: string, content: unknown) => validateDomainRecord(kind, "Registro de teste", content);
+    expect(ok("code", { language: "javascript", source: "console.log(1)" }).content).toEqual({ language: "javascript", source: "console.log(1)" });
+    expect(invalid(() => ok("code", { language: "python", source: "print(1)" }))).toBe("content.language");
+    expect(invalid(() => ok("sql", { script: "ATTACH DATABASE 'x' AS y;" }))).toBe("content.script");
+    expect(ok("sql", { script: "SELECT 1;", resultSummary: "1 linha(s)" }).content).toMatchObject({ script: "SELECT 1;" });
+    expect(invalid(() => ok("network", { cidr: "999.1.1.1/24" }))).toBe("content.cidr");
+    expect(ok("network", { cidr: "10.0.0.0/24", splitPrefix: 26 }).content).toEqual({ cidr: "10.0.0.0/24", splitPrefix: 26 });
+    expect(invalid(() => ok("math", { source: "f(x) = x", extra: 1 }))).toBe("content.extra");
+    expect(invalid(() => ok("career", { entry: "interview", question: "Conte um desafio que você superou", star: { situation: "x".repeat(12), task: "y".repeat(12), action: "z".repeat(12) } }))).toBe("content.star.result");
+    expect(invalid(() => ok("language", { language: "xx", mode: "writing", goal: "treinar", text: "Hello there, friend" }))).toBe("content.language");
+    expect(invalid(() => ok("robotica", {}))).toBe("kind");
+    expect(invalid(() => validateDomainRecord("data", "ab", { source: "a,b\n1,2" }))).toBe("title");
+  });
+
+  test("isolamento: execução só pelos motores do Lab, js_execution do chat continua bloqueada e sem avaliação dinâmica", () => {
+    const sources = ["DomainStudios.ts", "DomainStudioPanel.tsx", "AcademicStudio.ts", "AcademicStudioPanel.tsx"].map((file) => read(`src/features/studio-suites/${file}`)).join("\n");
+    expect(sources).not.toMatch(/\beval\(|new Function|importScripts|new Worker|XMLHttpRequest|WebSocket|dangerouslySetInnerHTML|child_process|document\.write/);
+    expect(sources).not.toMatch(/js_execution|ToolGateway|ToolRegistry|ChatToolIntent/);
+    const panel = read("src/features/studio-suites/DomainStudioPanel.tsx");
+    expect(panel).toContain("SafeExecutionService.runRestrictedJavaScript");
+    expect(panel).toContain("SqlLabSession");
+    expect(read("src/server/future/ModuleDocumentStore.ts") + read("src/server/future/moduleHttp.ts")).not.toMatch(/runRestrictedJavaScript|SqlLabSession|sql\.js/);
+    expect(HARDENED_JS_WORKER_CSP).toContain("connect-src 'none'");
+    expect(HARDENED_JS_WORKER_CSP).toContain("worker-src 'none'");
+    expect(HARDENED_JS_WORKER_CSP).toContain("default-src 'none'");
+    expect(isToolsEnabled()).toBe(false);
+    expect(getChatToolIntent({ tool: "js_execution", args: { code: "1+1" } }, ["calculator"])).toBeNull();
+  });
+});
+
+test.describe("STUDIO-1/2 — PostgreSQL real, isolamento A→B e Chromium", () => {
+  test.skip(process.env.FUTURE_PG_FIXTURE !== "1", "Requer PostgreSQL descartável + Chromium (FUTURE_PG_FIXTURE=1).");
+
+  test("API: suítes acadêmicas e registros de domínio validados no servidor, com revisão e 404 entre contas", async ({ playwright, baseURL }) => {
+    test.setTimeout(150_000);
+    const accounts = await Promise.all(["a", "b"].map((l) => seedAccount(l)));
+    const anon = await playwright.request.newContext({ baseURL });
+    const contexts = await Promise.all(accounts.map(() => playwright.request.newContext({ baseURL })));
+    try {
+      const auths = await Promise.all(contexts.map((c, i) => login(c, accounts[i].email, accounts[i].id)));
+      const [a, b] = contexts.map((ctx, i): Actor => ({ ctx, auth: auths[i] }));
+      expect((await anon.get("/api/modules/studio_academic/documents")).status()).toBe(401);
+      expect((await a.ctx.post("/api/modules/studio_academic/documents", { headers: a.auth.read, data: { kind: "abnt", title: "Sem CSRF", content: academic() } })).status()).toBe(403);
+
+      // referência fabricada ou incompleta é recusada
+      const incomplete = academic({ sections: [{ id: "a1", title: "T", body: "cita [@s3]", kind: "own", sourceIds: [] }] });
+      const rejected = await post(a, "/api/modules/studio_academic/documents", { kind: "abnt", title: "Incompleto", content: incomplete });
+      expect(rejected.status()).toBe(400);
+      expect(((await rejected.json()) as { field: string }).field).toBe("content.sources");
+      expect((await post(a, "/api/modules/studio_academic/documents", { kind: "abnt", title: "Citação órfã", content: academic({ sections: [{ id: "a1", title: "T", body: "cita [@s9]", kind: "own", sourceIds: [] }] }) })).status()).toBe(400);
+
+      const created = await post(a, "/api/modules/studio_academic/documents", { kind: "abnt", title: "Resenha de redes", content: academic() });
+      expect(created.status()).toBe(201);
+      const doc = ((await created.json()) as { document: { id: string; version: number } }).document;
+      expect(doc.version).toBe(1);
+      expect((await get(b, `/api/modules/studio_academic/documents/${doc.id}`)).status()).toBe(404);
+      expect((await put(b, `/api/modules/studio_academic/documents/${doc.id}`, { expectedVersion: 1, title: "x", content: academic() })).status()).toBe(404);
+      const updated = await put(a, `/api/modules/studio_academic/documents/${doc.id}`, { expectedVersion: 1, title: "Resenha revisada", content: academic() });
+      expect(updated.status()).toBe(200);
+      expect(((await updated.json()) as { document: { version: number } }).document.version).toBe(2);
+      expect((await put(a, `/api/modules/studio_academic/documents/${doc.id}`, { expectedVersion: 1, title: "Obsoleta", content: academic() })).status()).toBe(409); // controle de revisão
+      const view = (await (await get(a, `/api/modules/studio_academic/documents/${doc.id}`)).json()) as { untrustedBlock: string };
+      expect(view.untrustedBlock).toContain("<UNTRUSTED_MATERIAL_DATA>");
+
+      // registros de domínio
+      expect((await post(a, "/api/modules/studio_domain/documents", { kind: "sql", title: "Proibido", content: { script: "ATTACH DATABASE 'x' AS y;" } })).status()).toBe(400);
+      expect((await post(a, "/api/modules/studio_domain/documents", { kind: "code", title: "Python", content: { language: "python", source: "print(1)" } })).status()).toBe(400);
+      const net = await post(a, "/api/modules/studio_domain/documents", { kind: "network", title: "Sub-rede da escola", content: { cidr: "10.0.0.0/24", splitPrefix: 26 } });
+      expect(net.status()).toBe(201);
+      const netId = ((await net.json()) as { document: { id: string } }).document.id;
+      expect((await get(b, `/api/modules/studio_domain/documents/${netId}`)).status()).toBe(404);
+      expect(((await (await get(b, "/api/modules/studio_domain/documents")).json()) as { documents: unknown[] }).documents).toHaveLength(0);
+    } finally {
+      await Promise.all(contexts.map((c) => c.dispose()));
+    }
+  });
+
+  test("E2E Chromium: Worker real com CSP, SQL local, Network e suíte ABNT com exportação PDF (390x844)", async ({ browser, baseURL }) => {
+    test.setTimeout(240_000);
+    const account = await seedAccount("studio");
+    const mobile = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, acceptDownloads: true });
+    const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    try {
+      const page = await mobile.newPage();
+      await login(page.request, account.email, account.id);
+
+      // o endpoint do Worker serve a CSP restritiva
+      const worker = await page.request.get("/api/lab/js-worker");
+      expect(worker.headers()["content-security-policy"]).toBe(HARDENED_JS_WORKER_CSP);
+
+      await page.goto("/modulos?aba=tecnicos");
+      await expect(page.getByText("A execução acontece neste aparelho")).toBeVisible({ timeout: 30_000 });
+
+      // Code no Worker isolado
+      await page.getByRole("button", { name: "Executar no Worker isolado" }).click();
+      await expect(page.getByTestId("domain-result")).toContainText("Soma: 6", { timeout: 30_000 });
+      await page.getByLabel("Título do registro").fill("Soma com reduce");
+      await page.getByRole("button", { name: "Salvar registro" }).click();
+      await expect(page.getByTestId("domain-status")).toContainText("Registro salvo", { timeout: 15_000 });
+      await expect(page.getByTestId("domain-records")).toContainText("Soma com reduce");
+
+      // SQL local (sql.js)
+      await page.getByRole("tab", { name: "SQL" }).click();
+      await page.getByRole("button", { name: "Executar SQL" }).click();
+      await expect(page.getByTestId("domain-result")).toContainText("Bruno", { timeout: 30_000 });
+
+      // Network
+      await page.getByRole("tab", { name: "Network" }).click();
+      await expect(page.getByTestId("network-info")).toContainText("192.168.10.0");
+      await expect(page.getByTestId("network-split").locator("li")).toHaveCount(4);
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+
+      // Estúdio acadêmico: ABNT com referência incompleta e exportação
+      await page.goto("/modulos?aba=academico");
+      await page.getByRole("button", { name: "Nova suíte ABNT" }).click();
+      await page.getByLabel("Título do documento").fill("Resenha de redes");
+      await page.getByRole("button", { name: "Adicionar fonte" }).click();
+      await page.getByTestId("ac-source").first().getByPlaceholder(/Material importado/).fill("Livro de Redes");
+      await page.getByTestId("ac-section").first().getByLabel("Título").fill("Introdução");
+      await page.locator("#s1-b").fill("As camadas ajudam [@s1:45].");
+      await expect(page.getByTestId("ac-references")).toContainText("referência incompleta");
+      await page.getByTestId("ac-save").click();
+      await expect(page.getByTestId("ac-status")).toContainText("Corrija", { timeout: 10_000 });
+
+      await page.getByTestId("ac-source").first().locator("summary").click();
+      await page.getByTestId("ac-source").first().getByLabel("Autores (um por linha: Sobrenome, Nome)").fill("Tanenbaum, Andrew S.");
+      const source = page.getByTestId("ac-source").first();
+      await source.getByLabel("Título").fill("Redes de computadores");
+      await source.getByLabel("Ano").fill("2011");
+      await source.getByLabel("Editora / instituição").fill("Pearson");
+      await source.getByLabel("Local").fill("São Paulo");
+      await expect(page.getByTestId("ac-references")).toContainText("TANENBAUM, Andrew S.. Redes de computadores. São Paulo: Pearson, 2011.");
+      await page.getByTestId("ac-save").click();
+      await expect(page.getByTestId("ac-status")).toContainText("Documento salvo (revisão 1)", { timeout: 15_000 });
+      await page.getByTestId("ac-save").click();
+      await expect(page.getByTestId("ac-status")).toContainText("revisão 2", { timeout: 15_000 });
+      const downloadPromise = page.waitForEvent("download", { timeout: 60_000 });
+      await page.getByRole("button", { name: "Exportar PDF" }).click();
+      expect((await downloadPromise).suggestedFilename()).toMatch(/\.pdf$/);
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+    } finally {
+      await mobile.close();
     }
   });
 });
