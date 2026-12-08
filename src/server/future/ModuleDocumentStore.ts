@@ -72,6 +72,18 @@ export const ModuleDocumentStore = {
     return res.rows.map(summary);
   },
 
+  /** Listagem com conteúdo, apenas para módulos que declaram `bulk` (limite de 200 documentos por conta). */
+  async listWithContent(userId: string, module: string, kind?: string) {
+    const spec = specFor(module);
+    if (!spec.bulk) throw new FutureError("INVALID_INPUT", 400, { field: "include" });
+    if (kind !== undefined && !spec.kinds.includes(kind)) throw new FutureError("INVALID_INPUT", 400, { field: "kind" });
+    const res = await query<Row>(
+      `SELECT ${COLUMNS} FROM module_documents WHERE user_id = $1 AND module = $2 ${kind ? "AND kind = $3" : ""} ORDER BY updated_at DESC, id LIMIT 200`,
+      kind ? [userId, module, kind] : [userId, module],
+    );
+    return res.rows.map(view);
+  },
+
   async get(userId: string, module: string, rawId: string) {
     specFor(module);
     const res = await query<Row>(`SELECT ${COLUMNS} FROM module_documents WHERE id = $1 AND user_id = $2 AND module = $3`, [parseId(rawId), userId, module]);

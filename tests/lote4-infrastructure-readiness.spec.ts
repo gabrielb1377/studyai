@@ -494,7 +494,8 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0012.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0013.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
     expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0014.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(m0015.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
+    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0015.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
+    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(m0016.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
 
     await adminPool.query(`CREATE DATABASE ${freshDb}`);
     await adminPool.query(`CREATE DATABASE ${legacyDb}`);

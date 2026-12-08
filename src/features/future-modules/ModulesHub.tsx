@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { CreatorPanel } from "@/features/creator/CreatorPanel";
+import { KnowledgePanel } from "@/features/knowledge/KnowledgePanel";
 import { AIModesPanel } from "@/features/ai-modes/AIModesPanel";
 import { GamificationPanel } from "@/features/gamification/GamificationPanel";
 import { MinigamesPanel } from "@/features/gamification/MinigamesPanel";
@@ -13,7 +15,7 @@ import { ScenariosPanel } from "@/features/simulations/ScenariosPanel";
 import { SimulationsPanel } from "@/features/simulations/SimulationsPanel";
 import { StudyLensPanel } from "@/features/simulations/StudyLensPanel";
 
-type TabId = "progresso" | "minijogos" | "rpg" | "laboratorios" | "lens" | "cenarios" | "midia" | "ia" | "academico" | "tecnicos";
+type TabId = "progresso" | "minijogos" | "rpg" | "laboratorios" | "lens" | "cenarios" | "midia" | "ia" | "academico" | "tecnicos" | "conhecimento" | "criador";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "progresso", label: "Progresso" },
@@ -26,6 +28,8 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "ia", label: "Modos de IA" },
   { id: "academico", label: "Estúdio acadêmico" },
   { id: "tecnicos", label: "Estúdios técnicos" },
+  { id: "conhecimento", label: "Segundo cérebro" },
+  { id: "criador", label: "Editor de ferramentas" },
 ];
 
 export function ModulesHub({ initialTab }: { initialTab?: string }) {
@@ -69,6 +73,8 @@ export function ModulesHub({ initialTab }: { initialTab?: string }) {
         {tab === "ia" ? <AIModesPanel game={game} /> : null}
         {tab === "academico" ? <AcademicStudioPanel game={game} /> : null}
         {tab === "tecnicos" ? <DomainStudioPanel game={game} /> : null}
+        {tab === "conhecimento" ? <KnowledgePanel game={game} /> : null}
+        {tab === "criador" ? <CreatorPanel game={game} /> : null}
       </div>
     </div>
   );

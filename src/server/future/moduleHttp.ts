@@ -13,8 +13,11 @@ export async function listDocumentsEndpoint(request: Request, params: ModulePara
     const { user, rejection } = await futureGuard(request, false, "doc-list", 240, "Muitas consultas aos documentos.");
     if (rejection) return rejection;
     const { module } = await params;
-    const kind = new URL(request.url).searchParams.get("kind") ?? undefined;
-    const documents = await ModuleDocumentStore.list(user.sub, module, kind);
+    const params2 = new URL(request.url).searchParams;
+    const kind = params2.get("kind") ?? undefined;
+    const include = params2.get("include");
+    if (include !== null && include !== "content") throw new FutureError("INVALID_INPUT", 400, { field: "include" });
+    const documents = include === "content" ? await ModuleDocumentStore.listWithContent(user.sub, module, kind) : await ModuleDocumentStore.list(user.sub, module, kind);
     await requireActiveSession(request, user, true);
     return futureReply({ documents });
   } catch (error) {

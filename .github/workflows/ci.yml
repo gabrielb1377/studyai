@@ -142,7 +142,7 @@ jobs:
           FEEDBACK_ADMIN_USER_IDS: mm2e-admin-fixture
           MM2E_PG_FIXTURE: "1"
           PLAYWRIGHT_PORT: "3208"
-      - name: EX-1A through Wave 5 with PostgreSQL, Chromium and restricted role
+      - name: EX-1A through Wave 6 with PostgreSQL, Chromium and restricted role
         id: ex1_integration
         run: npm run test:e2e -- -c playwright.ex1a.config.ts --retries=0 --reporter=list,github --trace=retain-on-failure --output=test-results/ex1-integration
         env:
@@ -164,6 +164,10 @@ jobs:
           EX3B_PG_FIXTURE: "1"
           EX3C_PG_FIXTURE: "1"
           WAVE5_PG_FIXTURE: "1"
+          FUTURE_PG_FIXTURE: "1"
+          NEXT_PUBLIC_ENABLE_AI_MODES: "true"
+          AI_MODES_FAKE_OLLAMA_PORT: "39871"
+          OLLAMA_URL: http://127.0.0.1:39871
           EXTENSION_SIGNING_SECRET: local-ci-only-extension-signing-secret
           PLAYWRIGHT_PORT: "3214"
       - uses: actions/upload-artifact@v4

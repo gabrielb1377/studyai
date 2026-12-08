@@ -81,6 +81,24 @@ import {
   type Reference,
 } from "../src/features/studio-suites/AcademicStudio";
 import { ipInSubnet, languageStats, parseCidr, splitSubnets, starCheck, subnetInfo, validateDomainRecord } from "../src/features/studio-suites/DomainStudios";
+import { validateExtensionManifest } from "../src/server/extensions/ExtensionManifestValidator";
+import { runInSandbox } from "../src/server/extensions/ExtensionSandboxRunner";
+import { applyStep, compileManifest, compileToolSource, emptyCreatorDraft, previewTool, quizFormat, validateCreatorDraft, SIMPLE_OPS, type CreatorDraft, type Step } from "../src/features/creator/CreatorStudio";
+import { validateCreatorDocument } from "../src/features/creator/creatorDocument";
+import {
+  bodyTags,
+  buildGraph,
+  knowledgeStats,
+  layoutGraph,
+  memorySubjects,
+  nextReview,
+  reviewOverdueDays,
+  reviewQueue,
+  roomSharePayload,
+  searchNotes,
+  validateKnowledgeNote,
+  type KnowledgeNote,
+} from "../src/features/knowledge/KnowledgeBrain";
 import { testClientHeaders } from "./helpers/test-client-ip";
 
 const PASSWORD = "Wave6-Future-2026!";
@@ -1490,6 +1508,278 @@ test.describe("STUDIO-1/2 — PostgreSQL real, isolamento A→B e Chromium", () 
       const downloadPromise = page.waitForEvent("download", { timeout: 60_000 });
       await page.getByRole("button", { name: "Exportar PDF" }).click();
       expect((await downloadPromise).suggestedFilename()).toMatch(/\.pdf$/);
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+    } finally {
+      await mobile.close();
+    }
+  });
+});
+
+// --------------------------------------------------------------- KNOW-1
+
+const note = (id: string, title: string, body: string, extra: Partial<KnowledgeNote> = {}): KnowledgeNote => ({ id, title, body, tags: [], reviewStage: 0, ...extra });
+const NOTES: KnowledgeNote[] = [
+  note("n1", "Mitocôndria", "Organela que produz energia. Veja [[Célula]] e [[ATP]]. #biologia", { updatedAt: "2026-03-01T10:00:00Z" }),
+  note("n2", "Célula", "Unidade básica da vida, contém a [[Mitocôndria]]. #biologia #base", { tags: ["citologia"], updatedAt: "2026-03-01T10:00:00Z" }),
+  note("n3", "Ideia solta", "Nada ligado aqui, só uma #ideia sobre [[Inexistente]].", { updatedAt: "2026-03-01T10:00:00Z" }),
+];
+
+test.describe("KNOW-1 — Segundo cérebro, grafo e inteligência acadêmica (motor puro)", () => {
+  test("backlinks, ligações pendentes, órfãs e conceitos externos de leitura no grafo", () => {
+    const graph = buildGraph(NOTES, [{ id: "c9", label: "ATP" }, { id: "c8", label: "Ribossomo" }]);
+    expect(graph.edges).toEqual([{ from: "n1", to: "n2" }, { from: "n1", to: "concept:c9" }, { from: "n2", to: "n1" }]);
+    expect(graph.backlinks).toEqual({ n2: ["n1"], "concept:c9": ["n1"], n1: ["n2"] });
+    expect(graph.unresolved).toEqual([{ noteId: "n3", target: "Inexistente" }]);
+    expect(graph.orphans).toEqual(["n3"]);
+    expect(graph.nodes.map((node) => node.id)).toEqual(["n1", "n2", "n3", "concept:c9"]); // conceito não usado fica fora
+    // link para o próprio título é ignorado e acentos/caixa não importam
+    expect(buildGraph([note("a1", "Física", "veja [[fisica]]")]).edges).toEqual([]);
+    expect(buildGraph([note("a1", "A", "[[b]]"), note("a2", "B", "")]).edges).toEqual([{ from: "a1", to: "a2" }]);
+  });
+
+  test("layout determinístico e dentro da área do SVG", () => {
+    const nodes = buildGraph(NOTES).nodes;
+    const a = layoutGraph(nodes, 320, 240);
+    expect(layoutGraph(nodes, 320, 240)).toEqual(a);
+    for (const node of a) {
+      expect(node.x).toBeGreaterThanOrEqual(0);
+      expect(node.x).toBeLessThanOrEqual(320);
+      expect(node.y).toBeGreaterThanOrEqual(0);
+      expect(node.y).toBeLessThanOrEqual(240);
+    }
+    expect(layoutGraph([nodes[0]], 320, 240)[0]).toMatchObject({ x: 160, y: 120 });
+    expect(layoutGraph([], 320, 240)).toEqual([]);
+  });
+
+  test("busca: acento e caixa ignorados, todos os termos, título > tag > corpo", () => {
+    expect(searchNotes(NOTES, "mitocondria").map((n) => n.id)).toEqual(["n1", "n2"]);
+    expect(searchNotes(NOTES, "CÉLULA biologia").map((n) => n.id)).toEqual(["n2", "n1"]);
+    expect(searchNotes(NOTES, "citologia").map((n) => n.id)).toEqual(["n2"]);
+    expect(searchNotes(NOTES, "ideia nada").map((n) => n.id)).toEqual(["n3"]);
+    expect(searchNotes(NOTES, "inexistentissimo")).toEqual([]);
+    expect(searchNotes(NOTES, "   ")).toEqual([]);
+    expect(bodyTags("#Biologia e #biologia, #Química-orgânica fim#nao")).toEqual(["biologia", "quimica-organica"]);
+  });
+
+  test("revisão espaçada: intervalos por estágio, atraso, fila ordenada e avanço/recuo", () => {
+    const base = note("r1", "R1", "x", { reviewStage: 0, lastReviewedAt: "2026-03-01" });
+    expect(reviewOverdueDays(base, "2026-03-01")).toBeNull();
+    expect(reviewOverdueDays(base, "2026-03-02")).toBe(0);
+    expect(reviewOverdueDays({ ...base, reviewStage: 2 }, "2026-03-08")).toBe(0); // 7 dias
+    expect(reviewOverdueDays({ ...base, reviewStage: 2 }, "2026-03-07")).toBeNull();
+    const queue = reviewQueue([base, note("r2", "R2", "x", { reviewStage: 0, lastReviewedAt: "2026-02-01" }), note("r3", "R3", "x", { reviewStage: 5, lastReviewedAt: "2026-03-10" })], "2026-03-10");
+    expect(queue.map((n) => n.id)).toEqual(["r2", "r1"]);
+    expect(nextReview({ reviewStage: 5 }, true, "2026-03-10")).toEqual({ reviewStage: 5, lastReviewedAt: "2026-03-10" });
+    expect(nextReview({ reviewStage: 2 }, true, "2026-03-10").reviewStage).toBe(3);
+    expect(nextReview({ reviewStage: 0 }, false, "2026-03-10").reviewStage).toBe(0);
+    expect(nextReview({ reviewStage: 3 }, false, "2026-03-10").reviewStage).toBe(2);
+  });
+
+  test("painel de inteligência e opt-out da memória de longo prazo", () => {
+    const stats = knowledgeStats(NOTES, "2026-03-10");
+    expect(stats).toMatchObject({ notes: 3, links: 2, unresolvedLinks: 2, orphans: 1, dueForReview: 3 });
+    expect(stats.topTags[0]).toEqual({ tag: "biologia", count: 2 });
+    const entries = [{ subject: "Biologia" }, { subject: "Biologia" }, { subject: "Redes" }, {}];
+    expect(memorySubjects({ settings: { enabled: true }, entries })).toEqual([{ subject: "Biologia", count: 2 }, { subject: "Redes", count: 1 }]);
+    expect(memorySubjects({ settings: { enabled: false }, entries })).toEqual([]); // opt-out respeitado
+    expect(memorySubjects(null)).toEqual([]);
+    const source = read("src/features/knowledge/KnowledgePanel.tsx") + read("src/features/knowledge/KnowledgeBrain.ts");
+    expect(source).not.toMatch(/público|publico|seguidor|follower|\bfeed\b|ranking global|marketplace/i);
+  });
+
+  test("compartilhamento com sala envia só título, texto e tags; validação de nota é estrita", () => {
+    const shared = roomSharePayload({ ...NOTES[1], studyId: "x" } as KnowledgeNote);
+    expect(Object.keys(shared.data).sort()).toEqual(["body", "tags"]);
+    expect(shared.data.tags).toEqual(["base", "biologia", "citologia"]);
+    const ok = validateKnowledgeNote("note", "Célula", { body: "texto", tags: ["Biologia Geral"], reviewStage: 1 });
+    expect(ok.content).toMatchObject({ tags: ["biologia-geral"], reviewStage: 1 });
+    expect(catchValidation(() => validateKnowledgeNote("nota", "Célula", {}))).toBe("kind");
+    expect(catchValidation(() => validateKnowledgeNote("note", "Célula", { body: "x", tags: ["a", "a"], reviewStage: 0 }))).toBe("content.tags.0");
+    expect(catchValidation(() => validateKnowledgeNote("note", "Célula", { body: "x", tags: ["abc", "ABC"], reviewStage: 0 }))).toBe("content.tags");
+    expect(catchValidation(() => validateKnowledgeNote("note", "Célula", { body: "x", reviewStage: 9 }))).toBe("content.reviewStage");
+    expect(catchValidation(() => validateKnowledgeNote("note", "Célula", { body: "x", reviewStage: 0, lastReviewedAt: "ontem" }))).toBe("content.lastReviewedAt");
+    expect(catchValidation(() => validateKnowledgeNote("note", "Célula", { body: "x", reviewStage: 0, extra: 1 }))).toBe("content.extra");
+    expect(catchValidation(() => validateKnowledgeNote("note", "Célula", { body: "", reviewStage: 0 }))).toBe("content.body");
+  });
+});
+
+// -------------------------------------------------------------- CREATOR-1
+
+const CHAINS: Step[][] = [
+  [{ op: "trim" }, { op: "remove_empty_lines" }, { op: "bullets" }],
+  [{ op: "collapse_spaces" }, { op: "title_case" }, { op: "dedupe_lines" }, { op: "sort_lines" }],
+  [{ op: "upper" }, { op: "number_lines" }, { op: "prefix", text: "Lista:\n" }, { op: "suffix", text: "\n--" }],
+  [{ op: "lower" }, { op: "replace", find: "ideia", with: "ideia \"boa\" ' `x`" }, { op: "limit_lines", n: 2 }],
+];
+const SAMPLE_INPUT = "  ideia um   \n\n ideia  dois  \nideia um\n  Zebra e ÁGUA ";
+
+test.describe("CREATOR-1 — Editor visual declarativo sobre a Onda 5 (motor puro)", () => {
+  test("o código gerado no sandbox da Onda 5 produz exatamente o resultado da prévia local", async () => {
+    for (const steps of CHAINS) {
+      const tool = { id: "ferramenta", description: "Teste de equivalência", kind: "transform_text" as const, steps };
+      const run = await runInSandbox({ source: compileToolSource(tool), input: SAMPLE_INPUT });
+      expect(run.status, JSON.stringify(steps)).toBe("ok");
+      expect(run.status === "ok" ? run.output : "").toBe(previewTool(tool, SAMPLE_INPUT));
+    }
+    // cada passo simples isolado
+    for (const op of SIMPLE_OPS) {
+      const tool = { id: "ferramenta", description: "Passo isolado", kind: "transform_text" as const, steps: [{ op } as Step] };
+      const run = await runInSandbox({ source: compileToolSource(tool), input: SAMPLE_INPUT });
+      expect(run.status === "ok" ? run.output : run.status, op).toBe(applyStep(SAMPLE_INPUT, { op } as Step));
+    }
+    const quiz = { id: "questoes", description: "Formata questões", kind: "quiz_formatter" as const, quiz: { choices: 3, style: "numbers" as const } };
+    const out = await runInSandbox({ source: compileToolSource(quiz), input: "Qual a capital?\nBrasília\nLima\nQuito\nSucre" });
+    expect(out.status === "ok" ? out.output : "").toBe("Pergunta: Qual a capital?\n1) Brasília\n2) Lima\n3) Quito");
+    expect(quizFormat("Qual a capital?\nBrasília\nLima\nQuito\nSucre", quiz.quiz)).toBe("Pergunta: Qual a capital?\n1) Brasília\n2) Lima\n3) Quito");
+    expect(quizFormat("só pergunta", quiz.quiz)).toContain("Informe a pergunta");
+  });
+
+  test("compilação determinística gera manifesto aceito pelo validador oficial, sem rede e sem assinatura", () => {
+    const draft = validateCreatorDraft({ ...emptyCreatorDraft(), tools: [...emptyCreatorDraft().tools, { id: "questoes", description: "Formata questões de múltipla escolha", kind: "quiz_formatter", quiz: { choices: 4, style: "letters" } }] });
+    expect(compileManifest(draft)).toEqual(compileManifest(draft));
+    const result = validateExtensionManifest(compileManifest(draft));
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (result.ok) {
+      expect(result.manifest.permissions).toMatchObject({ networkAccess: "none", dataRetention: "none", allowedTools: ["transform_text", "quiz_formatter"] });
+      expect(result.manifest.privacy).toMatchObject({ thirdPartySharing: false, collectsPersonalData: false });
+      expect(result.manifest.signature).toBeUndefined();
+    }
+    for (const tool of compileManifest(draft).tools) expect(tool.source).not.toMatch(/eval|Function\(|process|require|fetch|import|globalThis|constructor/);
+  });
+
+  test("o editor nunca aceita código: vocabulário fechado, parâmetros escapados e identificadores reservados recusados", async () => {
+    const base = emptyCreatorDraft() as unknown as Record<string, unknown>;
+    const withTools = (tools: unknown) => ({ ...base, tools });
+    const tool = (extra: Record<string, unknown>) => ({ id: "ferr", description: "Teste de validação", kind: "transform_text", steps: [{ op: "trim" }], ...extra });
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({ source: "return 1;" })])))).toBe("content.tools.0.source");
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({ steps: [{ op: "eval", code: "1" }] })])))).toBe("content.tools.0.steps.0.op");
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({ steps: [{ op: "trim", extra: 1 }] })])))).toBe("content.tools.0.steps.0.extra");
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({ steps: [{ op: "prefix", text: "a\nb" }] })])))).toBe("content.tools.0.steps.0.text");
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({ steps: [{ op: "limit_lines", n: 9999 }] })])))).toBe("content.tools.0.steps.0.n");
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({ id: "A B" })])))).toBe("content.tools.0.id");
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({}), tool({})])))).toBe("content.tools.1.id");
+    expect(catchValidation(() => validateCreatorDraft(withTools([tool({ kind: "quiz_formatter" })])))).toBe("content.tools.0.steps");
+    expect(catchValidation(() => validateCreatorDraft({ ...base, meta: { ...(base.meta as object), slug: "studyai-x" } }))).toBe("content.meta.slug");
+    expect(catchValidation(() => validateCreatorDraft({ ...base, meta: { ...(base.meta as object), slug: "quiz" } }))).toBe("content.meta.slug");
+    expect(catchValidation(() => validateCreatorDraft({ ...base, meta: { ...(base.meta as object), license: "Proprietary" } }))).toBe("content.meta.license");
+    expect(catchValidation(() => validateCreatorDraft({ ...base, allowedContext: ["credentials"] }))).toBe("content.allowedContext.0");
+    expect(catchValidation(() => validateCreatorDraft({ ...base, network: true }))).toBe("content.network");
+    // parâmetros hostis viram literais inofensivos no sandbox
+    const hostile = { id: "ferr", description: "Parâmetro hostil", kind: "transform_text" as const, steps: [{ op: "prefix" as const, text: "'); process.exit(1); //" }, { op: "suffix" as const, text: "`${process.env}`" }] };
+    const run = await runInSandbox({ source: compileToolSource(hostile), input: "ok" });
+    expect(run.status === "ok" ? run.output : run.status).toBe("'); process.exit(1); //ok`${process.env}`");
+    // o documento do módulo também revalida o manifesto com o validador oficial
+    expect(validateCreatorDocument("extension_draft", "Minha ferramenta", emptyCreatorDraft()).title).toBe("Minha ferramenta");
+    expect(catchValidation(() => validateCreatorDocument("podcast", "Minha ferramenta", emptyCreatorDraft()))).toBe("kind");
+  });
+
+  test("sem loja, catálogo, preço ou execução fora do sandbox; importação usa a rota existente de extensões", () => {
+    const source = read("src/features/creator/CreatorStudio.ts") + read("src/features/creator/CreatorPanel.tsx") + read("src/features/creator/creatorDocument.ts");
+    expect(source).not.toMatch(/marketplace|\bloja\b|catálogo público|\bpreço\b|price|stripe|\beval\(|new Function|importScripts|new Worker|dangerouslySetInnerHTML/i);
+    expect(read("src/features/creator/CreatorPanel.tsx")).toContain("ExtensionsClient.importManifest");
+    expect(read("src/features/creator/CreatorStudio.ts")).not.toMatch(/Buffer|node:/); // seguro para o navegador
+  });
+});
+
+test.describe("KNOW-1 / CREATOR-1 — PostgreSQL real, isolamento A→B e Chromium", () => {
+  test.skip(process.env.FUTURE_PG_FIXTURE !== "1", "Requer PostgreSQL descartável + Chromium (FUTURE_PG_FIXTURE=1).");
+
+  test("API: notas com listagem de conteúdo limitada ao módulo, rascunhos validados pelo manifesto, importação em /api/extensions e 404 entre contas", async ({ playwright, baseURL }) => {
+    test.setTimeout(150_000);
+    const accounts = await Promise.all(["a", "b"].map((l) => seedAccount(l)));
+    const anon = await playwright.request.newContext({ baseURL });
+    const contexts = await Promise.all(accounts.map(() => playwright.request.newContext({ baseURL })));
+    try {
+      const auths = await Promise.all(contexts.map((c, i) => login(c, accounts[i].email, accounts[i].id)));
+      const [a, b] = contexts.map((ctx, i): Actor => ({ ctx, auth: auths[i] }));
+      expect((await anon.get("/api/modules/knowledge/documents")).status()).toBe(401);
+      expect((await a.ctx.post("/api/modules/knowledge/documents", { headers: a.auth.read, data: { kind: "note", title: "Sem CSRF", content: { body: "x", reviewStage: 0 } } })).status()).toBe(403);
+
+      // notas e listagem completa apenas em módulos que declaram bulk
+      const created = await post(a, "/api/modules/knowledge/documents", { kind: "note", title: "Mitocôndria", content: { body: "Veja [[Célula]]. #biologia", tags: ["citologia"], reviewStage: 0 } });
+      expect(created.status()).toBe(201);
+      const id = ((await created.json()) as { document: { id: string } }).document.id;
+      const full = (await (await get(a, "/api/modules/knowledge/documents?include=content")).json()) as { documents: { id: string; content: { body: string } }[] };
+      expect(full.documents).toHaveLength(1);
+      expect(full.documents[0].content.body).toContain("[[Célula]]");
+      expect((await get(a, "/api/modules/sim_lens/documents?include=content")).status()).toBe(400);
+      expect((await get(a, "/api/modules/knowledge/documents?include=tudo")).status()).toBe(400);
+      expect(((await (await get(b, "/api/modules/knowledge/documents?include=content")).json()) as { documents: unknown[] }).documents).toHaveLength(0);
+      expect((await get(b, `/api/modules/knowledge/documents/${id}`)).status()).toBe(404);
+      expect((await put(b, `/api/modules/knowledge/documents/${id}`, { expectedVersion: 1, title: "x", content: { body: "x", reviewStage: 0 } })).status()).toBe(404);
+      expect((await post(a, "/api/modules/knowledge/documents", { kind: "note", title: "Inválida", content: { body: "x", reviewStage: 9 } })).status()).toBe(400);
+
+      // sala privada: só membros enxergam o recurso compartilhado
+      const room = await post(a, "/api/collaboration/rooms", { name: "Sala de biologia", description: "Privada", kind: "study" });
+      expect(room.status()).toBeLessThan(300);
+      const roomId = ((await room.json()) as { room: { id: string } }).room.id;
+      const shared = await post(a, `/api/collaboration/rooms/${roomId}/resources`, { type: "note", recordId: id, title: "Mitocôndria", data: { body: "Veja [[Célula]].", tags: ["biologia"] } });
+      expect(shared.status()).toBeLessThan(300);
+      expect((await get(b, `/api/collaboration/rooms/${roomId}`)).status()).toBeGreaterThanOrEqual(400);
+
+      // CREATOR-1: rascunho validado pelo validador oficial, importado desativado e sem permissões
+      const draft = emptyCreatorDraft();
+      expect((await post(a, "/api/modules/creator/documents", { kind: "extension_draft", title: "Ferramenta", content: { ...draft, tools: [{ id: "ferr", description: "Com código", kind: "transform_text", steps: [{ op: "trim" }], source: "return 1;" }] } })).status()).toBe(400);
+      expect((await post(a, "/api/modules/creator/documents", { kind: "extension_draft", title: "Reservada", content: { ...draft, meta: { ...draft.meta, slug: "quiz" } } })).status()).toBe(400);
+      const saved = await post(a, "/api/modules/creator/documents", { kind: "extension_draft", title: draft.meta.name, content: draft });
+      expect(saved.status()).toBe(201);
+      const draftId = ((await saved.json()) as { document: { id: string } }).document.id;
+      expect((await get(b, `/api/modules/creator/documents/${draftId}`)).status()).toBe(404);
+      const manifest = compileManifest(draft);
+      const imported = await post(a, "/api/extensions", { manifest });
+      expect(imported.status(), await imported.text()).toBeLessThan(300);
+      const { extension } = (await imported.json()) as { extension: { status: string; grantedPermissions: string[]; slug: string } };
+      expect(extension).toMatchObject({ status: "disabled", grantedPermissions: [], slug: draft.meta.slug });
+      expect(((await (await get(b, "/api/extensions")).json()) as { extensions: unknown[] }).extensions).toHaveLength(0);
+    } finally {
+      await Promise.all(contexts.map((c) => c.dispose()));
+    }
+  });
+
+  test("E2E Chromium: segundo cérebro (backlinks, busca, grafo) e editor visual com prévia e importação (390x844)", async ({ browser, baseURL }) => {
+    test.setTimeout(240_000);
+    const account = await seedAccount("brain");
+    const mobile = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, acceptDownloads: true });
+    const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    try {
+      const page = await mobile.newPage();
+      await login(page.request, account.email, account.id);
+      await page.goto("/modulos?aba=conhecimento");
+      await expect(page.getByText("Notas ligadas por")).toBeVisible({ timeout: 30_000 });
+      const addNote = async (title: string, body: string) => {
+        await page.getByRole("button", { name: "Nova nota" }).click();
+        await page.locator("#know-title").fill(title);
+        await page.locator("#know-body").fill(body);
+        await page.getByTestId("know-save").click();
+        await expect(page.getByTestId("know-status")).toContainText("Nota salva", { timeout: 15_000 });
+      };
+      await addNote("Célula", "Unidade da vida, contém a [[Mitocôndria]]. #biologia");
+      await addNote("Mitocôndria", "Produz energia na [[Célula]]. #biologia");
+      await expect(page.getByTestId("know-notes").locator("li")).toHaveCount(2);
+      await expect(page.getByTestId("know-backlinks").first()).toContainText("Citada por");
+      await expect(page.getByTestId("know-stats")).toContainText("Ligações");
+      await expect(page.getByTestId("know-graph")).toBeVisible();
+      await page.locator("#know-search").fill("mitocondria");
+      await expect(page.getByTestId("know-notes").locator("li")).toHaveCount(2); // a outra cita o termo no corpo
+      await page.locator("#know-search").fill("energia");
+      await expect(page.getByTestId("know-notes").locator("li")).toHaveCount(1);
+      await page.locator("#know-search").fill("");
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+
+      await page.goto("/modulos?aba=criador");
+      await expect(page.getByText("Monte ferramentas de texto por passos prontos")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("creator-preview").first()).toContainText("- ideia um");
+      await page.getByRole("button", { name: "Adicionar formatador de questões" }).click();
+      await page.getByTestId("creator-save").click();
+      await expect(page.getByTestId("creator-status")).toContainText("Rascunho salvo", { timeout: 15_000 });
+      await expect(page.getByTestId("creator-drafts")).toContainText("Minha ferramenta");
+      await page.getByTestId("creator-install").click();
+      await expect(page.getByTestId("creator-status")).toContainText("desativada e sem permissões", { timeout: 15_000 });
+      await page.getByRole("button", { name: "Remover passo 1" }).first().click();
+      await page.getByRole("button", { name: "Remover passo 1" }).first().click();
+      await page.getByRole("button", { name: "Remover passo 1" }).first().click();
+      await page.getByTestId("creator-save").click();
+      await expect(page.getByTestId("creator-status")).toContainText("Corrija", { timeout: 10_000 }); // ferramenta sem passos
       expect(await overflow(page)).toBeLessThanOrEqual(1);
     } finally {
       await mobile.close();
