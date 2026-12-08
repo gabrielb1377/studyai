@@ -9,7 +9,7 @@ test("navegação, pesquisa, tema persistido e acesso à importação", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Que bom ter você por aqui.",
+    "Seu estudo hoje",
   );
   await page.getByRole("button", { name: "Pesquisar no workspace" }).click();
   await page

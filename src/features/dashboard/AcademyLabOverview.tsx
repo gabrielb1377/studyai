@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpenCheck, BrainCircuit, CalendarClock, FlaskConical, Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
@@ -67,7 +66,7 @@ export function AcademyLabOverview() {
   if (academy.length === 0 && lab.length === 0) return (
     <Card className="gap-4 border-dashed p-5 shadow-none sm:flex-row sm:items-center">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Sparkles className="size-5" /></span>
-      <div className="min-w-0 flex-1"><h2 className="font-semibold">Academy e Laboratório</h2><p className="text-sm text-muted-foreground">Crie um estudo livre ou pratique um exercício para acompanhar tudo aqui.</p></div>
+      <div className="min-w-0 flex-1"><h2 className="font-semibold">Academy e Laboratório</h2><p className="text-sm text-muted-foreground">Estudos livres e exercícios aparecem aqui.</p></div>
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href="/lab">Abrir Lab</Link></Button><Button asChild><Link href="/academy">Criar estudo</Link></Button></div>
     </Card>
   );
@@ -79,7 +78,7 @@ export function AcademyLabOverview() {
         <Card className="gap-3 p-4 shadow-none"><BookOpenCheck className="size-5 text-primary" /><div className="min-w-0"><p className="text-xs text-muted-foreground">Continuar estudo livre</p><p className="truncate font-semibold">{data.continueStudy?.title ?? "Nenhum estudo"}</p></div>{data.continueStudy ? <Button asChild size="sm" variant="outline"><Link href={`/academy?estudo=${encodeURIComponent(data.continueStudy.id)}`}>Continuar</Link></Button> : null}</Card>
         <Card className="gap-3 p-4 shadow-none"><FlaskConical className="size-5 text-primary" /><div className="min-w-0"><p className="text-xs text-muted-foreground">Continuar prática</p><p className="truncate font-semibold">{data.continuePractice?.title ?? "Nenhuma prática"}</p></div>{data.continuePractice ? <Button asChild size="sm" variant="outline"><Link href={`/lab?exercise=${encodeURIComponent(data.continuePractice.id)}`}>Praticar</Link></Button> : null}</Card>
         <Card className="gap-3 p-4 shadow-none"><Sparkles className="size-5 text-primary" /><div><p className="text-xs text-muted-foreground">Últimos conteúdos gerados</p><p className="font-semibold">{data.contents.length}</p></div><div className="space-y-1">{data.contents.slice(0, 2).map(({ study, content }) => <Link key={content.id} href={`/academy?estudo=${encodeURIComponent(study.id)}&conteudo=${encodeURIComponent(content.id)}`} className="block truncate text-xs text-muted-foreground hover:text-foreground">{content.title}</Link>)}</div></Card>
-        <Card className="gap-3 p-4 shadow-none"><BrainCircuit className="size-5 text-primary" /><div><p className="text-xs text-muted-foreground">Exercícios pendentes</p><p className="font-semibold">{data.pending}</p></div><Badge variant="outline">Laboratório</Badge></Card>
+        <Card className="gap-3 p-4 shadow-none"><BrainCircuit className="size-5 text-primary" /><div><p className="text-xs text-muted-foreground">Exercícios pendentes</p><p className="font-semibold">{data.pending}</p></div></Card>
         <Card className="gap-3 p-4 shadow-none"><CalendarClock className="size-5 text-primary" /><div className="min-w-0"><p className="text-xs text-muted-foreground">Próxima revisão da Academy</p><p className="truncate font-semibold">{data.nextReview?.study.title ?? "Sem revisão agendada"}</p><p className="mt-1 text-xs text-muted-foreground">{formatReview(data.nextReview?.nextReviewAt)}</p></div></Card>
       </div>
     </section>

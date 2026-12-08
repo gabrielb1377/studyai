@@ -6,15 +6,12 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <PageHeading
-        eyebrow="Painel de estudos"
-        title="Que bom ter você por aqui."
-        description="Acompanhe seu ritmo semanal, revise materiais recentes e retome o foco de onde parou."
+        eyebrow="Hoje"
+        title="Seu estudo hoje"
+        description="Retome o último tema, veja o que vence para revisar e acompanhe a semana."
       />
       <StudyDashboard />
       <WeeklyProgress />
-      <p className="type-caption pb-2 text-center">
-        Aprender não é uma corrida. Encontre o seu ritmo.
-      </p>
     </div>
   );
 }

@@ -37,7 +37,7 @@ export function RecentTopics({ records, flashcards, quizzes, notes }: {
           <BookOpen className="size-8 text-muted-foreground" aria-hidden="true" />
           <h3 className="font-medium">Nenhum tema estudado ainda</h3>
           <p className="max-w-md text-sm text-muted-foreground">
-            Os temas aparecerão aqui depois que materiais reais forem organizados.
+            Organize um material por tema na Biblioteca para vê-lo aqui.
           </p>
         </Card>
       ) : (

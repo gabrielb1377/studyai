@@ -205,7 +205,7 @@ export function ExamListWorkspace({ ownerId }: { ownerId: string }) {
         <EmptyState
           icon={FileText}
           title={archived ? "Nenhuma prova arquivada" : "Nenhuma prova criada"}
-          description={archived ? "As provas arquivadas aparecem aqui mantendo versões anteriores intactas." : "Crie seu primeiro rascunho de prova ou acesse o Banco de Questões."}
+          description={archived ? "Provas arquivadas ficam aqui." : "Crie um rascunho ou abra o Banco de Questões."}
         >
           {!archived && (
             <div className="flex flex-wrap gap-2">

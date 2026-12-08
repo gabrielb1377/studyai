@@ -134,14 +134,14 @@ test.describe("QU-4 — Navegação mobile e consistência", () => {
     // Eyebrow semântico com classe type-eyebrow no conteúdo da página
     const eyebrow = page.locator("main p.type-eyebrow").first();
     await expect(eyebrow).toBeVisible();
-    await expect(eyebrow).toHaveText("Painel de estudos");
+    await expect(eyebrow).toHaveText("Hoje");
 
     // Título principal preservado para retrocompatibilidade
     const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toHaveText("Que bom ter você por aqui.");
+    await expect(heading).toHaveText("Seu estudo hoje");
 
     // Descrição refinada em português brasileiro natural
-    const desc = page.getByText("Acompanhe seu ritmo semanal, revise materiais recentes e retome o foco de onde parou.");
+    const desc = page.getByText("Retome o último tema, veja o que vence para revisar e acompanhe a semana.");
     await expect(desc).toBeVisible();
   });
 

@@ -40,11 +40,11 @@ export function ModulesHub({ initialTab }: { initialTab?: string }) {
     <div className="mx-auto w-full max-w-4xl space-y-4">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Módulos de estudo</h1>
-        <p className="text-sm text-muted-foreground">Jogos de revisão, progresso e ferramentas avançadas, todos vinculados ao seu estudo real.</p>
+        <p className="text-sm text-muted-foreground">Minijogos de revisão, laboratórios, estúdios e ferramentas ligados ao seu estudo.</p>
       </header>
       {game.error ? <p role="alert" className="text-sm text-destructive">{game.error}</p> : null}
       {!game.ownerId && !game.loading ? (
-        <p role="status" className="text-sm text-muted-foreground">Entre na sua conta para registrar progresso. Os minijogos de demonstração funcionam sem conta.</p>
+        <p role="status" className="text-sm text-muted-foreground">Entre na conta para salvar o progresso. Os minijogos funcionam sem conta.</p>
       ) : null}
       <div role="tablist" aria-label="Módulos" className="flex flex-wrap gap-2">
         {TABS.map((entry) => (

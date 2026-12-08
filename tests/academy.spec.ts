@@ -11,7 +11,7 @@ import { readIndexedDBStore } from "./helpers/indexed-db";
 test("cria e persiste um estudo livre integrado à Biblioteca e ao Learning Engine", async ({ page }) => {
   await page.goto("/academy");
   await expect(page.getByRole("heading", { name: "Academy", exact: true })).toBeVisible();
-  await expect(page.getByText("Seu primeiro estudo livre começa aqui")).toBeVisible();
+  await expect(page.getByText("Nenhum estudo livre ainda")).toBeVisible();
 
   await page.getByRole("button", { name: "Criar estudo livre" }).click();
   await page.getByRole("textbox", { name: "Tema", exact: true }).fill("Árvores binárias");

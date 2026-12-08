@@ -9,8 +9,8 @@ export default function SettingsPage() {
     <>
       <PageHeading
         eyebrow="Configurações"
-        title="Do seu jeito."
-        description="Pequenos ajustes para deixar seu espaço mais confortável."
+        title="Preferências"
+        description="Aparência, estudo, IA e dados da conta."
       />
       <SettingsHub />
     </>

@@ -25,7 +25,7 @@ export function TargetedReviewsTab({
         <EmptyState
           icon={CheckCircle2}
           title="Nenhuma revisão urgente pendente"
-          description="Quando houver erros pendentes, flashcards vencidos ou revisões atrasadas, eles serão priorizados aqui com ação direta."
+          description="Erros pendentes, flashcards vencidos e revisões atrasadas aparecem aqui."
         />
       ) : (
         <div className="space-y-3">

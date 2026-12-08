@@ -156,7 +156,7 @@ export function DifficultyMapTab({
         <EmptyState
           icon={BookOpen}
           title="Nenhum tema avaliado ainda"
-          description="Importe materiais na Biblioteca ou pratique no Quiz, Flashcards e Semana de Prova para construir seu mapa real de dificuldades."
+          description="Pratique em Quiz, Flashcards ou Semana de Prova para montar o mapa."
         >
           <div className="mt-4">
             <Button asChild size="sm">

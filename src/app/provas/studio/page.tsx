@@ -7,7 +7,7 @@ export default function ExamStudioPage() {
   return (
     <ExamStudioShell
       title="Provas do Exam Studio"
-      description="Crie rascunhos, organize questões aprovadas, revise pontos e confira a prévia do participante."
+      description="Rascunhos, questões aprovadas e prévia do participante."
       view="exams"
     />
   );

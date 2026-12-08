@@ -110,8 +110,8 @@ export function ErrorNotebookTab({
           title="Nenhum erro encontrado"
           description={
             entries.length === 0
-              ? "Erros cometidos no Quiz, Flashcards ou Simulado de Materiais aparecem aqui automaticamente. Você também pode registrar erros manualmente."
-              : "Ajuste os filtros acima para visualizar outros registros."
+              ? "Erros de Quiz, Flashcards e Simulado entram aqui. Também dá para registrar manualmente."
+              : "Ajuste os filtros para ver outros registros."
           }
         />
       ) : (

@@ -44,7 +44,7 @@ export function WeeklyProgress() {
           <p className="text-xs text-muted-foreground">Temas acessados nesta semana</p>
           <p className="mt-3 text-3xl font-semibold tracking-tight">{total}</p>
           <p className="mt-3 flex items-center gap-1.5 text-xs text-primary">
-            <TrendingUp className="size-3.5" />Atividade calculada a partir dos seus acessos reais.
+            <TrendingUp className="size-3.5" />Contagem dos seus acessos.
           </p>
         </div>
         <div className="flex h-32 items-end gap-3 sm:gap-5" role="img" aria-label={activity.map((item) => `${item.day}: ${item.count} temas`).join("; ")}>

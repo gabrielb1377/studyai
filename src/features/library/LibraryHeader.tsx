@@ -5,9 +5,9 @@ import { ImportMaterialButton } from "./ImportMaterialButton";
 export function LibraryHeader() {
   return (
     <PageHeading
-      eyebrow="Seu espaço de estudos"
+      eyebrow="Materiais"
       title="Biblioteca"
-      description="Todos os seus materiais organizados."
+      description="Seus materiais por disciplina e tema."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <ImportMaterialButton />

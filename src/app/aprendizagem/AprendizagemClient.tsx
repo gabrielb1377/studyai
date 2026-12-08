@@ -29,9 +29,9 @@ export function AprendizagemClient({
   return (
     <div className="space-y-6">
       <PageHeading
-        eyebrow="Aprendizagem personalizada"
+        eyebrow="Aprendizagem"
         title="Dificuldades e Caderno de Erros"
-        description="Acompanhe pontos frágeis reais, erros registrados nas práticas e revisões direcionadas."
+        description="Pontos fracos, erros registrados e revisões direcionadas."
       />
       <PersonalizedLearningWorkspace
         key={session.generation}

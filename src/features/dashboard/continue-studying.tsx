@@ -39,9 +39,6 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
         >
           {record.title}
         </h2>
-        <p className="mt-3 max-w-80 text-sm leading-6 text-muted-foreground">
-          Retome o estudo com seus materiais, anotações e atividades vinculadas.
-        </p>
         <dl className="mt-4 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
           <div><dt className="inline font-medium text-foreground">Último arquivo: </dt><dd className="inline">{lastMaterial?.name ?? "—"}</dd></div>
           <div><dt className="inline font-medium text-foreground">Última página: </dt><dd className="inline">{pdfState?.page ?? "—"}</dd></div>
@@ -64,10 +61,10 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
         ) : (
           <>
             <h2 id="continue-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Seu próximo tema começa aqui
+              Nenhum tema em andamento
             </h2>
             <p className="mt-3 max-w-80 text-sm leading-6 text-muted-foreground">
-              Importe um material para criar automaticamente o primeiro estudo.
+              Importe um material para criar o primeiro estudo.
             </p>
             <Button asChild size="lg" className="mt-4">
               <Link href="/importar">Importar material<ArrowRight className="size-4" /></Link>
