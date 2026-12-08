@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AIModesPanel } from "@/features/ai-modes/AIModesPanel";
 import { GamificationPanel } from "@/features/gamification/GamificationPanel";
 import { MinigamesPanel } from "@/features/gamification/MinigamesPanel";
 import { RpgPanel } from "@/features/gamification/RpgPanel";
@@ -10,7 +11,7 @@ import { ScenariosPanel } from "@/features/simulations/ScenariosPanel";
 import { SimulationsPanel } from "@/features/simulations/SimulationsPanel";
 import { StudyLensPanel } from "@/features/simulations/StudyLensPanel";
 
-type TabId = "progresso" | "minijogos" | "rpg" | "laboratorios" | "lens" | "cenarios" | "midia";
+type TabId = "progresso" | "minijogos" | "rpg" | "laboratorios" | "lens" | "cenarios" | "midia" | "ia";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "progresso", label: "Progresso" },
@@ -20,6 +21,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "lens", label: "Study Lens" },
   { id: "cenarios", label: "Cenários" },
   { id: "midia", label: "Mídia" },
+  { id: "ia", label: "Modos de IA" },
 ];
 
 export function ModulesHub({ initialTab }: { initialTab?: string }) {
@@ -60,6 +62,7 @@ export function ModulesHub({ initialTab }: { initialTab?: string }) {
         {tab === "lens" ? <StudyLensPanel /> : null}
         {tab === "cenarios" ? <ScenariosPanel game={game} /> : null}
         {tab === "midia" ? <MediaPanel game={game} /> : null}
+        {tab === "ia" ? <AIModesPanel game={game} /> : null}
       </div>
     </div>
   );

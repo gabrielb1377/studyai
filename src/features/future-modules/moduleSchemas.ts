@@ -4,6 +4,7 @@
  * normalizado (campos desconhecidos são rejeitados) e o texto que entraria em prompts de IA.
  */
 
+import { validateModeResult } from "@/features/ai-modes/aiModeDocument";
 import { validateMediaProject } from "@/features/media/MediaProject";
 import { validateLensNote } from "@/features/simulations/StudyLens";
 import { validateScenarioAttempt } from "@/features/simulations/ScenarioSimulators";
@@ -28,6 +29,7 @@ export interface ModuleSpec {
 export const MODULE_SPECS: Partial<Record<ModuleId, ModuleSpec>> = {
   sim_lens: { kinds: ["lens_note"], maxDocuments: 200, validate: validateLensNote },
   media: { kinds: ["cinema", "comics", "wiki", "stories"], maxDocuments: 200, validate: validateMediaProject },
+  ai_mode: { kinds: ["result"], maxDocuments: 200, validate: validateModeResult },
   sim_scenario: { kinds: ["attempt"], maxDocuments: 300, validate: validateScenarioAttempt },
 };
 
