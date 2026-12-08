@@ -31,7 +31,7 @@ import {
 import { OutputValidator } from "./OutputValidator";
 import { SkillRegistry } from "./SkillRegistry";
 import { SkillRepairService } from "./SkillRepairService";
-import { validateParsedSourceRefs } from "./pilot/grounding";
+import { SOURCE_REFS_CHECKED_WITHOUT_CHUNKS, validateParsedSourceRefs } from "./pilot/grounding";
 import type { SkillSpec } from "./types";
 import type { RetrievedChunk } from "@/features/retrieval/RetrievalTypes";
 import type { TutorStudyContext } from "@/types/tutor-context";
@@ -195,11 +195,7 @@ function validateSkillResponse(
   if (
     structural.valid &&
     ((chunks && chunks.length > 0) ||
-      spec.id === "grounding.guard" ||
-      spec.id === "doc.analysis" ||
-      spec.id === "explain.multimodal" ||
-      spec.id === "audio.learning" ||
-      spec.id === "exam.comparative-analysis")
+      SOURCE_REFS_CHECKED_WITHOUT_CHUNKS.has(spec.id))
   ) {
     const grounding = validateParsedSourceRefs(spec.id, parsed, chunks);
     if (!grounding.valid) {

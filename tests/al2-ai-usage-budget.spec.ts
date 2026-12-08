@@ -111,10 +111,10 @@ function makeBasePayload(overrides: Partial<AIQuotaApiPayload> = {}): AIQuotaApi
 }
 
 test.describe("AL-2: Contabilização Real, ViewModel e Isolamento de QuotaService", () => {
-  test("preserva catálogo oficial (33 skills + 10 tools) e flags desligadas", () => {
+  test("preserva catálogo oficial (38 skills + 10 tools) e flags desligadas", () => {
     expect(isSkillsEnabled()).toBe(false);
     expect(isToolsEnabled()).toBe(false);
-    expect(SkillRegistry.list().length).toBe(33);
+    expect(SkillRegistry.list().length).toBe(38);
     expect(ToolRegistry.list().length).toBe(10);
   });
 

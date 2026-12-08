@@ -163,7 +163,7 @@ test.describe("TE-1: Flags, Registro de Produção Vazio e Contrato Imutável", 
       "js_execution",
     ]);
     expect(ToolRegistry.has("audio")).toBe(false);
-    expect(SkillRegistry.list().length).toBe(33);
+    expect(SkillRegistry.list().length).toBe(38);
 
     // Gateway de produção recusa execução com flag desligada
     const denied = await defaultToolGateway.execute(

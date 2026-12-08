@@ -395,7 +395,7 @@ test.describe("TE-4: Registro Canônico, Criptografia SHA-256 e Revisão Diferen
   test("registra exatamente 8 ferramentas canônicas, valida SHA-256 contra node:crypto, bloqueia reativação após 2048 turnos e isola AnalyticsEngine sem accountId", async () => {
     expect(isToolsEnabled()).toBe(false);
     expect(isSkillsEnabled()).toBe(false);
-    expect(SkillRegistry.list().length).toBe(33);
+    expect(SkillRegistry.list().length).toBe(38);
 
     expect(ToolRegistry.list().map((t) => t.id)).toEqual([
       "calculator",

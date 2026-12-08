@@ -134,8 +134,8 @@ function makeBaseGenReq(overrides: Partial<ExamGenerationRequest> = {}): ExamGen
 }
 
 test.describe("EX-1D.7 — Contratos, 10 formatos, governança, segurança e correção", () => {
-  test("preserva invariantes do catálogo: 33 skills, 10 ferramentas e flags desligadas por padrão", () => {
-    expect(SkillRegistry.list().length).toBe(33);
+  test("preserva invariantes do catálogo: 38 skills, 10 ferramentas e flags desligadas por padrão", () => {
+    expect(SkillRegistry.list().length).toBe(38);
     expect(ToolRegistry.list().length).toBe(10);
     expect(isSkillsEnabled()).toBe(false);
     expect(isToolsEnabled()).toBe(false);

@@ -85,10 +85,10 @@ function makeError(study: StudyRecord, id: string): ErrorNotebookEntry {
 }
 
 test.describe("AL-1: Seleção Adaptativa Determinística, Explicável e Desativável", () => {
-  test("preserva catálogo oficial (33 skills + 10 tools) e mantém flags globais desligadas", () => {
+  test("preserva catálogo oficial (38 skills + 10 tools) e mantém flags globais desligadas", () => {
     expect(isSkillsEnabled()).toBe(false);
     expect(isToolsEnabled()).toBe(false);
-    expect(SkillRegistry.list().length).toBe(33);
+    expect(SkillRegistry.list().length).toBe(38);
     expect(ToolRegistry.list().length).toBe(10);
   });
 

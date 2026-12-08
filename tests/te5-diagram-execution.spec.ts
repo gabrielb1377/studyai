@@ -43,10 +43,10 @@ test.afterEach(() => {
 });
 
 test.describe("TE-5: Catálogo Final da Onda 3, Flags e Revisão Diferencial TE-4", () => {
-  test("registra exatamente 10 ferramentas canônicas, preserva 33 skills, mantém flags desligadas e limpa confirmações expiradas sem permitir reuso", async () => {
+  test("registra exatamente 10 ferramentas canônicas, preserva 38 skills, mantém flags desligadas e limpa confirmações expiradas sem permitir reuso", async () => {
     expect(isToolsEnabled()).toBe(false);
     expect(isSkillsEnabled()).toBe(false);
-    expect(SkillRegistry.list().length).toBe(33);
+    expect(SkillRegistry.list().length).toBe(38);
     expect(ToolRegistry.size()).toBe(10);
     expect(ToolRegistry.list().map((t) => t.id)).toEqual([
       "calculator",

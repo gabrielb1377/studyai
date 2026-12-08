@@ -113,7 +113,7 @@ test("EX-1B utilitários e isolamento de prévia preservam invariantes do StudyA
   expect(previewSource).not.toContain("authoring");
   expect(previewSource).not.toContain("PrivateCorrection");
 
-  expect(SkillRegistry.list().length).toBe(33);
+  expect(SkillRegistry.list().length).toBe(38);
   expect(ToolRegistry.size()).toBe(10);
   expect(isSkillsEnabled()).toBe(false);
   expect(isToolsEnabled()).toBe(false);

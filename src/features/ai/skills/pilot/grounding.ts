@@ -61,6 +61,18 @@ export function isSourceRefGrounded(
  * Valida todos os `sourceRef` encontrados na saída estruturada de uma skill piloto
  * contra os chunks autorizados fornecidos na chamada.
  */
+/** Skills cujo `sourceRefs` é validado mesmo sem trechos no contexto (só "sem apoio no material" passa). */
+export const SOURCE_REFS_CHECKED_WITHOUT_CHUNKS: ReadonlySet<string> = new Set([
+  "grounding.guard",
+  "doc.analysis",
+  "explain.multimodal",
+  "audio.learning",
+  "exam.comparative-analysis",
+  "exam.mock-generator",
+  "concept.compare",
+  "cheat-sheet.builder",
+]);
+
 export function validateParsedSourceRefs(
   skillId: string,
   parsed: unknown,
@@ -72,11 +84,7 @@ export function validateParsedSourceRefs(
   const hasChunks = Boolean(chunks && chunks.length > 0);
   if (
     !hasChunks &&
-    skillId !== "grounding.guard" &&
-    skillId !== "doc.analysis" &&
-    skillId !== "explain.multimodal" &&
-    skillId !== "audio.learning" &&
-    skillId !== "exam.comparative-analysis"
+    !SOURCE_REFS_CHECKED_WITHOUT_CHUNKS.has(skillId)
   ) {
     return { valid: true, errors: [] };
   }
@@ -166,10 +174,21 @@ export function validateParsedSourceRefs(
         }
       });
     }
+  } else if (skillId === "exam.mock-generator") {
+    const questions = (parsed as { questions?: Array<{ id?: string; sourceRef?: string }> }).questions;
+    if (Array.isArray(questions)) {
+      questions.forEach((q, idx) => {
+        if (!q.sourceRef || !isSourceRefGrounded(q.sourceRef, authorizedLabels, { allowExplicitNoSupport: false })) {
+          errors.push(`Questão ${idx + 1} (${q.id ?? "sem-id"}) cita sourceRef "${q.sourceRef ?? ""}" não encontrado no contexto autorizado.`);
+        }
+      });
+    }
   } else if (
     skillId === "explain.multimodal" ||
     skillId === "audio.learning" ||
-    skillId === "exam.comparative-analysis"
+    skillId === "exam.comparative-analysis" ||
+    skillId === "concept.compare" ||
+    skillId === "cheat-sheet.builder"
   ) {
     const sourceRefs = (parsed as { sourceRefs?: string[] }).sourceRefs;
     if (Array.isArray(sourceRefs)) {

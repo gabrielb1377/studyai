@@ -1054,10 +1054,10 @@ test.describe("IA-2 — Modos de IA sobre o Intelligence Engine (catálogo e val
     }
   });
 
-  test("registro dedicado com 5 modos e o catálogo oficial de 33 skills intocado", () => {
+  test("registro dedicado com 5 modos e o catálogo oficial de 38 skills intocado", () => {
     const registry = buildAIModeRegistry();
     expect(registry.list().map((spec) => spec.id).sort()).toEqual(AI_MODE_DEFINITIONS.map((mode) => mode.spec.id).sort());
-    expect(SkillRegistry.list()).toHaveLength(33);
+    expect(SkillRegistry.list()).toHaveLength(38);
     expect(SkillRegistry.list().some((spec) => spec.id.startsWith("mode."))).toBe(false);
   });
 

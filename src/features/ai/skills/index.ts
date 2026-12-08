@@ -12,6 +12,7 @@ import { registerPracticeSkills } from "./practice";
 import { registerPersonalizedSkills } from "./personalized";
 import { registerAudioComputingSkills } from "./audio-computing";
 import { registerMathExamSkills } from "./math-exam";
+import { registerPolishSkills } from "./polish";
 
 // Configura o handler de registro das 13 skills do Teacher + 20/20 skills oficiais (Piloto, IE-4A..IE-4F)
 setDefaultRegistrationHandler((registry) => {
@@ -23,6 +24,7 @@ setDefaultRegistrationHandler((registry) => {
   registerPersonalizedSkills(registry);
   registerAudioComputingSkills(registry);
   registerMathExamSkills(registry);
+  registerPolishSkills(registry); // +5 skills (POL-3): 25 oficiais + 13 Teacher = 38
 });
 
 export * from "./types";
@@ -37,6 +39,7 @@ export * from "./practice";
 export * from "./personalized";
 export * from "./audio-computing";
 export * from "./math-exam";
+export * from "./polish";
 export * from "./adaptive/types";
 export * from "./adaptive/AdaptiveSkillSelector";
 export { registerTeacherSkills, buildTeacherInstruction, buildTeacherActionMessage } from "./teacher/TeacherSkills";

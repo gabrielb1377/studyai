@@ -134,16 +134,16 @@ function makeExams(): Exam[] {
   ];
 }
 
-test.describe("IE-4F: Fechamento do Catálogo Oficial (20/20 Skills + 13 Teacher = 33 Registros)", () => {
+test.describe("IE-4F: Fechamento do Catálogo Oficial (25 Skills oficiais + 13 Teacher = 38 Registros)", () => {
   test("registra todas as 20 skills oficiais únicas em 0.1.0, 13 skills Teacher em 1.0.0, budgets exatos e skills.enabled=false", () => {
     expect(isSkillsEnabled()).toBe(false);
 
-    // 20 oficiais + 13 Teacher = 33 registros exatos (zero duplicações ou aliases)
+    // 25 oficiais (20 originais + 5 do polimento final) + 13 Teacher = 38 registros exatos (zero duplicações ou aliases)
     const allSpecs = SkillRegistry.list();
-    expect(allSpecs.length).toBe(33);
+    expect(allSpecs.length).toBe(38);
 
     const uniqueIds = new Set(allSpecs.map((s) => s.id));
-    expect(uniqueIds.size).toBe(33);
+    expect(uniqueIds.size).toBe(38);
 
     for (const id of OFFICIAL_CATALOG_20_IDS) {
       expect(SkillRegistry.has(id, "0.1.0")).toBe(true);

@@ -94,10 +94,10 @@ async function currentUserId(page: Page): Promise<string> {
 }
 
 test.describe("V1.3 Lote A — Contratos de Isolamento, Legado, Sessão Revogada e Opt-out", () => {
-  test("preserva catálogo oficial (33 skills + 10 tools) e flags desligadas", () => {
+  test("preserva catálogo oficial (38 skills + 10 tools) e flags desligadas", () => {
     expect(isSkillsEnabled()).toBe(false);
     expect(isToolsEnabled()).toBe(false);
-    expect(SkillRegistry.list().length).toBe(33);
+    expect(SkillRegistry.list().length).toBe(38);
     expect(ToolRegistry.list().length).toBe(10);
   });
 
