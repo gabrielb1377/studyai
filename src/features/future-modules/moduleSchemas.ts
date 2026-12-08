@@ -1,0 +1,43 @@
+/**
+ * Registro dos módulos que persistem documentos por conta (tabela `module_documents`).
+ * Cada módulo informa seus tipos, o limite por conta e um validador estrito que devolve o conteúdo
+ * normalizado (campos desconhecidos são rejeitados) e o texto que entraria em prompts de IA.
+ */
+
+import { validateLensNote } from "@/features/simulations/StudyLens";
+import { validateScenarioAttempt } from "@/features/simulations/ScenarioSimulators";
+import { ModuleValidationError } from "./validation";
+
+export const MODULE_IDS = ["sim_lens", "sim_scenario", "media", "studio_academic", "studio_domain", "knowledge", "creator", "ai_mode"] as const;
+export type ModuleId = (typeof MODULE_IDS)[number];
+
+export interface ValidatedDocument {
+  readonly title: string;
+  readonly content: Record<string, unknown>;
+  /** Texto de estudo/entrada do usuário; sempre embrulhado em UntrustedDataBoundary antes de qualquer uso em prompt. */
+  readonly promptText: string;
+}
+
+export interface ModuleSpec {
+  readonly kinds: readonly string[];
+  readonly maxDocuments: number;
+  readonly validate: (kind: string, title: unknown, content: unknown) => ValidatedDocument;
+}
+
+export const MODULE_SPECS: Partial<Record<ModuleId, ModuleSpec>> = {
+  sim_lens: { kinds: ["lens_note"], maxDocuments: 200, validate: validateLensNote },
+  sim_scenario: { kinds: ["attempt"], maxDocuments: 300, validate: validateScenarioAttempt },
+};
+
+export function moduleSpec(module: string): ModuleSpec | undefined {
+  return (MODULE_IDS as readonly string[]).includes(module) ? MODULE_SPECS[module as ModuleId] : undefined;
+}
+
+export function runValidator(spec: ModuleSpec, kind: string, title: unknown, content: unknown): ValidatedDocument | { field: string; detail: string } {
+  try {
+    return spec.validate(kind, title, content);
+  } catch (error) {
+    if (error instanceof ModuleValidationError) return { field: error.field, detail: error.detail };
+    throw error;
+  }
+}
