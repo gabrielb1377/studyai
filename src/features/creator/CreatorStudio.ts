@@ -119,6 +119,10 @@ export function previewTool(tool: CreatorTool, input: string): string {
 // ---------------------------------------------------------------- Compilação
 
 const q = (value: string) => JSON.stringify(value);
+const clampInt = (value: unknown, min: number, max: number, fallback: number) => {
+  const n = typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : fallback;
+  return Math.max(min, Math.min(max, n));
+};
 
 function stepSource(step: Step): string {
   switch (step.op) {
@@ -135,7 +139,7 @@ function stepSource(step: Step): string {
     case "prefix": return `t = ${q(step.text)} + t;`;
     case "suffix": return `t = t + ${q(step.text)};`;
     case "replace": return `t = t.split(${q(step.find)}).join(${q(step.with)});`;
-    case "limit_lines": return `t = t.split("\\n").slice(0, ${step.n}).join("\\n");`;
+    case "limit_lines": return `t = t.split("\\n").slice(0, ${clampInt(step.n, 1, 200, 1)}).join("\\n");`;
   }
 }
 
@@ -148,7 +152,7 @@ export function compileToolSource(tool: CreatorTool): string {
       'if (lines.length < 2) { return "Informe a pergunta e as alternativas, uma por linha."; }',
       `var labels = ${JSON.stringify(labels)};`,
       'var out = ["Pergunta: " + lines[0]];',
-      `lines.slice(1, ${1 + tool.quiz.choices}).forEach(function (l, i) { out.push(labels[i] + ") " + l); });`,
+      `lines.slice(1, ${1 + clampInt(tool.quiz.choices, 2, 5, 4)}).forEach(function (l, i) { out.push(labels[i] + ") " + l); });`,
       'return out.join("\\n");',
     ].join("\n");
   }

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { AIService } from "@/features/ai/AIService";
 import { normalizeAIError } from "@/features/ai/AIErrors";
 import { isAIModelPreferences, isAIProviderId, isAISelectionMode } from "@/features/ai/AIProvider";
+import { requireActiveSession } from "@/server/auth/http";
 import { withAIQuota } from "@/server/ai/QuotaMiddleware";
 import {
   AI_MODE_DEFINITIONS,
@@ -30,6 +31,7 @@ export async function handleCatalog(request: Request) {
     if (guard.rejection) return guard.rejection;
     const enabled = enabledAIModeIds();
     const modes = AI_MODE_DEFINITIONS.filter((mode) => enabled.includes(mode.spec.id)).map(auditEntry);
+    await requireActiveSession(request, guard.user, true);
     return futureReply({ enabled: enabled.length > 0, modes, catalogDigest: catalogDigest(enabled), limits: AI_MODE_LIMITS });
   } catch (error) {
     return futureError(error);

@@ -46,7 +46,7 @@ function check(shape: Shape, value: unknown, path: string, errors: string[]): un
       }
       const record = value as Record<string, unknown>;
       const out: Record<string, unknown> = {};
-      for (const key of Object.keys(record)) if (!(key in shape.props)) errors.push(`${path}.${key}: campo desconhecido.`);
+      for (const key of Object.keys(record)) if (!Object.prototype.hasOwnProperty.call(shape.props, key)) errors.push(`${path}.${key}: campo desconhecido.`);
       for (const [key, child] of Object.entries(shape.props)) out[key] = check(child, record[key], `${path}.${key}`, errors);
       return out;
     }
@@ -287,11 +287,17 @@ export function buildModeUserMessage(definition: AIModeDefinition, input: string
 
 export function validateModeOutput(definition: AIModeDefinition, raw: string, sourceCount = 0): SkillValidationResult {
   let parsed: unknown;
+  const trimmed = raw.trim();
   try {
-    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    parsed = JSON.parse((fenced?.[1] ?? raw).trim());
+    parsed = JSON.parse(trimmed);
   } catch {
-    return { valid: false, errors: ["A saída não é um JSON válido."] };
+    try {
+      const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+      if (!fenced?.[1]) return { valid: false, errors: ["A saída não é um JSON válido."] };
+      parsed = JSON.parse(fenced[1].trim());
+    } catch {
+      return { valid: false, errors: ["A saída não é um JSON válido."] };
+    }
   }
   const errors: string[] = [];
   const normalized = check(definition.shape, parsed, "saída", errors);

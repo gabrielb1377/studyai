@@ -478,6 +478,13 @@ test.describe("Módulos futuros — PostgreSQL real, isolamento A→B e Chromium
       expect(((await (await post(b, "/api/gamification/events", { kind: "quiz_completed", eventKey: "quiz:abc:1" })).json()) as { created: boolean }).created).toBe(true);
       expect(((await (await get(a, "/api/gamification")).json()) as Dash).summary.xp).toBe(afterCap.summary.xp);
 
+      // sessão revogada recebe 401 sem cache em /api/gamification
+      const logoutRes = await b.ctx.post("/auth/logout", { headers: b.auth.write });
+      expect(logoutRes.status()).toBeLessThan(300);
+      const revokedDash = await get(b, "/api/gamification");
+      expect(revokedDash.status()).toBe(401);
+      expect(revokedDash.headers()["cache-control"]).toBe("private, no-store");
+
       // trilha append-only
       await withPool(async (pool) => {
         await expect(pool.query("UPDATE gamification_events SET xp = 500 WHERE user_id = $1", [accounts[0].id])).rejects.toThrow(/append-only/);
@@ -741,16 +748,31 @@ test.describe("SIM-1/SIM-2 — PostgreSQL real, isolamento A→B e Chromium", ()
       expect((await put(a, `/api/modules/sim_lens/documents/${doc.id}`, { expectedVersion: 1, title: "velho", content: lens })).status()).toBe(409);
       expect((await put(a, `/api/modules/sim_lens/documents/${doc.id}`, { expectedVersion: 2, title: "x", content: { ...lens, reviewed: false } })).status()).toBe(400);
 
-      // SIM-2: servidor recalcula a nota
+      // SIM-2: servidor recalcula a nota e impede falsificação de qualquer campo derivado
       const scenario = scenarioById("clausula-abusiva")!;
       const choices = Object.fromEntries(scenario.steps.map((step) => [step.id, "a"]));
       const forged = await post(a, "/api/modules/sim_scenario/documents", { kind: "attempt", title: "Tentativa", content: { scenarioId: scenario.id, scenarioVersion: 1, choices, total: 1 } });
       expect(forged.status()).toBe(400);
       expect(((await forged.json()) as { field: string }).field).toBe("content.total");
+      for (const [tampered, field] of [
+        [{ max: 999 }, "content.max"],
+        [{ percent: 10 }, "content.percent"],
+        [{ level: "insuficiente" }, "content.level"],
+        [{ byCriterion: [] }, "content.byCriterion"],
+      ] as const) {
+        const res = await post(a, "/api/modules/sim_scenario/documents", { kind: "attempt", title: "Forjada", content: { scenarioId: scenario.id, scenarioVersion: 1, choices, ...tampered } });
+        expect(res.status(), field).toBe(400);
+        expect(((await res.json()) as { field: string }).field).toBe(field);
+      }
       const attempt = await post(a, "/api/modules/sim_scenario/documents", { kind: "attempt", title: "Tentativa", content: { scenarioId: scenario.id, scenarioVersion: 1, choices } });
       expect(attempt.status()).toBe(201);
       const saved = ((await attempt.json()) as { document: { id: string; content: { percent: number; level: string } } }).document;
       expect(saved.content).toMatchObject({ percent: 100, level: "proficiente" });
+      const fetchedAttempt = await get(a, `/api/modules/sim_scenario/documents/${saved.id}`);
+      expect(fetchedAttempt.status()).toBe(200);
+      const fetchedAttemptBody = (await fetchedAttempt.json()) as { untrustedBlock: string };
+      expect(fetchedAttemptBody.untrustedBlock).toContain("<UNTRUSTED_MATERIAL_DATA>");
+      expect(fetchedAttemptBody.untrustedBlock).toContain(scenario.steps[0].prompt);
       expect(((await (await get(a, "/api/modules/sim_scenario/documents?kind=attempt")).json()) as { documents: unknown[] }).documents).toHaveLength(1);
       expect((await get(a, "/api/modules/sim_scenario/documents?kind=outro")).status()).toBe(400);
 
@@ -1063,6 +1085,11 @@ test.describe("IA-2 — Modos de IA sobre o Intelligence Engine (catálogo e val
     expect(validateModeOutput(writing, "isto não é json").valid).toBe(false);
     expect(validateModeOutput(writing, JSON.stringify(WRITING_OK)).valid).toBe(true);
     expect(validateModeOutput(writing, "```json\n" + JSON.stringify(WRITING_OK) + "\n```").valid).toBe(true);
+    // JSON válido cujo valor textual contém bloco cercado ```json ... ``` não pode ser corrompido pelo parser
+    const withInnerFence = { ...WRITING_OK, structureFeedback: "Exemplo válido com ```json\n{\"invalido\":1}\n``` citado no feedback." };
+    expect(validateModeOutput(writing, JSON.stringify(withInnerFence)).valid).toBe(true);
+    // chaves herdadas de Object.prototype (toString/constructor) devem ser rejeitadas como desconhecidas
+    expect(validateModeOutput(writing, JSON.stringify({ ...WRITING_OK, toString: "x" })).valid).toBe(false);
     expect(validateModeOutput(writing, JSON.stringify({ ...WRITING_OK, extra: 1 })).valid).toBe(false);
     expect(validateModeOutput(writing, JSON.stringify({ ...WRITING_OK, rubric: [{ criterion: "Clareza", score: 9, justification: "Fora da faixa." }, ...WRITING_OK.rubric.slice(1)] })).valid).toBe(false);
     const synth = aiModeById("mode.multi-source-synthesis")!;
@@ -1664,10 +1691,16 @@ test.describe("CREATOR-1 — Editor visual declarativo sobre a Onda 5 (motor pur
     expect(catchValidation(() => validateCreatorDraft({ ...base, meta: { ...(base.meta as object), license: "Proprietary" } }))).toBe("content.meta.license");
     expect(catchValidation(() => validateCreatorDraft({ ...base, allowedContext: ["credentials"] }))).toBe("content.allowedContext.0");
     expect(catchValidation(() => validateCreatorDraft({ ...base, network: true }))).toBe("content.network");
-    // parâmetros hostis viram literais inofensivos no sandbox
+    // parâmetros hostis viram literais inofensivos no sandbox (incluindo n/choices não numéricos se compileToolSource for chamado diretamente)
     const hostile = { id: "ferr", description: "Parâmetro hostil", kind: "transform_text" as const, steps: [{ op: "prefix" as const, text: "'); process.exit(1); //" }, { op: "suffix" as const, text: "`${process.env}`" }] };
     const run = await runInSandbox({ source: compileToolSource(hostile), input: "ok" });
     expect(run.status === "ok" ? run.output : run.status).toBe("'); process.exit(1); //ok`${process.env}`");
+    const hostileLimit = compileToolSource({ id: "ferr", description: "Limite hostil", kind: "transform_text", steps: [{ op: "limit_lines", n: "1); process.exit(1); (" as unknown as number }] });
+    expect(hostileLimit).not.toContain("process.exit");
+    expect(hostileLimit).toContain("slice(0, 1)");
+    const hostileQuiz = compileToolSource({ id: "q", description: "Quiz hostil", kind: "quiz_formatter", quiz: { choices: "2); process.exit(1); (" as unknown as number, style: "letters" } });
+    expect(hostileQuiz).not.toContain("process.exit");
+    expect(hostileQuiz).toContain("slice(1, 5)");
     // o documento do módulo também revalida o manifesto com o validador oficial
     expect(validateCreatorDocument("extension_draft", "Minha ferramenta", emptyCreatorDraft()).title).toBe("Minha ferramenta");
     expect(catchValidation(() => validateCreatorDocument("podcast", "Minha ferramenta", emptyCreatorDraft()))).toBe("kind");

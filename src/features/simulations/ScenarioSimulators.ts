@@ -298,7 +298,7 @@ export function scoreScenario(scenario: Scenario, choices: Readonly<Record<strin
 export function validateScenarioAttempt(kind: string, title: unknown, content: unknown): ValidatedDocument {
   if (kind !== "attempt") fail("kind", "Tipo não suportado.");
   if (!isRecord(content)) return fail("content", "Conteúdo inválido.");
-  exactKeys(content, ["scenarioId", "scenarioVersion", "choices", "total"], "content");
+  exactKeys(content, ["scenarioId", "scenarioVersion", "choices", "total", "max", "percent", "level", "byCriterion"], "content");
   const scenario = scenarioById(slugId(content.scenarioId, "content.scenarioId"));
   if (!scenario) return fail("content.scenarioId", "Cenário desconhecido.");
   if (integer(content.scenarioVersion, "content.scenarioVersion", 1, 999) !== scenario.version) fail("content.scenarioVersion", "Versão do cenário desatualizada.");
@@ -313,6 +313,26 @@ export function validateScenarioAttempt(kind: string, title: unknown, content: u
   }
   const score = scoreScenario(scenario, choices);
   if (content.total !== undefined && content.total !== score.total) fail("content.total", "A nota enviada não confere com a correção do servidor.");
+  if (content.max !== undefined && content.max !== score.max) fail("content.max", "O máximo enviado não confere com a correção do servidor.");
+  if (content.percent !== undefined && content.percent !== score.percent) fail("content.percent", "O percentual enviado não confere com a correção do servidor.");
+  if (content.level !== undefined && content.level !== score.level) fail("content.level", "O nível enviado não confere com a correção do servidor.");
+  if (content.byCriterion !== undefined) {
+    const matches =
+      Array.isArray(content.byCriterion) &&
+      content.byCriterion.length === score.byCriterion.length &&
+      content.byCriterion.every((entry, idx) => {
+        const expected = score.byCriterion[idx];
+        return (
+          isRecord(entry) &&
+          Object.keys(entry).length === 4 &&
+          entry.id === expected.id &&
+          entry.label === expected.label &&
+          entry.points === expected.points &&
+          entry.max === expected.max
+        );
+      });
+    if (!matches) fail("content.byCriterion", "A rubrica enviada não confere com a correção do servidor.");
+  }
   const attemptTitle = text(title, "title", 1, 120);
   return {
     title: attemptTitle,

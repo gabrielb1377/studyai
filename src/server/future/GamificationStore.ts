@@ -17,7 +17,7 @@ import {
   type GamificationSummary,
 } from "@/features/gamification/GamificationEngine";
 import { DEFAULT_PROFILE, validateProfile, type GameProfileData } from "@/features/gamification/RpgEngine";
-import { query, transaction } from "@/server/database/Postgres";
+import { transaction } from "@/server/database/Postgres";
 import { FutureError, UUID_RE, assertActiveSession } from "./FutureError";
 
 interface EventRow {
@@ -103,11 +103,11 @@ async function verifySource(client: PoolClient, userId: string, kind: Gamificati
 
 export const GamificationStore = {
   async dashboard(userId: string, sessionId: string) {
-    const today = civilDay(new Date());
-    const events = await loadEvents({ query }, userId);
-    const profileRes = await query<ProfileRow>("SELECT version, data FROM game_profiles WHERE user_id = $1", [userId]);
     return transaction(async (client) => {
       await assertActiveSession(client, sessionId, userId);
+      const today = civilDay(new Date());
+      const events = await loadEvents(client, userId);
+      const profileRes = await client.query<ProfileRow>("SELECT version, data FROM game_profiles WHERE user_id = $1", [userId]);
       return { summary: computeSummary(events, today), profile: mergeProfile(profileRes.rows[0]) };
     });
   },
@@ -163,12 +163,12 @@ export const GamificationStore = {
       if (status.claimed) return { created: false, summary: computeSummary(events, today) };
       if (!status.completed) throw new FutureError("MISSION_INCOMPLETE", 409);
       const coins = Math.min(mission.bonusCoins, KIND_RULES.mission_bonus.coins);
-      await client.query(
+      const inserted = await client.query(
         `INSERT INTO gamification_events (id, user_id, event_key, kind, xp, coins, source_ref, day)
          VALUES ($1, $2, $3, 'mission_bonus', 0, $4, $5, $6::date) ON CONFLICT (user_id, event_key) DO NOTHING`,
         [randomUUID(), userId, missionBonusKey(mission, today), coins, mission.id, today],
       );
-      return { created: true, summary: computeSummary(await loadEvents(client, userId), today) };
+      return { created: (inserted.rowCount ?? 0) > 0, summary: computeSummary(await loadEvents(client, userId), today) };
     });
   },
 

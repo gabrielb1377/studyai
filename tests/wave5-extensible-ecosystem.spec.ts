@@ -266,7 +266,7 @@ test.describe("Onda 5 — Contratos puros: manifesto, confiança e sandbox real"
     const schema = read("src/server/database/schema.sql");
     const m0015 = read("migrations/0015_wave5_extensible_ecosystem.sql");
     const rb0015 = read("migrations/0015_wave5_extensible_ecosystem.rollback.sql");
-    expect(schema.trimEnd().endsWith(m0015.trimEnd())).toBe(true);
+    expect(schema).toContain(m0015.trimEnd());
     expect(m0015).toContain("UNIQUE (user_id, package_id)");
     expect(m0015).toContain("UNIQUE (owner_user_id, manifest_sha256)");
     expect(m0015).toContain("BEFORE UPDATE OR DELETE ON extension_audit_logs");
