@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { Bell, Bot, Cloud, Download, HardDrive, LayoutDashboard, LockKeyhole, Palette, Rocket, UserRound } from "lucide-react";
+import { Bell, Bot, Cloud, Download, HardDrive, LayoutDashboard, LockKeyhole, Palette, PlugZap, Rocket, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AppearanceSettings } from "./appearance-settings";
@@ -15,6 +15,7 @@ import { BetaReadinessPanel } from "@/features/release/BetaReadinessPanel";
 
 const AISettingsPanel = dynamic(() => import("./ai-settings-panel").then((module) => module.AISettingsPanel), { loading: () => <SettingsLoading /> });
 const ApiKeySettings = dynamic(() => import("./api-key-settings").then((module) => module.ApiKeySettings), { loading: () => <SettingsLoading /> });
+const ExtensionsManagerPanel = dynamic(() => import("@/features/extensions/ExtensionsManagerPanel").then((module) => module.ExtensionsManagerPanel), { loading: () => <SettingsLoading /> });
 const PlatformSettings = dynamic(() => import("./platform-settings").then((module) => module.PlatformSettings), { loading: () => <SettingsLoading /> });
 
 const categories = [
@@ -27,6 +28,7 @@ const categories = [
   { id: "account", label: "Conta", icon: UserRound },
   { id: "cloud", label: "Cloud", icon: Cloud },
   { id: "security", label: "Segurança", icon: LockKeyhole },
+  { id: "extensions", label: "Extensões", icon: PlugZap },
   { id: "release", label: "Beta Ready", icon: Rocket },
 ] as const;
 type Category = (typeof categories)[number]["id"];
@@ -57,6 +59,7 @@ export function SettingsHub() {
         {category === "account" && <SettingsLinkCard icon={UserRound} title="Conta e perfil" description="Nome, email, idioma, dispositivos e sessão." action="Abrir Conta" />}
         {category === "cloud" && <SettingsLinkCard icon={Cloud} title="Cloud Sync" description="Sincronização, backups, conflitos e compartilhamentos." action="Gerenciar sincronização" />}
         {category === "security" && <SettingsLinkCard icon={LockKeyhole} title="Segurança" description="Senha, email, sessões ativas e recuperação da conta." action="Revisar segurança" />}
+        {category === "extensions" && <ExtensionsManagerPanel />}
         {category === "release" && <BetaReadinessPanel />}
       </div>
     </div>

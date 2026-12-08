@@ -27,6 +27,7 @@ if (process.env.EX2E_PG_FIXTURE === "1") specs.push("ex2ef-analytics-homologatio
 if (process.env.EX3A_PG_FIXTURE === "1") specs.push("ex3a-live-rooms.spec.ts");
 if (process.env.EX3B_PG_FIXTURE === "1") specs.push("ex3b-scoring-podium.spec.ts");
 if (process.env.EX3C_PG_FIXTURE === "1") specs.push("ex3c-championships-study-bridge.spec.ts");
+if (process.env.WAVE5_PG_FIXTURE === "1") specs.push("wave5-extensible-ecosystem.spec.ts");
 
 export default defineConfig({
   testDir: "./tests",
