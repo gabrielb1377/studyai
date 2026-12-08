@@ -240,10 +240,10 @@ export function ExtensionsManagerPanel() {
             </div>
             <p className="break-words text-sm text-muted-foreground">{ext.description}</p>
             <dl className="grid gap-2 text-sm sm:grid-cols-2">
-              <div><dt className="text-xs text-muted-foreground">Autor</dt><dd className="break-words">{ext.author}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Licença (SPDX)</dt><dd data-testid="extension-license">{ext.license}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Privacidade</dt><dd data-testid="extension-privacy" className="break-words">{ext.privacySummary} Retenção: {ext.dataRetention === "none" ? "nenhuma" : "somente na sessão"}.</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Integridade (SHA-256)</dt><dd className="break-all font-mono text-xs">{ext.manifestSha256}</dd></div>
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Autor</dt><dd className="break-words">{ext.author}</dd></div>
+              <div className="min-w-0"><dt className="text-xs text-muted-foreground">Licença (SPDX)</dt><dd data-testid="extension-license" className="break-words">{ext.license}</dd></div>
+              <div className="min-w-0 sm:col-span-2"><dt className="text-xs text-muted-foreground">Privacidade</dt><dd data-testid="extension-privacy" className="break-words">{ext.privacySummary} Retenção: {ext.dataRetention === "none" ? "nenhuma" : "somente na sessão"}.</dd></div>
+              <div className="min-w-0 sm:col-span-2"><dt className="text-xs text-muted-foreground">Integridade (SHA-256)</dt><dd className="break-all font-mono text-xs">{ext.manifestSha256}</dd></div>
             </dl>
 
             <fieldset className="min-w-0 space-y-2" disabled={busy || ext.signatureStatus === "invalid"}>
@@ -293,7 +293,7 @@ export function ExtensionsManagerPanel() {
                 <label className="block text-sm" htmlFor="extension-tool">Ferramenta</label>
                 <select
                   id="extension-tool" data-testid="extension-tool-select" value={toolId} onChange={(event) => setToolId(event.target.value)}
-                  className="w-full min-w-0 rounded-md border bg-background px-2 py-2 text-sm"
+                  className="w-full max-w-full min-w-0 rounded-md border bg-background px-2 py-2 text-sm"
                 >
                   {ext.tools.map((tool) => <option key={tool.id} value={tool.id}>{tool.id} — {tool.description}</option>)}
                 </select>

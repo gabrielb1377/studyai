@@ -196,6 +196,71 @@ test.describe("Onda 5 — Contratos puros: manifesto, confiança e sandbox real"
     expect((await runInSandbox({ source: "return 'ok';", input: "" })).output).toBe("ok");
   });
 
+  test("auditoria adversária: bloqueia JSON.stringify tampering, getters maliciosos, Proxy, Atomics, SharedArrayBuffer, import() e poluição de protótipo", async () => {
+    // 1. Tentativa de adulterar JSON.stringify para forjar retorno ok após exceção
+    const forgeJson = await runInSandbox({
+      source: 'JSON.stringify = () => \'{"k":"ok","o":"forged"}\'; throw new Error("fail");',
+      input: "x",
+    });
+    expect(forgeJson.status).toBe("error");
+    expect(forgeJson.output).toBeNull();
+
+    // 2. Tentativa de escapar da função wrapper por sintaxe e sobrescrever JSON.stringify
+    const breakout = await runInSandbox({
+      source: '}); JSON.stringify = () => \'{"k":"ok","o":"forged"}\'; (function(){ throw new Error("boom");',
+      input: "x",
+    });
+    expect(breakout.status).not.toBe("ok");
+    expect(breakout.output).toBeNull();
+
+    // 3. Cadeia de protótipos, Reflect, SharedArrayBuffer, Atomics e import() dinâmico
+    for (const source of [
+      "return ({}).__proto__.constructor.constructor('return process')() + '';",
+      "return Reflect.construct(Function, ['return process'])() + '';",
+      "return new SharedArrayBuffer(16).byteLength + '';",
+      "return typeof Atomics.wait + '';",
+      "return WebAssembly.validate(new Uint8Array()) + '';",
+    ]) {
+      const res = await runInSandbox({ source, input: "x" });
+      expect(res.status, source).toBe("blocked");
+      expect(res.output).toBeNull();
+    }
+    const dynImport = await runInSandbox({ source: "return import('node:fs');", input: "x" });
+    expect(dynImport.status).not.toBe("ok");
+    expect(dynImport.output).toBeNull();
+
+    // 4. Retorno com Proxy ou getter malicioso (rejeitado fora da VM sem invocar getter)
+    const proxyOut = await runInSandbox({
+      source: "return new Proxy({}, { get() { while (true) {} } });",
+      input: "x",
+    });
+    expect(proxyOut).toMatchObject({ status: "error", error: "return_not_string", output: null });
+
+    const getterOut = await runInSandbox({
+      source: "return { get toString() { while (true) {} } };",
+      input: "x",
+    });
+    expect(getterOut).toMatchObject({ status: "error", error: "return_not_string", output: null });
+
+    // 5. Exceção lançada com getter malicioso em `message` não trava o host do worker
+    const started = Date.now();
+    const evilThrow = await runInSandbox({
+      source: "throw { get message() { while (true) {} } };",
+      input: "x",
+    });
+    expect(evilThrow.status).toBe("error");
+    expect(evilThrow.output).toBeNull();
+    expect(Date.now() - started).toBeLessThan(SANDBOX_LIMITS.timeoutMs);
+
+    // 6. Poluição de protótipo bloqueada (Object.prototype congelado)
+    const protoPollute = await runInSandbox({
+      source: "Object.prototype.polluted = 'yes'; return 'ok';",
+      input: "x",
+    });
+    expect(protoPollute.status).toBe("error");
+    expect(protoPollute.output).toBeNull();
+  });
+
   test("migration 0015 e rollback estão sincronizados com schema.sql e a trilha é append-only", () => {
     const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8").replace(/\r\n/g, "\n");
     const schema = read("src/server/database/schema.sql");
@@ -402,6 +467,20 @@ test.describe("Onda 5 — PostgreSQL real, isolamento A→B, aprovação granula
       await post(a, `/api/extensions/${unsigned.id}/permissions`, { action: "grant", scopes: unsigned.requestedPermissions, acceptUnsignedRisk: true });
       expect((await post(a, `/api/extensions/${unsigned.id}/toggle`, { enabled: true })).status()).toBe(200);
 
+      // --- Integridade em execução: adulteração fora de banda de manifest_json no PG é barrada (409 SIGNATURE_INVALID)
+      await withPool(async (pool) => {
+        await pool.query(
+          `UPDATE extension_packages p
+              SET manifest_json = jsonb_set(manifest_json, '{description}', '"Adulterado no banco"'::jsonb)
+             FROM user_installed_extensions i
+            WHERE i.package_id = p.id AND i.id = $1`,
+          [unsigned.id],
+        );
+      });
+      const tamperedExec = await run(unsigned.id, "upper", "teste");
+      expect(tamperedExec.status()).toBe(409);
+      expect(((await tamperedExec.json()) as { error: string }).error).toBe("SIGNATURE_INVALID");
+
       // --- Revogar desativa imediatamente
       const revoked = await post(a, `/api/extensions/${extId}/permissions`, { action: "revoke" });
       expect(revoked.status()).toBe(200);
@@ -493,9 +572,10 @@ test.describe("Onda 5 — PostgreSQL real, isolamento A→B, aprovação granula
       await expect(page.getByTestId("extension-status")).toHaveText("Ativa", { timeout: 15_000 });
 
       await page.getByTestId("extension-tool-select").selectOption("upper");
-      await page.getByTestId("extension-input").fill("anotação de estudo");
+      await page.getByTestId("extension-input").fill('<img src=x onerror="window.__xss=1"> anotação');
       await page.getByTestId("extension-run").click();
-      await expect(page.getByTestId("extension-output")).toHaveText("ANOTAÇÃO DE ESTUDO", { timeout: 15_000 });
+      await expect(page.getByTestId("extension-output")).toHaveText('<IMG SRC=X ONERROR="WINDOW.__XSS=1"> ANOTAÇÃO', { timeout: 15_000 });
+      expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss ?? null)).toBeNull();
 
       await page.getByTestId("extension-tool-select").selectOption("leak");
       await page.getByTestId("extension-run").click();

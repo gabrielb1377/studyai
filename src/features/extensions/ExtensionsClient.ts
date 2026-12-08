@@ -56,19 +56,19 @@ export const ExtensionsClient = {
   importManifest: (ownerId: string, manifest: unknown) =>
     call<{ extension: InstalledExtensionView; created: boolean }>(ownerId, "/api/extensions", { manifest }),
   get: (ownerId: string, id: string) =>
-    call<{ extension: InstalledExtensionView; audit: ExtensionAuditEntryView[] }>(ownerId, `/api/extensions/${id}`),
+    call<{ extension: InstalledExtensionView; audit: ExtensionAuditEntryView[] }>(ownerId, `/api/extensions/${encodeURIComponent(id)}`),
   grant: (ownerId: string, id: string, scopes: readonly string[], acceptUnsignedRisk: boolean) =>
-    call<{ extension: InstalledExtensionView }>(ownerId, `/api/extensions/${id}/permissions`, {
+    call<{ extension: InstalledExtensionView }>(ownerId, `/api/extensions/${encodeURIComponent(id)}/permissions`, {
       action: "grant",
       scopes,
       acceptUnsignedRisk,
     }),
   revokeAll: (ownerId: string, id: string) =>
-    call<{ extension: InstalledExtensionView }>(ownerId, `/api/extensions/${id}/permissions`, { action: "revoke" }),
+    call<{ extension: InstalledExtensionView }>(ownerId, `/api/extensions/${encodeURIComponent(id)}/permissions`, { action: "revoke" }),
   toggle: (ownerId: string, id: string, enabled: boolean) =>
-    call<{ extension: InstalledExtensionView }>(ownerId, `/api/extensions/${id}/toggle`, { enabled }),
+    call<{ extension: InstalledExtensionView }>(ownerId, `/api/extensions/${encodeURIComponent(id)}/toggle`, { enabled }),
   execute: (ownerId: string, id: string, toolId: string, input: string, contextSource?: string) =>
-    call<{ result: ExtensionExecutionResult }>(ownerId, `/api/extensions/${id}/execute`, {
+    call<{ result: ExtensionExecutionResult }>(ownerId, `/api/extensions/${encodeURIComponent(id)}/execute`, {
       toolId,
       input,
       ...(contextSource ? { contextSource } : {}),

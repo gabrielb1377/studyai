@@ -77,6 +77,7 @@ export function signingConfigured(keys: TrustedKeys): boolean {
 }
 
 function decodeSignature(value: string): Buffer | null {
+  if (!/^[A-Za-z0-9_-]{16,512}={0,2}$/.test(value)) return null;
   try {
     const bytes = Buffer.from(value.replace(/=+$/, ""), "base64url");
     return bytes.length > 0 ? bytes : null;

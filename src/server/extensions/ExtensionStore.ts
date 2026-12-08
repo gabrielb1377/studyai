@@ -22,7 +22,7 @@ import {
 import { query, transaction } from "@/server/database/Postgres";
 import { validateExtensionManifest, requestedScopes } from "./ExtensionManifestValidator";
 import { runInSandbox } from "./ExtensionSandboxRunner";
-import { assessTrust, loadTrustedKeys, signingConfigured } from "./ExtensionTrustService";
+import { assessTrust, loadTrustedKeys, manifestSha256, signingConfigured } from "./ExtensionTrustService";
 
 export class ExtensionError extends Error {
   constructor(
@@ -308,8 +308,12 @@ export const ExtensionStore = {
       return res.rows[0];
     });
     if (row.signature_status === "invalid") throw new ExtensionError("SIGNATURE_INVALID", 409);
+    if (manifestSha256(row.manifest_json) !== row.manifest_sha256) throw new ExtensionError("SIGNATURE_INVALID", 409);
     if (row.status !== "enabled") throw new ExtensionError("EXTENSION_NOT_ENABLED", 409);
     if (missingScopes(row).length > 0) throw new ExtensionError("PERMISSIONS_NOT_APPROVED", 409);
+    if (row.signature_status === "unsigned" && !grantedOf(row).unsignedRiskAccepted) {
+      throw new ExtensionError("UNSIGNED_RISK_NOT_ACCEPTED", 409);
+    }
     const tool = row.manifest_json.tools.find((candidate) => candidate.id === input.toolId);
     if (!tool) throw new ExtensionError("TOOL_NOT_FOUND", 404);
     const granted = new Set(grantedOf(row).scopes);
