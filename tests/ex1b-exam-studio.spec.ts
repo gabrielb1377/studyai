@@ -54,7 +54,7 @@ test("EX-1B.1 e EX-1B.2: rotas, banco de questões, formatos, aprovação e pres
   // Banco de questões: criar questão discursiva com rubrica e justificativa complementar
   await Promise.all([
     page.waitForURL("**/provas/studio/questoes"),
-    page.getByRole("link", { name: "Banco de questões" }).click(),
+    page.getByRole("navigation", { name: "Navegação do Exam Studio" }).getByRole("link", { name: "Banco de questões" }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Banco de questões" })).toBeVisible();
 

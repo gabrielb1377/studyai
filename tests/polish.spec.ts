@@ -97,10 +97,13 @@ test("Tutor processa streaming NDJSON e renderiza Markdown, GFM, matemática e m
   await page.getByRole("button", { name: "Nova conversa" }).first().click();
   const initialHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.getByLabel("Mensagem para o Tutor IA").fill("Explique vetores");
+  const tutorStream = page.waitForResponse((response) => response.url().includes("/api/tutor") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Enviar" }).click();
+  await tutorStream;
 
   const conversation = page.getByRole("region", { name: "Conversa com o Tutor IA" });
-  await expect(conversation.getByRole("heading", { name: "Vetores" })).toBeVisible();
+  // O stream já foi entregue; o Markdown/KaTeX carrega em chunks lazy e pode exceder 5 s em servidor frio.
+  await expect(conversation.getByRole("heading", { name: "Vetores" })).toBeVisible({ timeout: 20_000 });
   await expect(conversation.getByRole("table")).toBeVisible();
   await expect(conversation.getByText("const vetor = [1, 2];", { exact: true })).toBeVisible();
   await expect(conversation.locator(".katex")).toBeVisible();
