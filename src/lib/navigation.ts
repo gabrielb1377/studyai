@@ -1,4 +1,4 @@
-import { BookOpen, Bot, BrainCircuit, Calendar, Database, FlaskConical, FolderTree, GraduationCap, House, Library, Settings, Target, Upload, UserRound, UsersRound } from "lucide-react";
+import { BookOpen, Bot, BrainCircuit, Calendar, Database, FlaskConical, FolderTree, Gamepad2, GraduationCap, House, Library, Settings, Target, Upload, UserRound, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavigationItem = {
@@ -60,6 +60,13 @@ export const navigation = [
     description: "Pratique código, SQL e diagramas",
   },
   {
+    href: "/modulos",
+    label: "Módulos",
+    icon: Gamepad2,
+    description: "Jogos de revisão, progresso e ferramentas avançadas",
+    advanced: true,
+  },
+  {
     href: "/tutor",
     label: "Tutor IA",
     icon: Bot,
@@ -108,7 +115,7 @@ export const navigation = [
 
 export const navigationGroups = [
   { label: "Estudar", routes: ["/", "/biblioteca", "/estudo", "/academy", "/importar"] },
-  { label: "Praticar e acompanhar", routes: ["/provas", "/lab", "/planejamento", "/aprendizagem"] },
+  { label: "Praticar e acompanhar", routes: ["/provas", "/lab", "/planejamento", "/aprendizagem", "/modulos"] },
   { label: "Assistência e colaboração", routes: ["/tutor", "/salas"] },
   { label: "Preferências e dados", routes: ["/configuracoes", "/conta", "/organizar", "/storage"] },
 ];

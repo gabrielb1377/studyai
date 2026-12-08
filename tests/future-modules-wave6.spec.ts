@@ -1,0 +1,479 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { randomBytes, randomUUID, scryptSync } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { Pool } from "pg";
+import {
+  ACHIEVEMENTS,
+  KIND_RULES,
+  computeStreak,
+  computeSummary,
+  decideScore,
+  levelFromXp,
+  levelProgress,
+  missionBonusKey,
+  missionsForDay,
+  weekStart,
+  xpForLevel,
+  type GamificationEventRecord,
+} from "../src/features/gamification/GamificationEngine";
+import {
+  DEMO_ITEMS,
+  availableGames,
+  buildRound,
+  flipMemory,
+  huntWordMatch,
+  initialMemoryState,
+  resolveMemory,
+  scoreRound,
+  type StudyItem,
+} from "../src/features/gamification/MinigameEngine";
+import { DEFAULT_PROFILE, SKILL_TREE, adventureFor, cityBuildings, skillPoints, validateProfile, type GameProfileData } from "../src/features/gamification/RpgEngine";
+import { testClientHeaders } from "./helpers/test-client-ip";
+
+const PASSWORD = "Wave6-Future-2026!";
+const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8").replace(/\r\n/g, "\n");
+
+function event(day: string, kind: GamificationEventRecord["kind"], n = 0, extra: Partial<GamificationEventRecord> = {}): GamificationEventRecord {
+  const rule = KIND_RULES[kind];
+  return { eventKey: `${kind}:${day}:${n}`, kind, xp: rule.xp, coins: rule.coins, discipline: null, day, ...extra };
+}
+
+const ITEMS: StudyItem[] = [
+  { id: "a", prompt: "Capital da França", answer: "Paris" },
+  { id: "b", prompt: "Organela da respiração celular", answer: "Mitocôndria" },
+  { id: "c", prompt: "Símbolo químico do ouro", answer: "Au" },
+  { id: "d", prompt: "Planeta vermelho", answer: "Marte" },
+  { id: "e", prompt: "Etapas do método científico", answer: "Observar; hipotetizar; experimentar; concluir" },
+  { id: "f", prompt: "Resultado de 6x7", answer: "42" },
+];
+
+test.describe("GAME-1 — XP, níveis, missões, sequência e conquistas (motor puro)", () => {
+  test("curva de níveis é monotônica, inteira e consistente", () => {
+    expect([1, 2, 3, 4, 5].map(xpForLevel)).toEqual([0, 100, 300, 600, 1000]);
+    expect(levelFromXp(0)).toBe(1);
+    expect(levelFromXp(99)).toBe(1);
+    expect(levelFromXp(100)).toBe(2);
+    expect(levelFromXp(299)).toBe(2);
+    expect(levelFromXp(300)).toBe(3);
+    expect(levelFromXp(-50)).toBe(1);
+    const p = levelProgress(150);
+    expect(p).toMatchObject({ level: 2, floor: 100, next: 300, into: 50, needed: 200 });
+    for (let xp = 0; xp < 5000; xp += 37) expect(levelFromXp(xp + 1)).toBeGreaterThanOrEqual(levelFromXp(xp));
+  });
+
+  test("pontuação é tabela fixa com teto diário; acima do teto vale zero", () => {
+    expect(decideScore("quiz_completed", 0)).toEqual({ xp: 15, coins: 1, capped: false });
+    expect(decideScore("quiz_completed", KIND_RULES.quiz_completed.dailyCap - 1).capped).toBe(false);
+    expect(decideScore("quiz_completed", KIND_RULES.quiz_completed.dailyCap)).toEqual({ xp: 0, coins: 0, capped: true });
+    for (const rule of Object.values(KIND_RULES)) {
+      expect(rule.xp).toBeLessThanOrEqual(500);
+      expect(rule.coins).toBeLessThanOrEqual(100);
+    }
+    // Sem moeda comprável com dinheiro: nenhuma regra concede XP por moeda.
+    expect(JSON.stringify(KIND_RULES)).not.toMatch(/price|preco|comprar|pay/i);
+  });
+
+  test("sequência: dias consecutivos, tolerância até o fim do dia e quebra por lacuna", () => {
+    const events = [event("2026-03-01", "study_session"), event("2026-03-02", "study_session"), event("2026-03-03", "study_session"), event("2026-03-06", "study_session")];
+    expect(computeStreak(events, "2026-03-03")).toEqual({ current: 3, best: 3, activeToday: true });
+    expect(computeStreak(events, "2026-03-04")).toEqual({ current: 3, best: 3, activeToday: false }); // ainda dá tempo hoje
+    expect(computeStreak(events, "2026-03-05")).toEqual({ current: 0, best: 3, activeToday: false });
+    expect(computeStreak(events, "2026-03-06")).toEqual({ current: 1, best: 3, activeToday: true });
+    // bônus de missão não conta como estudo
+    expect(computeStreak([event("2026-03-01", "mission_bonus")], "2026-03-01").current).toBe(0);
+  });
+
+  test("missões diárias/semanais são determinísticas por dia e o progresso vem dos eventos", () => {
+    const day = "2026-03-10";
+    const first = missionsForDay(day);
+    expect(missionsForDay(day)).toEqual(first);
+    expect(first.filter((m) => m.period === "daily").length).toBeGreaterThanOrEqual(2);
+    expect(first.filter((m) => m.period === "weekly")).toHaveLength(1);
+    expect(missionsForDay("2026-03-11").map((m) => m.id)).not.toEqual(first.map((m) => m.id));
+    expect(weekStart("2026-03-10")).toBe("2026-03-09"); // terça → segunda
+    expect(weekStart("2026-03-09")).toBe("2026-03-09");
+    expect(weekStart("2026-03-15")).toBe("2026-03-09"); // domingo
+    const daily = first.find((m) => m.period === "daily")!;
+    const done = Array.from({ length: daily.target }, (_, i) => event(day, daily.kind === "any" ? "study_session" : daily.kind, i));
+    const summary = computeSummary(done, day);
+    expect(summary.missions.find((m) => m.id === daily.id)).toMatchObject({ completed: true, claimed: false, progress: daily.target });
+    const claimed = computeSummary([...done, { ...event(day, "mission_bonus"), eventKey: missionBonusKey(daily, day) }], day);
+    expect(claimed.missions.find((m) => m.id === daily.id)?.claimed).toBe(true);
+  });
+
+  test("resumo agrega XP, moedas, nível e conquistas verificáveis sem aleatoriedade", () => {
+    const events: GamificationEventRecord[] = [];
+    for (let d = 1; d <= 7; d += 1) {
+      const day = `2026-04-0${d}`;
+      events.push(event(day, "study_session", 0, { discipline: d % 2 ? "fisica" : "quimica" }), event(day, "quiz_completed", 1, { discipline: "biologia" }));
+    }
+    const summary = computeSummary(events, "2026-04-07");
+    expect(summary.xp).toBe(7 * (20 + 15));
+    expect(summary.coins).toBe(7 * (2 + 1));
+    expect(summary.level).toBe(levelFromXp(summary.xp));
+    expect(summary.streak.current).toBe(7);
+    const unlocked = summary.achievements.filter((a) => a.unlocked).map((a) => a.id);
+    expect(unlocked).toEqual(expect.arrayContaining(["first-step", "streak-3", "streak-7", "disciplines-3"]));
+    expect(unlocked).not.toContain("xp-500"); // 245 XP
+    expect(unlocked).not.toContain("xp-2000");
+    expect(computeSummary(events, "2026-04-07")).toEqual(summary);
+    expect(ACHIEVEMENTS.every((a) => a.target > 0)).toBe(true);
+    expect(summary.disciplineXp).toMatchObject({ biologia: 105 });
+  });
+});
+
+test.describe("GAME-2 — Minijogos determinísticos, offline e integrados", () => {
+  test("rodadas são reproduzíveis por semente e variam entre sementes", () => {
+    for (const game of ["match", "memory", "speed", "steps", "hunt"] as const) {
+      const one = buildRound(game, ITEMS, "semente-1");
+      expect(buildRound(game, ITEMS, "semente-1")).toEqual(one);
+    }
+    expect(buildRound("match", ITEMS, "s1")).not.toEqual(buildRound("match", ITEMS, "s2"));
+  });
+
+  test("associação: pontua acertos e devolve os itens errados para revisão", () => {
+    const round = buildRound("match", ITEMS, "x");
+    if (round.game !== "match") throw new Error("jogo");
+    const perfect = Object.fromEntries(round.prompts.map((p) => [p.id, p.id]));
+    expect(scoreRound(round, { game: "match", answers: perfect })).toMatchObject({ score: 100, missedItemIds: [], complete: true });
+    const wrong = { ...perfect, [round.prompts[0].id]: round.prompts[1].id };
+    const result = scoreRound(round, { game: "match", answers: wrong });
+    expect(result.missedItemIds).toEqual([round.prompts[0].id]);
+    expect(result.correct).toBe(round.prompts.length - 1);
+  });
+
+  test("memória: reducer puro encontra pares, conta jogadas e não vira carta já fixa", () => {
+    const round = buildRound("memory", ITEMS, "mem");
+    if (round.game !== "memory") throw new Error("jogo");
+    let state = initialMemoryState;
+    for (const pairId of [...new Set(round.cards.map((c) => c.pairId))]) {
+      const [a, b] = round.cards.filter((c) => c.pairId === pairId);
+      state = flipMemory(round, state, a.id);
+      state = flipMemory(round, state, b.id);
+      expect(flipMemory(round, state, round.cards.find((c) => !state.open.includes(c.id))!.id).open.length).toBe(2); // 3ª carta ignorada
+      state = resolveMemory(round, state);
+    }
+    expect(state.matched.length).toBe(round.cards.length / 2);
+    expect(scoreRound(round, { game: "memory", state }).score).toBe(100);
+    const noPair = flipMemory(round, flipMemory(round, initialMemoryState, round.cards[0].id), round.cards.find((c) => c.pairId !== round.cards[0].pairId)!.id);
+    expect(resolveMemory(round, noPair).matched).toEqual([]);
+  });
+
+  test("velocidade, etapas e caça-conceitos: construção e correção", () => {
+    const speed = buildRound("speed", ITEMS, "sp");
+    if (speed.game !== "speed") throw new Error("jogo");
+    expect(scoreRound(speed, { game: "speed", answers: Object.fromEntries(speed.questions.map((q) => [q.id, q.answer])) }).score).toBe(100);
+    const calc = buildRound("speed", [ITEMS[0]], "calc");
+    if (calc.game !== "speed") throw new Error("jogo");
+    expect(calc.questions.every((q) => q.numeric)).toBe(true);
+    const picked = calc.questions[0];
+    expect(scoreRound(calc, { game: "speed", answers: { [picked.id]: picked.answer } }).correct).toBe(1);
+
+    const steps = buildRound("steps", ITEMS, "st");
+    if (steps.game !== "steps") throw new Error("jogo");
+    expect(steps.solution).toHaveLength(4);
+    expect(scoreRound(steps, { game: "steps", order: steps.solution }).score).toBe(100);
+    expect(scoreRound(steps, { game: "steps", order: [...steps.solution].reverse() }).score).toBeLessThan(100);
+
+    const hunt = buildRound("hunt", ITEMS, "hu");
+    if (hunt.game !== "hunt") throw new Error("jogo");
+    expect(hunt.grid).toHaveLength(10);
+    for (const entry of hunt.words) expect(huntWordMatch(hunt, entry.word.toLowerCase())).toBe(entry.word);
+    expect(huntWordMatch(hunt, "inexistente")).toBeNull();
+    expect(scoreRound(hunt, { game: "hunt", found: hunt.words.map((w) => w.word) }).score).toBe(100);
+  });
+
+  test("disponibilidade depende do conteúdo real; o baralho de demonstração sempre permite jogar", () => {
+    expect(availableGames([])).toEqual([]);
+    expect(availableGames(ITEMS).length).toBe(5);
+    expect(availableGames(DEMO_ITEMS).length).toBeGreaterThanOrEqual(4);
+    expect(() => buildRound("match", [ITEMS[0]], "x")).toThrow();
+  });
+
+  test("sem IA, rede ou relógio no motor de minijogos", () => {
+    const source = read("src/features/gamification/MinigameEngine.ts");
+    expect(source).not.toMatch(/fetch\(|XMLHttpRequest|Date\.now|new Date\(|Math\.random|AIClient/);
+    const game1 = read("src/features/gamification/GamificationEngine.ts");
+    expect(game1).not.toMatch(/fetch\(|Date\.now|Math\.random/);
+  });
+});
+
+test.describe("GAME-3 — RPG pedagógico, mascotes, habilidades e cidade", () => {
+  const events = (n: number, discipline: string): GamificationEventRecord[] =>
+    Array.from({ length: n }, (_, i) => event(`2026-05-${String((i % 28) + 1).padStart(2, "0")}`, "study_session", i, { discipline }));
+
+  test("pontos de habilidade vêm do XP real da disciplina", () => {
+    expect(skillPoints(0)).toBe(0);
+    expect(skillPoints(39)).toBe(0);
+    expect(skillPoints(40)).toBe(1);
+    expect(skillPoints(200)).toBe(5);
+  });
+
+  test("validação do perfil: mascote bloqueado, moedas, pré-requisitos, pontos e campos livres", () => {
+    const summary = computeSummary(events(5, "fisica"), "2026-05-10"); // 100 XP, 10 moedas, 100/40 = 2 pontos
+    expect(summary.level).toBe(2);
+    const base: GameProfileData = DEFAULT_PROFILE;
+    expect(validateProfile(base, summary).ok).toBe(true);
+    const bad = (override: unknown) => validateProfile(override, summary);
+    expect(bad({ ...base, schema: 2 }).ok).toBe(false);
+    expect(bad({ ...base, mascot: { ...base.mascot, id: "tartaruga" } })).toMatchObject({ ok: false, issue: { field: "mascot.id" } });
+    expect(bad({ ...base, mascot: { ...base.mascot, id: "inexistente" } }).ok).toBe(false);
+    expect(bad({ ...base, mascot: { ...base.mascot, nickname: "<script>" } }).ok).toBe(false);
+    expect(bad({ ...base, mascot: { ...base.mascot, cosmetics: ["chapeu"] } })).toMatchObject({ ok: false, issue: { message: "Moedas insuficientes." } }); // 15 > 10
+    expect(bad({ ...base, mascot: { ...base.mascot, cosmetics: ["oculos", "oculos"] } }).ok).toBe(false);
+    expect(bad({ ...base, skills: { fisica: ["foco", "memoria"] } }).ok).toBe(false); // 1 + 2 = 3 > 2 pontos
+    expect(bad({ ...base, skills: { fisica: ["foco"] } }).ok).toBe(true);
+    expect(bad({ ...base, skills: { fisica: ["memoria"] } })).toMatchObject({ ok: false, issue: { message: "Pré-requisito ausente." } });
+    expect(bad({ ...base, skills: { quimica: ["foco"] } })).toMatchObject({ ok: false, issue: { message: "Pontos de habilidade insuficientes." } });
+    expect(bad({ ...base, skills: { "Física!": ["foco"] } }).ok).toBe(false);
+    expect(bad({ ...base, extra: 1 }).ok).toBe(true); // campos desconhecidos são descartados
+    const normalized = validateProfile({ ...base, extra: 1 }, summary);
+    expect(normalized.ok && "extra" in normalized.data).toBe(false);
+    expect(SKILL_TREE.every((node) => node.requires.every((r) => SKILL_TREE.some((n) => n.id === r)))).toBe(true);
+  });
+
+  test("cidade e aventuras só avançam com metas reais", () => {
+    const none = computeSummary([], "2026-05-10");
+    expect(cityBuildings(none).every((b) => !b.unlocked)).toBe(true);
+    expect(adventureFor(none, "fisica").some((c) => c.unlocked)).toBe(false);
+    const rich = computeSummary(events(20, "fisica"), "2026-05-20");
+    const unlocked = cityBuildings(rich).filter((b) => b.unlocked).map((b) => b.id);
+    expect(unlocked).toContain("biblioteca");
+    expect(adventureFor(rich, "fisica").filter((c) => c.unlocked).length).toBeGreaterThanOrEqual(3);
+    expect(read("src/features/gamification/RpgEngine.ts")).not.toMatch(/loot|gacha|sorteio de recompensa|comprar com dinheiro/i);
+  });
+});
+
+test.describe("Módulos futuros — migration 0016 e preservação de migrations anteriores", () => {
+  test("migration cria tabelas isoladas por conta com restrições e rollback simétrico", () => {
+    const m0016 = read("migrations/0016_future_modules_foundation.sql");
+    const rb0016 = read("migrations/0016_future_modules_foundation.rollback.sql");
+    const schema = read("src/server/database/schema.sql");
+    expect(schema.trimEnd().endsWith(m0016.trimEnd())).toBe(true);
+    for (const table of ["gamification_events", "game_profiles", "module_documents"]) {
+      expect(m0016).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);
+      expect(rb0016).toContain(`DROP TABLE IF EXISTS ${table}`);
+    }
+    expect(m0016).toContain("UNIQUE (user_id, event_key)");
+    expect(m0016).toContain("BEFORE UPDATE OR DELETE ON gamification_events");
+    expect(m0016.match(/user_id TEXT NOT NULL REFERENCES users\(id\) ON DELETE CASCADE/g)?.length).toBeGreaterThanOrEqual(2);
+    for (const n of ["0014_ex3c_championships_and_study_bridge", "0015_wave5_extensible_ecosystem"]) {
+      expect(schema).toContain(read(`migrations/${n}.sql`).trimEnd());
+    }
+  });
+});
+
+// ---------------------------------------------------------------- PostgreSQL real + Chromium
+
+async function seedAccount(label: string) {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const id = `w6-${label}-${randomUUID().slice(0, 8)}`;
+  const email = `${id}@example.com`;
+  const salt = randomBytes(16);
+  const hash = ["scrypt", salt.toString("base64url"), scryptSync(PASSWORD, salt, 64).toString("base64url")].join(":");
+  try {
+    await pool.query("INSERT INTO users (id, email, password_hash, email_verified_at) VALUES ($1, $2, $3, NOW())", [id, email, hash]);
+    await pool.query("INSERT INTO user_profiles (user_id, name) VALUES ($1, $2)", [id, `Conta ${label}`]);
+  } finally {
+    await pool.end();
+  }
+  return { id, email };
+}
+
+async function login(request: APIRequestContext, email: string, userId: string) {
+  const base = testClientHeaders(`w6:${email}`);
+  const res = await request.post("/auth/login", {
+    headers: base,
+    data: { email, password: PASSWORD, deviceId: randomUUID(), deviceName: "Wave6 Playwright" },
+  });
+  expect(res.ok(), `login ${res.status()}: ${await res.text()}`).toBe(true);
+  const session = (await (await request.get("/auth/session", { headers: base })).json()) as { csrfToken: string };
+  return {
+    read: { ...base, "x-studyai-session-user": userId },
+    write: { ...base, "x-studyai-session-user": userId, "x-csrf-token": session.csrfToken },
+  };
+}
+type Actor = { ctx: APIRequestContext; auth: Awaited<ReturnType<typeof login>> };
+
+async function withPool<T>(fn: (pool: Pool) => Promise<T>) {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    return await fn(pool);
+  } finally {
+    await pool.end();
+  }
+}
+
+const post = (a: Actor, url: string, data: unknown) => a.ctx.post(url, { headers: a.auth.write, data });
+const put = (a: Actor, url: string, data: unknown) => a.ctx.put(url, { headers: a.auth.write, data });
+const get = (a: Actor, url: string) => a.ctx.get(url, { headers: a.auth.read });
+
+type Dash = { summary: ReturnType<typeof computeSummary>; profile: { version: number; data: GameProfileData } };
+
+test.describe("Módulos futuros — PostgreSQL real, isolamento A→B e Chromium", () => {
+  test.skip(process.env.FUTURE_PG_FIXTURE !== "1", "Requer PostgreSQL descartável + Chromium (FUTURE_PG_FIXTURE=1).");
+
+  test("GAME-1/3 API: autenticação, CSRF, idempotência, teto diário, missões, perfil versionado e isolamento", async ({ playwright, baseURL }) => {
+    test.setTimeout(150_000);
+    const accounts = await Promise.all(["a", "b"].map((l) => seedAccount(l)));
+    const anon = await playwright.request.newContext({ baseURL });
+    const contexts = await Promise.all(accounts.map(() => playwright.request.newContext({ baseURL })));
+    try {
+      const auths = await Promise.all(contexts.map((c, i) => login(c, accounts[i].email, accounts[i].id)));
+      const [a, b] = contexts.map((ctx, i): Actor => ({ ctx, auth: auths[i] }));
+
+      // autenticação e CSRF
+      expect((await anon.get("/api/gamification")).status()).toBe(401);
+      expect((await anon.post("/api/gamification/events", { data: { kind: "study_session", eventKey: "x:1:2" } })).status()).toBeGreaterThanOrEqual(400);
+      const noCsrf = await a.ctx.post("/api/gamification/events", { headers: a.auth.read, data: { kind: "study_session", eventKey: "sem:csrf:1" } });
+      expect(noCsrf.status()).toBe(403);
+      const wrongCsrf = await a.ctx.post("/api/gamification/events", { headers: { ...a.auth.write, "x-csrf-token": "errado" }, data: { kind: "study_session", eventKey: "csrf:errado:1" } });
+      expect(wrongCsrf.status()).toBe(403);
+
+      // GET privado nunca é cacheável
+      const dash0 = await get(a, "/api/gamification");
+      expect(dash0.status()).toBe(200);
+      expect(dash0.headers()["cache-control"]).toBe("private, no-store");
+      const initial = (await dash0.json()) as Dash;
+      expect(initial.summary).toMatchObject({ xp: 0, coins: 0, level: 1 });
+      expect(initial.profile.version).toBe(0);
+
+      // validação
+      for (const bad of [
+        { kind: "mission_bonus", eventKey: "bonus:forjado:1" },
+        { kind: "inexistente", eventKey: "abc:def:1" },
+        { kind: "quiz_completed", eventKey: "x" },
+        { kind: "quiz_completed", eventKey: "ok:key:1", discipline: "Física!" },
+        { kind: "quiz_completed", eventKey: "ok:key:2", xp: 500 }, // XP nunca vem do cliente
+      ]) {
+        expect((await post(a, "/api/gamification/events", bad)).status(), JSON.stringify(bad)).toBe(400);
+      }
+      expect((await post(a, "/api/gamification/events", { kind: "live_room_finished", eventKey: "live:sem:sala", sourceRef: randomUUID() })).status()).toBe(404);
+      expect((await post(a, "/api/gamification/events", { kind: "live_room_finished", eventKey: "live:sem:ref" })).status()).toBe(400);
+
+      // XP determinístico no servidor + idempotência
+      const first = await post(a, "/api/gamification/events", { kind: "quiz_completed", eventKey: "quiz:abc:1", discipline: "fisica" });
+      expect(first.status()).toBe(201);
+      expect(await first.json()).toMatchObject({ created: true, capped: false, xp: 15, coins: 1 });
+      const replay = await post(a, "/api/gamification/events", { kind: "quiz_completed", eventKey: "quiz:abc:1", discipline: "fisica" });
+      expect(replay.status()).toBe(200);
+      const replayBody = (await replay.json()) as { created: boolean; summary: Dash["summary"] };
+      expect(replayBody.created).toBe(false);
+      expect(replayBody.summary.xp).toBe(15);
+
+      // teto diário (anti-farm): flashcard_review = 50/dia
+      for (let i = 0; i < 50; i += 1) {
+        const res = await post(a, "/api/gamification/events", { kind: "flashcard_review", eventKey: `fc:lote:${i}`, discipline: "fisica" });
+        expect(res.status()).toBe(201);
+      }
+      const over = (await (await post(a, "/api/gamification/events", { kind: "flashcard_review", eventKey: "fc:lote:51" })).json()) as { capped: boolean; xp: number };
+      expect(over).toMatchObject({ capped: true, xp: 0 });
+      const afterCap = (await (await get(a, "/api/gamification")).json()) as Dash;
+      expect(afterCap.summary.xp).toBe(15 + 50 * 2);
+      expect(afterCap.summary.disciplineXp.fisica).toBe(115);
+
+      // missões: incompleta → 409; completa → resgate idempotente
+      const missionIds = afterCap.summary.missions.map((m) => m.id);
+      expect((await post(a, "/api/gamification/missions", { missionId: "inexistente" })).status()).toBe(404);
+      const incomplete = afterCap.summary.missions.find((m) => !m.completed);
+      if (incomplete) expect((await post(a, "/api/gamification/missions", { missionId: incomplete.id })).status()).toBe(409);
+      const done = afterCap.summary.missions.find((m) => m.completed && !m.claimed);
+      expect(missionIds.length).toBeGreaterThan(0);
+      if (done) {
+        const claim = await post(a, "/api/gamification/missions", { missionId: done.id });
+        expect(claim.status()).toBe(201);
+        const again = await post(a, "/api/gamification/missions", { missionId: done.id });
+        expect(again.status()).toBe(200);
+        const coins = ((await (await get(a, "/api/gamification")).json()) as Dash).summary.coins;
+        expect(coins).toBe(afterCap.summary.coins + done.bonusCoins);
+      }
+
+      // perfil versionado: validação contra o progresso real
+      const profile = (await (await get(a, "/api/gamification")).json()) as Dash;
+      expect((await put(a, "/api/gamification/profile", { expectedVersion: 0, data: { ...profile.profile.data, skills: { fisica: ["maestria"] } } })).status()).toBe(400);
+      expect((await put(a, "/api/gamification/profile", { expectedVersion: 0, data: { ...profile.profile.data, mascot: { ...profile.profile.data.mascot, id: "tartaruga" } } })).status()).toBe(400);
+      const ok = await put(a, "/api/gamification/profile", { expectedVersion: 0, data: { ...profile.profile.data, skills: { fisica: ["foco"] }, settings: { gamificationVisible: true, simplifiedMode: true } } });
+      expect(ok.status()).toBe(200);
+      expect(((await ok.json()) as { profile: { version: number } }).profile.version).toBe(1);
+      expect((await put(a, "/api/gamification/profile", { expectedVersion: 0, data: profile.profile.data })).status()).toBe(409); // conflito de versão
+      expect((await put(a, "/api/gamification/profile", { expectedVersion: 1, data: profile.profile.data, extra: true })).status()).toBe(400);
+
+      // isolamento: B não vê nada de A e não herda perfil nem XP
+      const bDash = (await (await get(b, "/api/gamification")).json()) as Dash;
+      expect(bDash.summary.xp).toBe(0);
+      expect(bDash.profile.version).toBe(0);
+      expect(bDash.profile.data.skills).toEqual({});
+      // mesma chave de evento em outra conta é independente
+      expect(((await (await post(b, "/api/gamification/events", { kind: "quiz_completed", eventKey: "quiz:abc:1" })).json()) as { created: boolean }).created).toBe(true);
+      expect(((await (await get(a, "/api/gamification")).json()) as Dash).summary.xp).toBe(afterCap.summary.xp);
+
+      // trilha append-only
+      await withPool(async (pool) => {
+        await expect(pool.query("UPDATE gamification_events SET xp = 500 WHERE user_id = $1", [accounts[0].id])).rejects.toThrow(/append-only/);
+        await expect(pool.query("DELETE FROM gamification_events WHERE user_id = $1", [accounts[0].id])).rejects.toThrow(/append-only/);
+        const row = await pool.query("SELECT COUNT(*)::int AS n FROM gamification_events WHERE user_id = $1", [accounts[0].id]);
+        expect(row.rows[0].n).toBeGreaterThan(50);
+      });
+    } finally {
+      await Promise.all([anon.dispose(), ...contexts.map((c) => c.dispose())]);
+    }
+  });
+
+  test("E2E Chromium: progresso, minijogo de demonstração sem XP e RPG (390x844 e desktop)", async ({ browser, baseURL }) => {
+    test.setTimeout(180_000);
+    const account = await seedAccount("e2e");
+    const [mobile, desktop] = await Promise.all([
+      browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }),
+      browser.newContext({ baseURL, viewport: { width: 1280, height: 900 } }),
+    ]);
+    const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    try {
+      const page = await mobile.newPage();
+      const wide = await desktop.newPage();
+      await login(page.request, account.email, account.id);
+      await login(wide.request, account.email, account.id);
+
+      await page.goto("/modulos");
+      await expect(page.getByRole("heading", { name: "Módulos de estudo" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText("Nível 1")).toBeVisible({ timeout: 20_000 });
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+
+      // minijogo: baralho de demonstração, jogável por teclado, sem XP
+      await page.getByRole("tab", { name: "Minijogos" }).click();
+      await page.getByRole("listitem").filter({ hasText: "Associação de conceitos" }).getByRole("button", { name: "Jogar" }).click();
+      const selects = page.locator("select");
+      await expect(selects.first()).toBeVisible();
+      const count = await selects.count();
+      for (let i = 0; i < count; i += 1) await selects.nth(i).selectOption({ index: 1 });
+      await page.getByRole("button", { name: "Conferir" }).click();
+      await expect(page.getByTestId("minigame-result")).toContainText("Resultado:");
+      await expect(page.getByTestId("minigame-result")).toContainText("não gera XP");
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+
+      // memória em 390px: cartas focáveis e sem estouro
+      await page.getByRole("listitem").filter({ hasText: "Jogo da memória" }).getByRole("button", { name: "Jogar" }).click();
+      await expect(page.getByRole("button", { name: "Carta fechada" }).first()).toBeVisible();
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+
+      // RPG: nada desbloqueado sem estudo real
+      await page.getByRole("tab", { name: "RPG e cidade" }).click();
+      await expect(page.getByText("0 de 6 construções liberadas")).toBeVisible();
+      await expect(page.getByText("Estude com uma disciplina informada")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText(/loot|comprar|pagamento|R\$/i);
+      expect(await overflow(page)).toBeLessThanOrEqual(1);
+
+      // opt-out visual persistido por conta e respeitado em outro dispositivo
+      await page.getByRole("tab", { name: "Progresso" }).click();
+      await page.getByRole("button", { name: "Ocultar XP e conquistas" }).click();
+      await expect(page.getByText("Progresso oculto")).toBeVisible({ timeout: 15_000 });
+      await wide.goto("/modulos");
+      await expect(wide.getByText("Progresso oculto")).toBeVisible({ timeout: 30_000 });
+      await wide.getByRole("button", { name: "Mostrar progresso" }).click();
+      await expect(wide.getByText("Nível 1")).toBeVisible({ timeout: 15_000 });
+      expect(await overflow(wide)).toBeLessThanOrEqual(1);
+    } finally {
+      await Promise.all([mobile.close(), desktop.close()]);
+    }
+  });
+});
