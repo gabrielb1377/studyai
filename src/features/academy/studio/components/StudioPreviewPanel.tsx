@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { markdownToSafeHtml } from "../sanitize";
-import { DiagramCanvas } from "@/features/diagrams/components/DiagramCanvas";
+import { DiagramCanvas } from "@/features/diagrams/components/LazyDiagramCanvas";
 import MarkdownRenderer from "@/features/tutor/MarkdownRenderer";
 import { resolveStudioTheme, studioColorSchemes } from "../export/theme";
 import type { DocumentStructure, Slide, StudioCustomization } from "../types";

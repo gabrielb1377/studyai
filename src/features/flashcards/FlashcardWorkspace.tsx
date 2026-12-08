@@ -8,6 +8,7 @@ import type { StudyRecord } from "@/types/study-engine";
 import { FlashcardCard } from "./FlashcardCard";
 import { useFlashcards } from "./useFlashcards";
 import { hasStructuredStudyContent } from "@/features/study/services/StudyEngine";
+import { isPlainShortcut, ratingIndex } from "@/lib/keyboard";
 import { WorkspacePersistence } from "@/features/study/services/WorkspacePersistence";
 
 export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
@@ -36,6 +37,24 @@ export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
     setIsAnswerVisible(false);
     if (cards.length > 1) setIndex((current) => (current + 1) % cards.length);
   };
+
+  // Espaço mostra a resposta; 1 Errei, 2 Difícil, 3 e 4 Acertei (4 = fácil).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!currentCard || !isPlainShortcut(event)) return;
+      if (event.key === " ") {
+        event.preventDefault();
+        setIsAnswerVisible(true);
+        return;
+      }
+      const choice = ratingIndex(event.key);
+      if (choice === null || !isAnswerVisible) return;
+      event.preventDefault();
+      registerReview((["errei", "dificil", "acertei", "acertei"] as const)[choice]);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   return (
     <section aria-labelledby="flashcard-workspace-title" className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">

@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { DiagramCanvas } from "@/features/diagrams/components/DiagramCanvas";
+import { DiagramCanvas } from "@/features/diagrams/components/LazyDiagramCanvas";
 import { DiagramInspector } from "@/features/diagrams/components/DiagramInspector";
 import {
   DIAGRAM_LIMITS,

@@ -46,16 +46,19 @@ export function FlashcardCard({
       {isAnswerVisible ? (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => onReview("errei")}>
-            Errei
+            Errei (1)
+          </Button>
+          <Button type="button" variant="outline" onClick={() => onReview("dificil")}>
+            Difícil (2)
           </Button>
           <Button type="button" onClick={() => onReview("acertei")}>
-            Acertei
+            Acertei (3)
           </Button>
         </div>
       ) : (
         <Button type="button" variant="outline" className="w-full" onClick={onShowAnswer}>
           <RotateCcw className="size-4" />
-          Mostrar resposta
+          Mostrar resposta (Espaço)
         </Button>
       )}
     </Card>

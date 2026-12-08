@@ -13,6 +13,7 @@ import { disciplineKey, materialKind } from "@/features/tutor/services/Disciplin
 import { prepareReviewedTutorDraft } from "@/features/tutor/services/ReviewedTutorDraft";
 import { useMaterials } from "@/hooks/useMaterials";
 import { reviewPeriod, type ReviewDifficulty, type ReviewResult, type TopicReview } from "./TopicReview";
+import { isPlainShortcut, ratingIndex } from "@/lib/keyboard";
 import { TopicReviewStorage } from "./TopicReviewStorage";
 
 const labels = { new: "Sem revisão registrada", late: "Atrasadas", today: "Hoje", upcoming: "Próximas" };
@@ -117,6 +118,22 @@ function ReviewSession({ requestedDiscipline }: { requestedDiscipline?: string }
     }
   }
 
+  // Atalhos 1 Errei, 2 Revisei sem corrigir, 3 e 4 Acertei, só com um tema em revisão.
+  const shortcutRef = useRef<((result: ReviewResult) => void) | null>(null);
+  useEffect(() => {
+    shortcutRef.current = active && !saving ? (result) => { void record(result); } : null;
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const choice = ratingIndex(event.key);
+      if (choice === null || !shortcutRef.current || !isPlainShortcut(event)) return;
+      event.preventDefault();
+      shortcutRef.current((["wrong", "reviewed", "correct", "correct"] as const)[choice]);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   function openTutor() {
     if (!active) return;
     try {
@@ -189,9 +206,9 @@ function ReviewSession({ requestedDiscipline }: { requestedDiscipline?: string }
           <label className="flex items-center gap-2"><input type="checkbox" checked={difficulty === "hard"} disabled={saving} onChange={(event) => setDifficulty(event.target.checked ? "hard" : "normal")} /> Achei difícil</label>
           <p>Registre sua avaliação. Para materiais sem gabarito confiável, use “Revisei sem corrigir”.</p>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={saving} onClick={() => void record("correct")}>Acertei</Button>
-            <Button disabled={saving} variant="outline" onClick={() => void record("wrong")}>Errei</Button>
-            <Button disabled={saving} variant="outline" onClick={() => void record("reviewed")}>Revisei sem corrigir</Button>
+            <Button disabled={saving} onClick={() => void record("correct")}>Acertei (3)</Button>
+            <Button disabled={saving} variant="outline" onClick={() => void record("wrong")}>Errei (1)</Button>
+            <Button disabled={saving} variant="outline" onClick={() => void record("reviewed")}>Revisei sem corrigir (2)</Button>
             <Button disabled={saving} variant="outline" onClick={openTutor}>Continuar no Tutor</Button>
           </div>
           {notice && <p role="status">{notice}</p>}
