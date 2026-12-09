@@ -23,6 +23,7 @@ import { isTeacherRequest } from "@/features/teacher/teacher-validation";
 import { withAIQuota } from "@/server/ai/QuotaMiddleware";
 import { AIRouter } from "@/features/ai/AIRouter";
 import { isTutorAdaptation, prepareTutorSkill, type TutorAdaptation } from "@/server/ai/TutorSkillExecution";
+import { isPolishSkillRequest, type PolishSkillRequest } from "@/features/ai/skills/polish/request";
 
 export const runtime = "nodejs";
 
@@ -40,6 +41,7 @@ type TutorRequest = {
   requestId: string;
   fallbackConsent?: AIFallbackConsent;
   adaptation?: TutorAdaptation;
+  skillRequest?: PolishSkillRequest;
 };
 
 function isFallbackConsent(value: unknown, requestId: string) : value is AIFallbackConsent {
@@ -60,6 +62,7 @@ function isTutorRequest(value: unknown): value is TutorRequest {
     typeof request.requestId === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(request.requestId) &&
     isFallbackConsent(request.fallbackConsent, request.requestId) &&
     isTutorAdaptation(request.adaptation) &&
+    (request.skillRequest === undefined || isPolishSkillRequest(request.skillRequest)) &&
     (request.model === undefined || (typeof request.model === "string" && request.model.trim().length > 0)) &&
     isAIModelPreferences(request.models) &&
     (request.mode === undefined || isAISelectionMode(request.mode)) &&

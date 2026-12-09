@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLayoutStore } from "@/hooks/use-layout-store";
-import { SearchDialog } from "./search-dialog";
+import { CommandPalette } from "./CommandPalette";
 import { ThemeToggle } from "./theme-toggle";
 import { useAuth } from "@/features/account/AuthProvider";
 
@@ -31,7 +31,7 @@ export function Header() {
       >
         <Menu />
       </Button>
-      <SearchDialog />
+      <CommandPalette />
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
         <div className="mx-1 h-5 w-px bg-border" />

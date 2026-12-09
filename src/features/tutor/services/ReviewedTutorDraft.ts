@@ -1,9 +1,10 @@
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 import type { DisciplineSelection } from "./DisciplineContext";
+import type { PolishSkillRequest } from "@/features/ai/skills/polish/request";
 
-let pending: { text: string; selection?: DisciplineSelection; clear: () => void } | undefined;
+let pending: { text: string; selection?: DisciplineSelection; skillRequest?: PolishSkillRequest; clear: () => void } | undefined;
 
-export function prepareReviewedTutorDraft(text: string, selection?: DisciplineSelection) {
+export function prepareReviewedTutorDraft(text: string, selection?: DisciplineSelection, skillRequest?: PolishSkillRequest) {
   pending?.clear();
   const operation = SessionOperationManager.start();
   const clear = () => {
@@ -14,7 +15,7 @@ export function prepareReviewedTutorDraft(text: string, selection?: DisciplineSe
   };
   const expiry = window.setTimeout(clear, 60_000);
   operation.signal.addEventListener("abort", clear, { once: true });
-  pending = { text, selection, clear };
+  pending = { text, selection, skillRequest, clear };
 }
 
 export function takeReviewedTutorDraft() {

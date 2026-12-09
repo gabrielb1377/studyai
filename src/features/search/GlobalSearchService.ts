@@ -9,6 +9,7 @@ import type { CollaborationComment, StudyRoom } from "@/features/collaboration/t
 import type { ExtractedContent } from "@/features/extraction/ExtractionTypes";
 import type { LabProject } from "@/features/lab/types";
 import { ConnectivityService } from "@/features/platform/ConnectivityService";
+import { SessionChangedError, SessionOperationManager } from "@/features/account/SessionOperationManager";
 
 export type GlobalSearchCategory = "material" | "note" | "summary" | "flashcard" | "quiz" | "concept" | "knowledge" | "room" | "comment";
 
@@ -34,7 +35,7 @@ type SearchSnapshot = {
   comments: Array<CollaborationComment & { roomName: string }>;
 };
 
-let cache: { value: SearchSnapshot; expiresAt: number } | undefined;
+let cache: { value: SearchSnapshot; expiresAt: number; localOnly: boolean; generation: number; userId?: string } | undefined;
 
 const synonyms: Record<string, string[]> = {
   pdf: ["documento", "arquivo", "material"],
@@ -93,8 +94,10 @@ async function fetchRemoteCollaboration(): Promise<{
   return Promise.race([fetchTask, timeout]);
 }
 
-async function snapshot(): Promise<SearchSnapshot> {
-  if (cache && cache.expiresAt > Date.now()) return cache.value;
+async function snapshot(localOnly = false): Promise<SearchSnapshot> {
+  const session = SessionOperationManager.current();
+  if (session.suspended) throw new SessionChangedError();
+  if (cache && cache.generation === session.generation && cache.userId === session.userId && cache.localOnly === localOnly && cache.expiresAt > Date.now()) return cache.value;
   const [localData, remoteData] = await Promise.all([
     Promise.all([
       StorageManager.getAll<Material>("documents"),
@@ -106,7 +109,7 @@ async function snapshot(): Promise<SearchSnapshot> {
       StorageManager.getAll<ExtractedContent>("contents"),
       StorageManager.getAll<LabProject>("lab"),
     ]),
-    fetchRemoteCollaboration(),
+    localOnly ? Promise.resolve({ rooms: [], comments: [] }) : fetchRemoteCollaboration(),
   ]);
   const [materials, notes, summaries, flashcards, quizzes, graphs, contents, labProjects] = localData;
   const value = {
@@ -121,7 +124,9 @@ async function snapshot(): Promise<SearchSnapshot> {
     rooms: remoteData.rooms,
     comments: remoteData.comments,
   };
-  cache = { value, expiresAt: Date.now() + 5_000 };
+  const current = SessionOperationManager.current();
+  if (current.suspended || current.generation !== session.generation || current.userId !== session.userId) throw new SessionChangedError();
+  cache = { value, expiresAt: Date.now() + 5_000, localOnly, generation: session.generation, userId: session.userId };
   return value;
 }
 
@@ -132,10 +137,10 @@ function preview(value: string, length = 130) {
 export const GlobalSearchService = {
   clearCache() { cache = undefined; },
 
-  async search(query: string, limit = 24): Promise<GlobalSearchResult[]> {
+  async search(query: string, limit = 24, options: { localOnly?: boolean } = {}): Promise<GlobalSearchResult[]> {
     const terms = expandedTerms(query);
     if (terms.length === 0) return [];
-    const data = await snapshot();
+    const data = await snapshot(options.localOnly);
     const results: GlobalSearchResult[] = [];
     const add = (result: Omit<GlobalSearchResult, "score">, searchable: string) => {
       const score = matchScore(searchable, terms);

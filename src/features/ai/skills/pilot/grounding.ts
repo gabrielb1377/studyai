@@ -41,7 +41,7 @@ export function extractAuthorizedSourceLabels(chunks: readonly RetrievedChunk[])
 export function isSourceRefGrounded(
   sourceRef: string,
   authorizedLabels: readonly string[],
-  options: { allowExplicitNoSupport?: boolean } = {},
+  options: { allowExplicitNoSupport?: boolean; exact?: boolean } = {},
 ): boolean {
   const normalized = normalizeRef(sourceRef);
   if (!normalized) return false;
@@ -52,6 +52,7 @@ export function isSourceRefGrounded(
     // Sem contexto de chunks fornecido: não é possível comprovar contra fontes ausentes.
     return options.allowExplicitNoSupport ? normalized === "sem apoio no material" : false;
   }
+  if (options.exact) return authorizedLabels.includes(normalized);
   return authorizedLabels.some(
     (label) => normalized.includes(label) || label.includes(normalized),
   );
@@ -178,7 +179,7 @@ export function validateParsedSourceRefs(
     const questions = (parsed as { questions?: Array<{ id?: string; sourceRef?: string }> }).questions;
     if (Array.isArray(questions)) {
       questions.forEach((q, idx) => {
-        if (!q.sourceRef || !isSourceRefGrounded(q.sourceRef, authorizedLabels, { allowExplicitNoSupport: false })) {
+        if (!q.sourceRef || !isSourceRefGrounded(q.sourceRef, authorizedLabels, { allowExplicitNoSupport: false, exact: true })) {
           errors.push(`Questão ${idx + 1} (${q.id ?? "sem-id"}) cita sourceRef "${q.sourceRef ?? ""}" não encontrado no contexto autorizado.`);
         }
       });
@@ -193,7 +194,9 @@ export function validateParsedSourceRefs(
     const sourceRefs = (parsed as { sourceRefs?: string[] }).sourceRefs;
     if (Array.isArray(sourceRefs)) {
       sourceRefs.forEach((ref, idx) => {
-        if (!isSourceRefGrounded(ref, authorizedLabels, { allowExplicitNoSupport: true })) {
+        const requiresActualSource = (skillId === "concept.compare" && (parsed as {status?: string}).status === "compared") ||
+          (skillId === "cheat-sheet.builder" && (parsed as {status?: string}).status === "built");
+        if (!isSourceRefGrounded(ref, authorizedLabels, { allowExplicitNoSupport: !requiresActualSource, exact: skillId === "concept.compare" || skillId === "cheat-sheet.builder" })) {
           errors.push(
             `Referência ${idx + 1} ("${ref}") não encontrada no contexto efetivamente autorizado.`,
           );

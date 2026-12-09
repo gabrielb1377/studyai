@@ -22,6 +22,7 @@ import { RetrievalPipeline } from "@/features/ai/RetrievalPipeline";
 import { useTutor } from "./hooks/useTutor";
 import { TutorService } from "./services/TutorService";
 import { takeReviewedTutorDraft } from "./services/ReviewedTutorDraft";
+import type { PolishSkillRequest } from "@/features/ai/skills/polish/request";
 import { useAuth } from "@/features/account/AuthProvider";
 import { TutorComposer } from "./TutorComposer";
 import { TutorConversation } from "./TutorConversation";
@@ -61,6 +62,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
   const { summaries, saveSummary, deleteSummary } = useSummaries();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
+  const [skillRequest, setSkillRequest] = useState<PolishSkillRequest>();
   const [conversationToRename, setConversationToRename] = useState<TutorConversationType | null>(null);
   const [title, setTitle] = useState("");
   const [summaryDraft, setSummaryDraft] = useState<StudySummary | null>(null);
@@ -74,6 +76,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
     if (auth.isLoading) {
       draftSession.current = null;
       setDraft("");
+      setSkillRequest(undefined);
       return;
     }
     if (!ready || compact || studyId) return;
@@ -81,9 +84,10 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
     if (draftSession.current === owner) return;
     draftSession.current = owner;
     const prepared = takeReviewedTutorDraft();
-    if (prepared?.selection) createConversation(prepared.selection);
+    setSkillRequest(prepared?.skillRequest);
+    if (prepared && (prepared.selection || !activeConversation)) createConversation(prepared.selection);
     setDraft(prepared?.text ?? "");
-  }, [compact, auth.isLoading, auth.session?.user.id, ready, studyId, createConversation]);
+  }, [compact, auth.isLoading, auth.session?.user.id, ready, studyId, createConversation, activeConversation]);
 
   useEffect(() => {
     if (requestedMode) setTeacherMode(requestedMode);
@@ -91,6 +95,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
 
   const startNewConversation = () => {
     createConversation();
+    setSkillRequest(undefined);
     if (activeConversation) setDraft("");
   };
 
@@ -111,12 +116,13 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
   };
 
   const sendDraft = async () => {
-    const teaching = teacher.mode === "teacher"
+    const teaching = !skillRequest && teacher.mode === "teacher"
       ? teacher.createRequest("dialogue", context).teaching
       : undefined;
-    const sent = await sendMessage(draft, { teaching });
+    const sent = await sendMessage(draft, { teaching, skillRequest });
     if (!sent) return;
     setDraft("");
+    setSkillRequest(undefined);
   };
 
   const runResponseAction = async (action: "continue" | "regenerate" | "explain", response: string) => {
@@ -240,7 +246,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
         activeConversationId={activeConversationId}
         query={query}
         onQueryChange={setQuery}
-        onSelectConversation={selectConversation}
+        onSelectConversation={(id) => { setSkillRequest(undefined); selectConversation(id); }}
         onNewConversation={startNewConversation}
         onRenameConversation={openRename}
         onDeleteConversation={deleteConversation}
@@ -383,6 +389,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
               onResponseAction={(action, response) => { void runResponseAction(action, response); }}
             />
             {chatTool && <ChatToolPanel key={chatTool.identity.turnId} request={chatTool.request} identity={chatTool.identity} />}
+            {skillRequest && <div className="px-4 text-sm text-muted-foreground">Habilidade selecionada: {skillRequest.skillId} <button type="button" className="underline focus-visible:outline" onClick={() => setSkillRequest(undefined)}>Remover</button></div>}
             <TutorComposer
               mode={teacher.mode}
               draft={draft}

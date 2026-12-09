@@ -90,7 +90,7 @@ test.describe("QU-2 — Quality Upgrade: Tipografia, Escala e Limpeza de Tokens"
       "src/app/page.tsx",
       "src/components/page-heading.tsx",
       "src/components/layout/sidebar.tsx",
-      "src/components/layout/search-dialog.tsx",
+      "src/components/layout/CommandPalette.tsx",
       "src/features/dashboard/recent-topics.tsx",
       "src/features/dashboard/weekly-progress.tsx",
       "src/features/planning/components/WeeklyGoalPanel.tsx",

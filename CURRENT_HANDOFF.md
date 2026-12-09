@@ -1,4 +1,19 @@
-## Estado atual — Auditoria cruzada pós-Módulos Futuros (§7.6) concluída (`v1.3-development`, 08/12/2026)
+## Estado atual — POL-4 concluído localmente (`v1.3-development`, 09/12/2026)
+
+- Continuação POL-4: as cinco skills novas da paleta e `cheat-sheet.builder` do Modo Véspera transportam a seleção até a rota do Tutor, que usa o registro e validadores contextuais no executor. A flag desativada mantém o caminho legado. Testes de navegador interceptaram as chamadas de IA; dois testes isolados do executor passaram com provedor simulado.
+- Os quatro comandos anteriores da paleta (`technique.feynman`, `technique.active-recall`, `technique.socratic`, `plan.study`) agora transportam seus IDs e usam os contratos do registro. O Tutor solicita entradas obrigatórias ausentes, protege as respostas esperadas da recuperação ativa e rejeita planos fora das restrições verificadas.
+- A bateria solicitada registrou 29 aprovações e um timeout de 60 s na medição de overflow em 390 px; a repetição isolada passou em 40,5 s. A causa da demora não foi comprovada. Não tratar a primeira execução como aprovada.
+- A bateria final executou 49 testes aprovados sem retries; o fallback sem provider e o isolamento do cache por geração de sessão foram testados com dados sintéticos. Typecheck e lint passaram; lint registrou 42 avisos. O catálogo registra 25 skills pedagógicas e 13 do Teacher (38 no total). A CI remota permanece dependente do push deste checkpoint.
+
+- Base `7448ac3`; recuperados por fast-forward os commits de POL-1 `b129330`, POL-2 `eb9582d` e POL-3 `32c4bf9` da worktree do Claude. A branch está localmente adiantada; esses commits ainda não foram enviados.
+- Trabalho parcial POL-4 recuperado sem modificar a worktree de origem. A paleta usa busca local, atalhos respeitam campos editáveis, e os testes focados corrigiram contaminação do singleton; as novas referências são verificadas contra rótulos exatos do contexto comprimido.
+- Validação nesta retomada: `tests/polish-final-wave.spec.ts`, `qu3-accessibility.spec.ts`, `polish.spec.ts` e `ie1-skills-registry.spec.ts`: **49/49 aprovados**, sem retries. Esses testes cobrem o envio do rascunho ao Tutor, não a execução da skill selecionada.
+- **Registro histórico anterior:** os comandos de skills e o Modo Véspera apenas preparavam texto para revisão no Tutor; a continuação parcial descrita acima conectou as cinco skills novas.
+- Registro histórico do objetivo anterior: transportar a escolha explícita da paleta até a rota do Tutor e validar as regras de execução no servidor.
+- A taxa do Modo Véspera utiliza resultados de práticas sem somar autoavaliações; o teste focado dessa separação passou. A homologação de provedores reais não foi realizada.
+- Configurações locais `.gitignore`, `AGENTS.md`, `.mcp.json`, `CLAUDE.md` e `opencode.json` preservadas. Sem deploy, migrations remotas ou uso de IA paga.
+
+## Histórico — Auditoria cruzada pós-Módulos Futuros (§7.6) concluída (`v1.3-development`, 08/12/2026)
 
 - **Sincronização de `D:\StudyAI`**: checkout principal sincronizado via fast-forward (`87074c2 → 11d7703`) antes da auditoria dos Checkpoints 0–6 (`14ee3bc..11d7703`).
 - **CI `48171724192` (`11d7703`, Módulos Futuros §7.6)**: `quality`, `e2e (1)`, `e2e (2)` e `e2e (3)` aprovados (`tests/polish.spec.ts:103` e `tests/ex1b-exam-studio.spec.ts:57` **passaram**). Única falha em `e2e (4)` e `postgres`: `tests/wave5-extensible-ecosystem.spec.ts:269` ainda exigia `schema.endsWith(m0015)` após a adição da migration `0016` (todos os demais 129 testes de `postgres`, incluindo EX-1A até Wave 6, passaram).

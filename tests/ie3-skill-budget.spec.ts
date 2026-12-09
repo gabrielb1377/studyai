@@ -9,6 +9,8 @@ import { AIResponseCache } from "../src/features/ai/AIResponseCache";
 import { AIError } from "../src/features/ai/AIErrors";
 import * as chatToolIntent from "../src/features/ai/tools/ChatToolIntent";
 import * as skills from "../src/features/ai/skills";
+import * as polishRequest from "../src/features/ai/skills/polish/request";
+import * as planStudy from "../src/features/ai/skills/organization/planStudy";
 import * as adaptive from "../src/features/ai/skills/adaptive/AdaptiveSkillSelector";
 import * as diagrams from "../src/features/diagrams/parse/mermaid";
 import { TUTOR_BEGINNER_FALLBACK_JSON } from "../src/features/ai/skills/foundation/tutorBeginner";
@@ -904,7 +906,7 @@ test.describe("IE-3: PostgreSQL Real Local (Reserva, Reconciliação, Concorrên
 });
 
 test.describe("Lote C: execução de skills na rota de conversas", () => {
-  function setup(stream: (request: AIManagerRequest) => AsyncGenerator<AIStreamEvent>, toolsEnabled = false) {
+  function setup(stream: (request: AIManagerRequest) => AsyncGenerator<AIStreamEvent>, toolsEnabled = false, skillsEnabled = true) {
     const reservations: string[] = [];
     const settlements: string[] = [];
     const quota: SkillQuotaAdapter = {
@@ -931,7 +933,10 @@ test.describe("Lote C: execução de skills na rota de conversas", () => {
     const executionModule = loadServerModule("src/server/ai/TutorSkillExecution.ts", {
       "@/features/ai/AIErrors": { AIError },
       "@/features/ai/AIService": { AIService: { stream } },
-      "@/features/ai/skills": { ...skills, isSkillsEnabled: () => true },
+      "@/features/ai/skills": { ...skills, isSkillsEnabled: () => skillsEnabled },
+      "@/features/ai/skills/polish": skills,
+      "@/features/ai/skills/polish/request": polishRequest,
+      "@/features/ai/skills/organization/planStudy": planStudy,
       "@/features/ai/skills/adaptive/AdaptiveSkillSelector": adaptive,
       "@/features/ai/skills/SkillBudgetExecutor": { SkillBudgetExecutor },
       "@/features/ai/tools/ChatToolIntent": chatToolIntent,
@@ -951,6 +956,37 @@ test.describe("Lote C: execução de skills na rota de conversas", () => {
     history: [],
     adaptation: { enabled: true, level: "basic" as const },
     chunks: [makeChunk({ id: "local-chunk", text: "Uma fila segue a ordem de chegada." })],
+  });
+
+  test("skill explícita usa contrato do registro e rejeita resposta sem grounding", async () => {
+    let calls = 0;
+    const { prepare } = setup(async function* (request) {
+      calls++;
+      expect(request.maxOutputTokens).toBeLessThanOrEqual(800);
+      const text = JSON.stringify({ status: "built", estimatedReadingMinutes: 1, keyConcepts: [{ term: "Pilha", summary: "LIFO" }], formulasOrRules: [], commonPitfalls: [], finalChecklist: [], sourceRefs: ["Fonte inventada"] });
+      await request.onSettlement?.({ outcome: "completed", provider: "gemini", providerContacted: true });
+      yield { type: "done", response: { provider: "gemini", model: "mock", text } };
+    });
+    const result = await (await prepare({ ...input(), skillRequest: { skillId: "cheat-sheet.builder", topics: [{topicId: "t1", title: "Pilhas", correct: 1, wrong: 2}] } }, AbortSignal.timeout(5000))!({ ...auth, apiKeys: { gemini: "fake-key" }, requestOwner: randomUUID() }, true, active)).json();
+    expect(result.execution.skillId).toBe("cheat-sheet.builder");
+    expect(result.execution.fallbackUsed).toBe(true);
+    expect(result.text).not.toContain("Fonte inventada");
+    expect(calls).toBeGreaterThan(0);
+  });
+
+  test("flag desativada mantém fluxo legado para seleção explícita", () => {
+    const { prepare } = setup(async function* () { throw new Error("Não deve chamar provedor"); }, false, false);
+    expect(prepare({ ...input(), skillRequest: { skillId: "cheat-sheet.builder" } }, AbortSignal.timeout(5000))).toBeUndefined();
+  });
+
+  test("sem provider configurado devolve fallback seguro sem contato ou reserva", async () => {
+    let calls = 0;
+    const { prepare, reservations } = setup(async function* () { calls++; throw new Error("Não deve chamar provedor"); });
+    const result = await (await prepare({ ...input(), skillRequest: { skillId: "cheat-sheet.builder" } }, AbortSignal.timeout(5000))!(auth, true, active)).json();
+    expect(result.execution).toMatchObject({ skillId: "cheat-sheet.builder", fallbackUsed: true });
+    expect(result.text).toContain("Nenhum provedor");
+    expect(calls).toBe(0);
+    expect(reservations).toEqual([]);
   });
 
   test("valida a resposta completa, repara em outra reserva e devolve cache sem nova cobrança", async () => {

@@ -1,6 +1,6 @@
 /** Atalhos de estudo só valem quando o foco não está em um campo de edição. */
 export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target.closest("[contenteditable=''], [contenteditable='true']")) return true;
   return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }

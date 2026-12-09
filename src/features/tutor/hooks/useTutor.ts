@@ -24,6 +24,7 @@ import { ErrorNotebookStorage } from "@/features/learning/errors/ErrorNotebookSt
 import { ConnectivityService, isLikelyNetworkError } from "@/features/platform/ConnectivityService";
 import { isSkillsEnabled } from "@/features/ai/skills/config";
 import type { TutorAdaptation } from "@/server/ai/TutorSkillExecution";
+import type { PolishSkillRequest } from "@/features/ai/skills/polish/request";
 import type { ChatToolRequest } from "@/features/ai/tools/ChatToolIntent";
 import type { ChatToolTurnIdentity } from "../services/ChatToolTurn";
 import { isToolsEnabled } from "@/features/ai/tools/config";
@@ -46,6 +47,7 @@ type PendingFallback = {
   chunks: readonly RetrievedChunk[];
   teaching?: TeacherRequest;
   adaptation?: TutorAdaptation;
+  skillRequest?: PolishSkillRequest;
 };
 
 export function useTutor(instanceId?: string, studyId?: string) {
@@ -140,7 +142,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
     });
   };
 
-  const sendMessage = async (content: string, options?: { teaching?: TeacherRequest }) => {
+  const sendMessage = async (content: string, options?: { teaching?: TeacherRequest; skillRequest?: PolishSkillRequest }) => {
     const nextContent = content.trim();
     if (!nextContent || isLoading || !ready) return false;
     if (!ConnectivityService.getSnapshot().isOnline) {
@@ -259,6 +261,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
             ));
           },
           teaching: options?.teaching,
+          skillRequest: options?.skillRequest,
           requestId,
           sessionOwner: sessionOperation.userId,
           signal: sessionOperation.signal,
@@ -310,6 +313,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
           context: requestContext,
           chunks: requestChunks,
           teaching: options?.teaching,
+          skillRequest: options?.skillRequest,
           adaptation,
         });
         setError(null);
@@ -380,6 +384,7 @@ export function useTutor(instanceId?: string, studyId?: string) {
             model: alternative.model,
           },
           teaching: pending.teaching,
+          skillRequest: pending.skillRequest,
           adaptation: pending.adaptation,
           sessionOwner: sessionOperation.userId,
           signal: sessionOperation.signal,

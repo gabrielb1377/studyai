@@ -5,6 +5,7 @@ import { AIClient } from "@/features/ai/AIClient";
 import type { AIFallbackConsent, AIProviderId } from "@/features/ai/AIProvider";
 import type { TeacherRequest } from "@/features/teacher/types";
 import type { TutorAdaptation } from "@/server/ai/TutorSkillExecution";
+import type { PolishSkillRequest } from "@/features/ai/skills/polish/request";
 import { parseChatToolRequest, type ChatToolRequest } from "@/features/ai/tools/ChatToolIntent";
 import { createTutorId, getMessageText } from "../utils/message-utils";
 
@@ -119,6 +120,7 @@ export const TutorService = {
       provider?: AIProviderId;
       model?: string;
       adaptation?: TutorAdaptation;
+      skillRequest?: PolishSkillRequest;
       sessionOwner?: string | null;
     },
   ): Promise<{ model: string; text: string; provider?: string; metadata?: TutorMessage["metadata"]; toolRequest?: ChatToolRequest }> {
@@ -136,6 +138,7 @@ export const TutorService = {
       provider: options?.provider,
       model: options?.model,
       adaptation: options?.adaptation,
+      skillRequest: options?.skillRequest,
     };
     const headers = options?.sessionOwner ? { "x-studyai-session-user": options.sessionOwner } : undefined;
     const data = options?.onDelta

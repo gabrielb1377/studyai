@@ -14,6 +14,7 @@ import { prepareReviewedTutorDraft } from "@/features/tutor/services/ReviewedTut
 import { useMaterials } from "@/hooks/useMaterials";
 import { reviewPeriod, type ReviewDifficulty, type ReviewResult, type TopicReview } from "./TopicReview";
 import { isPlainShortcut, ratingIndex } from "@/lib/keyboard";
+import { buildEveView, cheatSheetPrompt, percent } from "./EveMode";
 import { TopicReviewStorage } from "./TopicReviewStorage";
 
 const labels = { new: "Sem revisão registrada", late: "Atrasadas", today: "Hoje", upcoming: "Próximas" };
@@ -40,6 +41,7 @@ function ReviewSession({ requestedDiscipline }: { requestedDiscipline?: string }
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [eveMode, setEveMode] = useState(false);
   const locked = useRef(false);
 
   useEffect(() => {
@@ -134,6 +136,23 @@ function ReviewSession({ requestedDiscipline }: { requestedDiscipline?: string }
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const eve = useMemo(() => buildEveView(topics.map(({ study, review, correct, wrong }) => ({
+    studyId: study.studyId, title: study.title, correct, wrong,
+    reviewCorrect: review?.correct, reviewWrong: review?.wrong, nextReviewAt: review?.nextReviewAt,
+  })), new Date()), [topics]);
+
+  function openCheatSheet() {
+    try {
+      const label = groups.get(selected) ?? "a disciplina";
+      prepareReviewedTutorDraft(cheatSheetPrompt(label, eve.highestError.map(({ title }) => title)), {
+        key: selected, subject: topics[0]?.study.subject ?? label, materialIds: topics.flatMap(({ sources }) => sources.map(({ id }) => id)),
+      }, {skillId: "cheat-sheet.builder", topics: topics.map(({study, correct, wrong}) => ({topicId: study.studyId, title: study.title, correct, wrong})).slice(0, 30)});
+      router.push("/tutor");
+    } catch {
+      setError("Não foi possível abrir o Tutor nesta sessão.");
+    }
+  }
+
   function openTutor() {
     if (!active) return;
     try {
@@ -161,6 +180,19 @@ function ReviewSession({ requestedDiscipline }: { requestedDiscipline?: string }
         {[...groups].map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" variant={eveMode ? "default" : "outline"} aria-pressed={eveMode} disabled={!selected} onClick={() => setEveMode((value) => !value)}>Modo Véspera</Button>
+      {eveMode && <Button type="button" variant="outline" disabled={!topics.length} onClick={openCheatSheet}>Gerar folha de revisão</Button>}
+    </div>
+    {eveMode && <section data-testid="eve-mode" aria-label="Modo Véspera" className="grid min-w-0 gap-3 rounded-xl border p-3 [overflow-wrap:anywhere]">
+      {eve.isEmpty && <p>Nada vencido nem com erros nesta disciplina. Gere a folha de revisão para um último passe.</p>}
+      {eve.dueToday.length > 0 && <div><h2 className="font-semibold">Revisões vencidas</h2><ul className="mt-1 grid gap-1">
+        {eve.dueToday.map((topic) => <li key={topic.studyId}><Link className="underline" href={`/estudo?tema=${encodeURIComponent(topic.studyId)}&aba=flashcards`}>{topic.title}</Link></li>)}
+      </ul></div>}
+      {eve.highestError.length > 0 && <div><h2 className="font-semibold">Maior taxa de erro em práticas</h2><ul className="mt-1 grid gap-1">
+        {eve.highestError.map((topic) => <li key={topic.studyId}><Link className="underline" href={`/estudo?tema=${encodeURIComponent(topic.studyId)}&aba=quiz`}>{topic.title}</Link> · {percent(topic.errorRate)} de erro</li>)}
+      </ul></div>}
+    </section>}
     <p>Progresso de estudo: {average}% · Temas revisados: {topics.filter(({ review }) => review).length}/{topics.length}</p>
     {selected && !topics.some(needsAttention) &&
       <p>Sem erros, dificuldades declaradas ou revisões atrasadas registradas nesta disciplina.</p>}
