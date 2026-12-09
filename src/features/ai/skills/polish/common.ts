@@ -11,14 +11,21 @@ export type JsonRecord = Record<string, unknown>;
 export const NO_SUPPORT_REF = "sem apoio no material";
 
 export function parseJsonObject(outputStr: string, label: string): { parsed?: JsonRecord; error?: string } {
+  const trimmed = outputStr.trim();
+  let value: unknown;
   try {
-    const match = outputStr.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    const value: unknown = JSON.parse(match && match[1] ? match[1].trim() : outputStr.trim());
-    if (!value || typeof value !== "object" || Array.isArray(value)) return { error: `A saída de ${label} deve ser um objeto JSON.` };
-    return { parsed: value as JsonRecord };
+    value = JSON.parse(trimmed);
   } catch {
-    return { error: `A saída de ${label} não é um JSON válido.` };
+    try {
+      const match = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+      if (!match?.[1]) return { error: `A saída de ${label} não é um JSON válido.` };
+      value = JSON.parse(match[1].trim());
+    } catch {
+      return { error: `A saída de ${label} não é um JSON válido.` };
+    }
   }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { error: `A saída de ${label} deve ser um objeto JSON.` };
+  return { parsed: value as JsonRecord };
 }
 
 export function text(value: unknown, min = 1): value is string {

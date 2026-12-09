@@ -63,7 +63,9 @@ export function buildEntityCommands(input: {
   const subjects = new Map<string, string>();
   const subjectKey = (study: StudyRecord) => disciplineKey(study);
   for (const study of input.studies) {
-    items.push({ key: `tema:${study.studyId}`, kind: "tema", label: study.title, description: `Tema · ${study.subject}`, keywords: study.subject, href: `/estudo?tema=${encodeURIComponent(study.studyId)}` });
+    if (!study.studyId.startsWith("academy-")) {
+      items.push({ key: `tema:${study.studyId}`, kind: "tema", label: study.title, description: `Tema · ${study.subject}`, keywords: study.subject, href: `/estudo?tema=${encodeURIComponent(study.studyId)}` });
+    }
     const key = subjectKey(study);
     if (key && !subjects.has(key)) subjects.set(key, study.subject.trim());
     const count = input.cards.filter((card) => card.studyId === study.studyId).length;

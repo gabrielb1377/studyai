@@ -5,11 +5,13 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-/** Teclas simples, sem modificadores, fora de campos de edição e de botões focados (Espaço ativa o botão). */
+/** Teclas simples, sem modificadores, fora de campos de edição, de modais/paletas abertas e de botões focados (Espaço ativa o botão). */
 export function isPlainShortcut(event: KeyboardEvent, options: { allowButtonFocus?: boolean } = {}): boolean {
   if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
   if (isEditableTarget(event.target)) return false;
-  if (!options.allowButtonFocus && event.target instanceof HTMLElement && event.target.closest("button, a, [role='button'], [role='dialog']")) return false;
+  if (typeof document !== "undefined" && document.querySelector("[role='dialog'], [aria-modal='true']")) return false;
+  if (event.target instanceof HTMLElement && event.target.closest("[role='dialog'], [aria-modal='true']")) return false;
+  if (!options.allowButtonFocus && event.target instanceof HTMLElement && event.target.closest("button, a, [role='button']")) return false;
   return true;
 }
 

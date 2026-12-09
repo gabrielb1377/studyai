@@ -17,7 +17,6 @@ import { FlashcardService } from "@/features/flashcards/FlashcardService";
 import { ExamService } from "@/features/exam/ExamService";
 import { prepareReviewedTutorDraft } from "@/features/tutor/services/ReviewedTutorDraft";
 import { SKILL_COMMANDS, buildEntityCommands, filterCommands, type EntityCommand, type SkillCommand } from "@/features/search/CommandCatalog";
-import { isEditableTarget } from "@/lib/keyboard";
 import { isPolishSkillRequest } from "@/features/ai/skills/polish/request";
 
 const tools = [
@@ -87,7 +86,7 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k" || isEditableTarget(event.target)) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "k") return;
       event.preventDefault();
       if (!event.repeat) changeOpen(!open);
     };
@@ -149,6 +148,7 @@ export function CommandPalette() {
         </button>
       </DialogTrigger>
       <DialogContent
+        aria-modal="true"
         className="gap-2 bg-background pr-5"
         onOpenAutoFocus={(event) => {
           event.preventDefault();

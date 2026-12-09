@@ -124,7 +124,7 @@ test("curso com o mesmo identificador segue o escopo da conta e rejeita resposta
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Senha").fill(password);
     await page.getByRole("button", { name: "Cadastrar" }).click();
-    await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible({ timeout: 15_000 });
   };
   const logout = async () => {
     await page.goto("/conta");

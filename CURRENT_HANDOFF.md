@@ -1,4 +1,22 @@
-## Estado atual — POL-4 concluído localmente (`v1.3-development`, 09/12/2026)
+## Estado atual — Auditoria Final Pós-POL-4 concluída e V1.3 consolidada (`v1.3-development`, 09/12/2026)
+
+- **Base auditada (`b129330..7f382b5`)**: `POL-1` (prefetch + imports dinâmicos + atalhos), `POL-2` (remoção de AI slop e hierarquia visual), `POL-3` (5 novas skills pedagógicas → `38` skills no catálogo) e `POL-4` (Paleta `Ctrl+K` integrada ao `TutorSkillExecution` + Modo Véspera).
+- **CI `Quality #150` (`48368173226`, `7f382b5`)**: `quality`, `postgres` e `e2e (2)` aprovados (`3/6`); 3 shards falharam com **4 falhas exatas**, todas diagnosticadas e corrigidas nesta auditoria:
+  - `e2e (1)` — `tests/academy.spec.ts:73`: duplicação de estudos `academy-*` na `CommandPalette` (emitidos como `Tema` em `/estudo?tema=academy-*` e como `Material` em `/academy?estudo=academy-*`). Corrigido em `src/features/search/CommandCatalog.ts` omitindo `tema` duplicado para `studyId.startsWith("academy-")` (mantendo `disciplina` e `deck`).
+  - `e2e (3)` — `tests/mm2b-course-studio.spec.ts:127`: timeout padrão de `5s` após cadastro em `/conta`. Alinhado para `{ timeout: 15_000 }` como nos demais testes de cadastro.
+  - `e2e (4)` — `tests/sprint58b-offline-resilience.spec.ts:211`: `CommandPalette.tsx` havia bloqueado `Ctrl+K` quando o foco estava em campo editável (`isEditableTarget`), quebrando o atalho global durante edição de notas. Restaurado `Ctrl+K` global com restauração de foco ao fechar com `Esc`.
+  - `e2e (4)` — `tests/sprint43b-exercise-review.spec.ts:89`: corrida em `TutorWorkspace.tsx` ao autocriar conversa para rascunhos simples sem `selection`/`skillRequest`, limpando o rascunho se `"Nova conversa"` fosse clicado. Autocriação restrita a `prepared.selection || (prepared.skillRequest && !activeConversation)`.
+- **Endurecimentos adicionais da auditoria (R$ 0/mês)**:
+  - `src/lib/keyboard.ts`: `isPlainShortcut` agora bloqueia atalhos simples (`Espaço`, `1..4`) sempre que houver qualquer modal aberto (`[role='dialog'], [aria-modal='true']`) no DOM ou no ancestral do alvo, independente de `allowButtonFocus`.
+  - `src/components/layout/CommandPalette.tsx`: adicionado `aria-modal="true"` explícito no `<DialogContent>`.
+  - `src/features/ai/skills/polish/common.ts`: `parseJsonObject` tenta `JSON.parse()` direto antes do fallback de cerca ` ```json `, evitando corromper JSON válido com blocos de código internos (ex.: `code.complexity-analyzer`).
+- **Validação local final (`--retries=0`, custo R$ 0/mês)**:
+  - `polish-final-wave`, `qu3-accessibility` (WCAG AA Claro/Escuro/AMOLED + landmarks + teclado), `polish`, `academy`, `mm2b-course-studio`, `sprint43b-exercise-review` e `sprint58b-offline-resilience`: **69/69 aprovados** (`8.0m`).
+  - `git diff --check`, `npm run typecheck` (`0` erros), `npm run lint` (`0` erros, `42` avisos preexistentes) e `npm run build` aprovados.
+- **Preservados**: `main` (`7e3d89b`), `v1.1-development` (`1d0d698`), `exp/s3-direct-upload` (`7b7be19`), `feature/sprint29-1-tutor` (`c826759`), PostgreSQL da demo (`54633`) e arquivos locais (`.gitignore`, `AGENTS.md`, `.mcp.json`, `CLAUDE.md`, `opencode.json`) fora dos commits.
+- **Estado V1.3**: consolidada em `v1.3-development`; aguarda confirmação da CI remota pós-push. Sem deploy, migrations remotas ou chamadas pagas de IA; `MON-1` segue independente e Onda 6 permanece vedada.
+
+## Histórico — POL-4 concluído localmente (`7f382b5`, 09/12/2026)
 
 - Continuação POL-4: as cinco skills novas da paleta e `cheat-sheet.builder` do Modo Véspera transportam a seleção até a rota do Tutor, que usa o registro e validadores contextuais no executor. A flag desativada mantém o caminho legado. Testes de navegador interceptaram as chamadas de IA; dois testes isolados do executor passaram com provedor simulado.
 - Os quatro comandos anteriores da paleta (`technique.feynman`, `technique.active-recall`, `technique.socratic`, `plan.study`) agora transportam seus IDs e usam os contratos do registro. O Tutor solicita entradas obrigatórias ausentes, protege as respostas esperadas da recuperação ativa e rejeita planos fora das restrições verificadas.

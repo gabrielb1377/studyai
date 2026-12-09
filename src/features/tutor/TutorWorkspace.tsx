@@ -85,7 +85,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
     draftSession.current = owner;
     const prepared = takeReviewedTutorDraft();
     setSkillRequest(prepared?.skillRequest);
-    if (prepared && (prepared.selection || !activeConversation)) createConversation(prepared.selection);
+    if (prepared && (prepared.selection || (prepared.skillRequest && !activeConversation))) createConversation(prepared.selection);
     setDraft(prepared?.text ?? "");
   }, [compact, auth.isLoading, auth.session?.user.id, ready, studyId, createConversation, activeConversation]);
 

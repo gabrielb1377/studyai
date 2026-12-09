@@ -267,6 +267,9 @@ test.describe("POL-3 — catálogo de skills (25 oficiais + 13 Teacher = 38)", (
     const snapshot = buildComplexitySnapshot(NESTED_CODE);
     expect(snapshot.maxLoopDepth).toBe(2);
     expect(validateCodeComplexityOutput(JSON.stringify(complexity())).valid).toBe(true);
+    // JSON válido com cercas de código internas não pode ser corrompido pelo extrator de bloco markdown
+    const withFence = complexity({ steps: [{ step: 1, snippet: "```js\nlet c = 0;\n```", time: "O(1)", space: "O(1)", explanation: "Atribuição com bloco cercado." }] });
+    expect(validateCodeComplexityOutput(JSON.stringify(withFence)).valid).toBe(true);
     expect(validateCodeComplexityAgainstSnapshot(complexity(), snapshot).valid).toBe(true);
     expect(validateCodeComplexityAgainstSnapshot(complexity({ overallTime: { bigO: "O(1)" } }), snapshot).valid).toBe(false);
     expect(validateCodeComplexityAgainstSnapshot(complexity({ overallTime: { bigO: "O(n)" } }), snapshot).valid).toBe(true);
@@ -472,7 +475,10 @@ test.describe("POL-1/POL-4 — lógica da paleta, Modo Véspera e atalhos", () =
 
   test("catálogo local: temas, disciplina única, deck com contagem, prova e as 5 novas skills acionáveis", () => {
     const items = buildEntityCommands({
-      studies,
+      studies: [
+        ...studies,
+        { studyId: "academy-123", title: "Árvores binárias", subject: "Algoritmos", course: "CC", semester: "1", materialIds: ["m3"], status: "not_started", progress: 0, createdAt: "", updatedAt: "", lastAccessedAt: "" },
+      ],
       cards: [{ studyId: "s1" }, { studyId: "s1" }],
       exams: [{ id: "e1", title: "P1 de Algoritmos", discipline: "Algoritmos" }],
     });
@@ -538,6 +544,7 @@ test.describe("POL-4 — navegador: Ctrl+K, Espaço no flashcard, Modo Véspera 
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
     const input = page.getByRole("textbox", { name: "Pesquisar páginas" });
     await expect(input).toBeFocused();
     await input.fill("simulado");
@@ -549,14 +556,19 @@ test.describe("POL-4 — navegador: Ctrl+K, Espaço no flashcard, Modo Véspera 
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
 
+    // Ctrl+K é atalho global com modificador: abre mesmo com foco em campo editável e devolve o foco ao fechar com Esc
     await page.evaluate(() => {
       const field = document.createElement("input");
+      field.id = "pol-ctrlk-field";
       field.setAttribute("aria-label", "Campo editável");
       document.body.appendChild(field);
       field.focus();
     });
     await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(page.locator("#pol-ctrlk-field")).toBeFocused();
     await trigger.focus();
 
     await page.keyboard.press("Control+k");
@@ -594,15 +606,29 @@ test.describe("POL-4 — navegador: Ctrl+K, Espaço no flashcard, Modo Véspera 
     await expect(page.getByText("Pergunta um?")).toBeVisible();
 
     await page.evaluate(() => {
-      const field = document.createElement("input");
-      field.id = "pol-field";
-      field.setAttribute("aria-label", "Campo de teste");
-      document.body.appendChild(field);
-      field.focus();
+      for (const [id, tag, editable] of [["pol-field", "input", false], ["pol-area", "textarea", false], ["pol-select", "select", false], ["pol-ce", "div", true]] as const) {
+        const el = document.createElement(tag);
+        el.id = id;
+        if (editable) el.setAttribute("contenteditable", "true");
+        el.setAttribute("aria-label", `Campo ${id}`);
+        document.body.appendChild(el);
+      }
     });
+    for (const id of ["pol-field", "pol-area", "pol-select", "pol-ce"]) {
+      await page.evaluate((elId) => (document.getElementById(elId) as HTMLElement).focus(), id);
+      await page.keyboard.press("Space");
+      await expect(page.getByText("Resposta um", { exact: true })).toHaveCount(0);
+    }
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    // Com a paleta (modal) aberta, Espaço e 1..4 nunca acionam o flashcard por baixo
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Space");
     await expect(page.getByText("Resposta um", { exact: true })).toHaveCount(0);
-    await page.evaluate(() => (document.getElementById("pol-field") as HTMLInputElement).blur());
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
     await page.keyboard.press("Space");
