@@ -80,7 +80,26 @@ export async function requireActiveSession(request: Request, claims?: AccessClai
   }
 }
 
+export function requireSameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return;
+  const configured = process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
+  let expected: string;
+  try {
+    expected = configured ? new URL(configured).origin : new URL(request.url).origin;
+    const actual = new URL(origin);
+    if (origin !== actual.origin || actual.origin !== expected ||
+        (process.env.NODE_ENV === "production" && actual.protocol !== "https:")) throw new Error("origin mismatch");
+  } catch {
+    throw new Response(JSON.stringify({ error: "CSRF_INVALID" }), {
+      status: 403,
+      headers: { "content-type": "application/json" },
+    });
+  }
+}
+
 export function requireCsrf(request: Request) {
+  requireSameOrigin(request);
   const header = request.headers.get("x-csrf-token") ?? "";
   const value = cookie(request, authCookies.csrf) ?? "";
   if (!header || !value || !constantTimeEqual(header, value)) {
@@ -151,7 +170,7 @@ export async function jsonBody<T>(request: Request, maxBytes?: number) {
 }
 
 export function publicOrigin(request: Request) {
-  const configured = process.env.APP_URL?.trim();
+  const configured = process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (configured) {
     const url = new URL(configured);
     if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {

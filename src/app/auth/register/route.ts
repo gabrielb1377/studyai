@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { AuthService } from "@/server/auth/AuthService";
-import { apiError, jsonBody, publicOrigin, setAuthCookies } from "@/server/auth/http";
+import { apiError, jsonBody, publicOrigin, requireSameOrigin, setAuthCookies } from "@/server/auth/http";
 import { rateLimitStrict, requestAddress } from "@/server/security/RateLimit";
 import { rateLimitRejection } from "@/server/security/RateLimitHttp";
 import { EmailService } from "@/server/auth/EmailService";
 
 export async function POST(request: Request) {
   try {
+    requireSameOrigin(request);
     const limit = await rateLimitStrict(`register:${requestAddress(request)}`, 5, 15 * 60_000);
     if (!limit.allowed) return rateLimitRejection(limit, "Muitas tentativas. Aguarde antes de tentar novamente.");
     EmailService.requireConfiguration();
