@@ -3,19 +3,47 @@ import path from "node:path";
 import pg from "pg";
 
 const { Pool } = pg;
-const connectionString = process.env.DATABASE_URL?.trim();
+const rawConnectionString = process.env.DATABASE_URL?.trim();
 
-if (!connectionString) {
+if (!rawConnectionString) {
   console.error("DATABASE_URL não foi configurada; a migração foi cancelada.");
   process.exit(1);
 }
 
+const unwrappedUrl =
+  rawConnectionString.length >= 2 &&
+  ((rawConnectionString.startsWith('"') && rawConnectionString.endsWith('"')) ||
+    (rawConnectionString.startsWith("'") && rawConnectionString.endsWith("'")))
+    ? rawConnectionString.slice(1, -1).trim()
+    : rawConnectionString;
+
+let connectionString = unwrappedUrl;
+let sslmode = null;
+let isSupabasePooler = false;
+try {
+  const parsed = new URL(unwrappedUrl);
+  sslmode = parsed.searchParams.get("sslmode")?.trim().toLowerCase() ?? null;
+  isSupabasePooler = parsed.hostname.toLowerCase().endsWith(".pooler.supabase.com");
+  if (parsed.searchParams.has("sslmode") || parsed.searchParams.has("uselibpqcompat")) {
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("uselibpqcompat");
+    connectionString = parsed.toString();
+  }
+} catch {
+  // Mantém a URL normalizada para diagnóstico do driver.
+}
+
 const rawCaCert = process.env.DATABASE_CA_CERT?.trim();
 const caCert = rawCaCert ? rawCaCert.replace(/\\n/g, "\n") : undefined;
-const rejectUnauthorized = process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "false";
-const ssl = process.env.DATABASE_SSL === "false"
+const sslDisabled = process.env.DATABASE_SSL === "false" || sslmode === "disable";
+const sslRequestedByUrl = ["no-verify", "require", "verify-ca", "verify-full", "prefer", "allow"].includes(sslmode ?? "");
+const explicitStrict = process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "true" || sslmode === "verify-ca" || sslmode === "verify-full";
+const explicitNoVerify = process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "false" || sslmode === "no-verify";
+const libpqRequireWithoutCa = !explicitStrict && !caCert && (sslmode === "require" || isSupabasePooler);
+const rejectUnauthorized = !explicitNoVerify && !libpqRequireWithoutCa;
+const ssl = sslDisabled
   ? false
-  : process.env.NODE_ENV === "production" || process.env.DATABASE_SSL === "true" || caCert
+  : process.env.NODE_ENV === "production" || process.env.DATABASE_SSL === "true" || caCert || sslRequestedByUrl
     ? {
         rejectUnauthorized,
         ...(caCert ? { ca: caCert } : {}),

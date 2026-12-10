@@ -80,10 +80,45 @@ export async function requireActiveSession(request: Request, claims?: AccessClai
   }
 }
 
-function configuredAppUrl(): string | undefined {
+function unwrapEnvUrl(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim() || undefined;
+  }
+  return trimmed;
+}
+
+export function configuredAppUrl(
+  env: Readonly<Record<string, string | undefined>> = process.env as Record<string, string | undefined>,
+): string | undefined {
   // Leitura dinâmica evita que o bundler do Next.js congele NEXT_PUBLIC_APP_URL em tempo de build.
-  const env = process.env as Record<string, string | undefined>;
-  return env["APP_URL"]?.trim() || env["NEXT_PUBLIC_APP_URL"]?.trim() || env["RENDER_EXTERNAL_URL"]?.trim() || undefined;
+  // Prioriza APP_URL explícita; depois RENDER_EXTERNAL_URL (injetada em runtime pelo Render); depois NEXT_PUBLIC_APP_URL.
+  const candidates = [
+    unwrapEnvUrl(env["APP_URL"]),
+    unwrapEnvUrl(env["RENDER_EXTERNAL_URL"]),
+    unwrapEnvUrl(env["NEXT_PUBLIC_APP_URL"]),
+  ].filter((value): value is string => Boolean(value));
+
+  if (candidates.length === 0) return undefined;
+  if (env["NODE_ENV"] === "production") {
+    const httpsCandidate = candidates.find((candidate) => {
+      try {
+        return new URL(candidate).protocol === "https:";
+      } catch {
+        return false;
+      }
+    });
+    if (httpsCandidate) return new URL(httpsCandidate).origin;
+  }
+  try {
+    return new URL(candidates[0]).origin;
+  } catch {
+    return candidates[0];
+  }
 }
 
 function trustedForwardedOrigin(request: Request): string | undefined {

@@ -170,6 +170,92 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
     expect(warnings.some((w) => w.includes("DATABASE_SSL_REJECT_UNAUTHORIZED=false"))).toBe(true);
   });
 
+  test("4A-2: Supabase Pooler (sslmode=no-verify/require, DATABASE_SSL=true, aspas) remove sslmode da connectionString e evita sobrescrita de SSL pelo pg@8", async () => {
+    const { Client } = testRequire("pg") as {
+      Client: new (cfg: { connectionString: string; ssl?: unknown }) => { host?: string; port?: number; database?: string; ssl?: unknown };
+    };
+    const pgMod = loadModule(
+      "src/server/database/Postgres.ts",
+      { "server-only": {}, pg: { Pool: class {} } },
+      { process: { ...process, env: {} }, globalThis: {} },
+    ) as {
+      resolvePostgresConfig: (
+        rawUrl: string,
+        env?: Record<string, string | undefined>,
+      ) => {
+        connectionString: string;
+        ssl: false | { rejectUnauthorized: boolean; ca?: string } | undefined;
+        tlsVerificationEnabled: boolean;
+        warning?: string;
+      };
+    };
+
+    const poolerBase = "postgresql://postgres.projref:secret@aws-1-sa-east-1.pooler.supabase.com:5432/postgres";
+
+    // 1. sslmode=no-verify: remove sslmode da URL para o pg-connection-string não interferir e mantém rejectUnauthorized: false
+    const noVerify = pgMod.resolvePostgresConfig(`${poolerBase}?sslmode=no-verify`, { NODE_ENV: "production" });
+    expect(noVerify.connectionString).toBe(poolerBase);
+    expect(noVerify.ssl).toEqual({ rejectUnauthorized: false });
+    expect(noVerify.tlsVerificationEnabled).toBe(false);
+    expect(noVerify.warning).toContain("sslmode=no-verify");
+    const cNoVerify = new Client({ connectionString: noVerify.connectionString, ssl: noVerify.ssl });
+    expect(cNoVerify.host).toBe("aws-1-sa-east-1.pooler.supabase.com");
+    expect(cNoVerify.ssl).toEqual({ rejectUnauthorized: false });
+
+    // 2. sslmode=require sem CA: evita sobrescrita do pg@8 (que causava SELF_SIGNED_CERT_IN_CHAIN)
+    const requireNoCa = pgMod.resolvePostgresConfig(`${poolerBase}?sslmode=require&uselibpqcompat=true`, { NODE_ENV: "production" });
+    expect(requireNoCa.connectionString).toBe(poolerBase);
+    expect(requireNoCa.ssl).toEqual({ rejectUnauthorized: false });
+    expect(requireNoCa.tlsVerificationEnabled).toBe(false);
+    const cRequireNoCa = new Client({ connectionString: requireNoCa.connectionString, ssl: requireNoCa.ssl });
+    expect(cRequireNoCa.ssl).toEqual({ rejectUnauthorized: false });
+
+    // 3. sslmode=require COM DATABASE_CA_CERT: mantém ca e rejectUnauthorized: true sem pg-connection-string apagar o ca
+    const requireWithCa = pgMod.resolvePostgresConfig(`${poolerBase}?sslmode=require`, {
+      NODE_ENV: "production",
+      DATABASE_CA_CERT: "-----BEGIN CERTIFICATE-----\\nTESTCA\\n-----END CERTIFICATE-----",
+    });
+    expect(requireWithCa.connectionString).toBe(poolerBase);
+    expect(requireWithCa.ssl).toEqual({
+      rejectUnauthorized: true,
+      ca: "-----BEGIN CERTIFICATE-----\nTESTCA\n-----END CERTIFICATE-----",
+    });
+    expect(requireWithCa.tlsVerificationEnabled).toBe(true);
+    expect(requireWithCa.warning).toBeUndefined();
+    const cRequireWithCa = new Client({ connectionString: requireWithCa.connectionString, ssl: requireWithCa.ssl });
+    expect(cRequireWithCa.ssl).toEqual({
+      rejectUnauthorized: true,
+      ca: "-----BEGIN CERTIFICATE-----\nTESTCA\n-----END CERTIFICATE-----",
+    });
+
+    // 4. DATABASE_SSL=true em Supabase Pooler sem sslmode/CA (também com esquema postgres:// e aspas acidentais)
+    const quotedPooler = pgMod.resolvePostgresConfig(
+      `"postgres://postgres.projref:secret@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true"`,
+      { NODE_ENV: "development", DATABASE_SSL: "true" },
+    );
+    expect(quotedPooler.connectionString).toBe("postgres://postgres.projref:secret@aws-1-sa-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true");
+    expect(quotedPooler.ssl).toEqual({ rejectUnauthorized: false });
+    const cQuoted = new Client({ connectionString: quotedPooler.connectionString, ssl: quotedPooler.ssl });
+    expect(cQuoted.host).toBe("aws-1-sa-east-1.pooler.supabase.com");
+    expect(cQuoted.port).toBe(6543);
+    expect(cQuoted.ssl).toEqual({ rejectUnauthorized: false });
+
+    // 5. Modo estrito explícito (verify-full ou DATABASE_SSL_REJECT_UNAUTHORIZED=true) continua estrito mesmo no Pooler
+    const strictPooler = pgMod.resolvePostgresConfig(`${poolerBase}?sslmode=verify-full`, { NODE_ENV: "production" });
+    expect(strictPooler.ssl).toEqual({ rejectUnauthorized: true });
+    expect(strictPooler.tlsVerificationEnabled).toBe(true);
+
+    // 6. Host genérico em produção sem sslmode mantém TLS estrito por padrão
+    const genericProd = pgMod.resolvePostgresConfig("postgresql://user:pass@db.example.test:5432/studyai", { NODE_ENV: "production" });
+    expect(genericProd.ssl).toEqual({ rejectUnauthorized: true });
+    expect(genericProd.tlsVerificationEnabled).toBe(true);
+    expect(genericProd.warning).toBeUndefined();
+
+    // 7. DATABASE_SSL=false ou sslmode=disable desativa TLS mesmo se URL tinha sslmode=no-verify
+    expect(pgMod.resolvePostgresConfig(`${poolerBase}?sslmode=no-verify`, { NODE_ENV: "production", DATABASE_SSL: "false" }).ssl).toBe(false);
+    expect(pgMod.resolvePostgresConfig(`${poolerBase}?sslmode=disable`, { NODE_ENV: "production" }).ssl).toBe(false);
+  });
+
   test("4B: /api/health/live responde 200 sem banco; /api/health falha fechado sem proxy confiável/DB/S3 em produção e expõe emailConfigured", async () => {
     const liveMod = loadModule("src/app/api/health/live/route.ts", {
       "next/server": { NextResponse: FakeNextResponse },
@@ -240,6 +326,61 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
     expect(resOk.status).toBe(200);
     const bodyOk = (await resOk.json()) as { status: string };
     expect(bodyOk.status).toBe("ok");
+  });
+
+  test("4B-2: /api/health detecta publicUrlConfigured via RENDER_EXTERNAL_URL em runtime (inclusive com aspas ou NEXT_PUBLIC_APP_URL localhost) e falha fechado sem HTTPS", async () => {
+    const fakeEnv: Record<string, string | undefined> = {
+      NODE_ENV: "production",
+      TRUST_PROXY_HEADERS: "true",
+      TRUSTED_PROXY_HOPS: "1",
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+      RENDER_EXTERNAL_URL: '"https://studyai-12pf.onrender.com"',
+    };
+
+    const rateLimitMod = loadModule(
+      "src/server/security/RateLimit.ts",
+      { "server-only": {}, "./RateLimitService": { RateLimitService: {} } },
+      { process: { ...process, env: fakeEnv }, console: { ...console, error: () => undefined } },
+    );
+
+    const healthMod = loadModule(
+      "src/app/api/health/route.ts",
+      {
+        "next/server": { NextResponse: FakeNextResponse },
+        "../../../../package.json": { version: "0.4.0" },
+        "@/server/database/Postgres": {
+          postgresHealth: async () => ({ available: true, configured: true, schemaReady: true, mode: "postgres", latencyMs: 4 }),
+        },
+        "@/server/storage/ObjectStorage": {
+          ObjectStorage: { health: async () => ({ available: true, mode: "s3", latencyMs: 6 }) },
+        },
+        "@/server/observability/Telemetry": { Telemetry: { snapshot: () => ({}) } },
+        "@/server/security/RateLimit": rateLimitMod,
+        "@/server/auth/EmailService": { EmailService: { configured: () => true } },
+      },
+      { process: { ...process, env: fakeEnv } },
+    ) as { GET: (req: Request) => Promise<Response> };
+
+    // RENDER_EXTERNAL_URL válida em HTTPS vence NEXT_PUBLIC_APP_URL localhost
+    const resRender = await healthMod.GET(new Request("https://studyai-12pf.onrender.com/api/health"));
+    expect(resRender.status).toBe(200);
+    const bodyRender = (await resRender.json()) as {
+      status: string;
+      checks: { application: { publicUrlConfigured: boolean } };
+    };
+    expect(bodyRender.status).toBe("ok");
+    expect(bodyRender.checks.application.publicUrlConfigured).toBe(true);
+
+    // Sem nenhuma URL HTTPS válida em produção -> falha fechado (503, publicUrlConfigured: false)
+    delete fakeEnv.RENDER_EXTERNAL_URL;
+    const resNoHttps = await healthMod.GET(new Request("https://studyai-12pf.onrender.com/api/health"));
+    expect(resNoHttps.status).toBe(503);
+    const bodyNoHttps = (await resNoHttps.json()) as {
+      status: string;
+      checks: { application: { publicUrlConfigured: boolean } };
+    };
+    expect(bodyNoHttps.status).toBe("degraded");
+    expect(bodyNoHttps.checks.application.publicUrlConfigured).toBe(false);
   });
 
   test("4C: EmailService exige STARTTLS em produção, aceita alias SMTP_PASS e /auth/verify/resend aplica CSRF, rate-limit e não vaza token em produção", async () => {

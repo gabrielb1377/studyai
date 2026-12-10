@@ -13,7 +13,12 @@ function httpModule(env: Record<string, string | undefined>) {
     "@/server/security/Crypto": { constantTimeEqual: (a: string, b: string) => a === b },
   };
   vm.runInNewContext(code, { module: compiled, exports: compiled.exports, require: (id: string) => deps[id], Request, Response, TextEncoder, Buffer, URL, process: { env } });
-  return compiled.exports as { requireCsrf(request: Request): void; requireSameOrigin(request: Request): void; publicOrigin(request: Request): string };
+  return compiled.exports as {
+    requireCsrf(request: Request): void;
+    requireSameOrigin(request: Request): void;
+    publicOrigin(request: Request): string;
+    configuredAppUrl(env?: Readonly<Record<string, string | undefined>>): string | null;
+  };
 }
 
 test("cadastro e BYOK aceitam origem HTTPS configurada atrás de proxy e rejeitam origem externa", () => {
@@ -61,6 +66,16 @@ test("Render proxy: aceita RENDER_EXTERNAL_URL em runtime e X-Forwarded-Proto HT
   // Sem proxy confiável e sem env URL, headers x-forwarded-* não são confiados
   const untrusted = httpModule({ NODE_ENV: "production" });
   expect(() => untrusted.requireSameOrigin(renderReq("/auth/register"))).toThrow();
+
+  // Em produção, RENDER_EXTERNAL_URL (mesmo com aspas) prevalece sobre NEXT_PUBLIC_APP_URL localhost
+  const mixedEnv = httpModule({
+    NODE_ENV: "production",
+    NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+    RENDER_EXTERNAL_URL: '"https://studyai-12pf.onrender.com/"',
+  });
+  expect(mixedEnv.configuredAppUrl()).toBe("https://studyai-12pf.onrender.com");
+  expect(mixedEnv.publicOrigin(renderReq("/auth/register"))).toBe("https://studyai-12pf.onrender.com");
+  expect(() => mixedEnv.requireSameOrigin(renderReq("/auth/register"))).not.toThrow();
 });
 
 test("leitura de NEXT_PUBLIC_APP_URL em http.ts é dinâmica (não congelada em build time)", () => {

@@ -16,14 +16,21 @@ export async function GET(request: Request) {
   const includeRuntime = process.env.NODE_ENV !== "production" || Boolean(process.env.HEALTH_SECRET && request.headers.get("x-health-secret") === process.env.HEALTH_SECRET);
   const production = process.env.NODE_ENV === "production";
   const env = process.env as Record<string, string | undefined>;
-  const configuredUrl = env["APP_URL"]?.trim() || env["NEXT_PUBLIC_APP_URL"]?.trim() || env["RENDER_EXTERNAL_URL"]?.trim();
+  const unwrap = (raw: string | undefined) => {
+    const t = raw?.trim();
+    if (!t) return undefined;
+    return t.length >= 2 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) ? t.slice(1, -1).trim() || undefined : t;
+  };
+  const candidates = [unwrap(env["APP_URL"]), unwrap(env["RENDER_EXTERNAL_URL"]), unwrap(env["NEXT_PUBLIC_APP_URL"])].filter((v): v is string => Boolean(v));
   let publicUrlReady = !production;
-  if (configuredUrl) {
-    try {
-      publicUrlReady = new URL(configuredUrl).protocol === "https:";
-    } catch {
-      publicUrlReady = false;
-    }
+  if (candidates.length > 0) {
+    publicUrlReady = candidates.some((candidate) => {
+      try {
+        return new URL(candidate).protocol === "https:";
+      } catch {
+        return false;
+      }
+    });
   }
   const clientAddress = clientAddressSource();
   const clientAddressReady = !production || clientAddress !== "none";
