@@ -25,8 +25,9 @@ async function request<T>(url: string, init?: SessionRequestInit) {
   if(url==="/sync"&&typeof body==="string"&&body.length>50_000&&"CompressionStream" in window){const stream=new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"));body=await new Response(stream).blob();extraHeaders["content-encoding"]="gzip";}
   operation?.assertCurrent();
   let response: Response;
+  const csrfToken = init?.method && init.method !== "GET" ? csrf() : "";
   try {
-    response = await fetch(url, { ...requestInit, signal: operation?.signal ?? init?.signal, body, headers: { ...(init?.body ? { "content-type": "application/json" } : {}), ...extraHeaders, ...(init?.headers ?? {}), ...(operation ? { "x-studyai-session-user": operation.userId } : {}), ...(init?.method && init.method !== "GET" ? { "x-csrf-token": csrf() } : {}) } });
+    response = await fetch(url, { ...requestInit, credentials: "same-origin", signal: operation?.signal ?? init?.signal, body, headers: { ...(init?.body ? { "content-type": "application/json" } : {}), ...extraHeaders, ...(init?.headers ?? {}), ...(operation ? { "x-studyai-session-user": operation.userId } : {}), ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) } });
   } catch (error) {
     ConnectivityService.reportNetworkFailure(error);
     throw error;

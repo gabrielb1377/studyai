@@ -15,7 +15,8 @@ export async function GET(request: Request) {
   ]);
   const includeRuntime = process.env.NODE_ENV !== "production" || Boolean(process.env.HEALTH_SECRET && request.headers.get("x-health-secret") === process.env.HEALTH_SECRET);
   const production = process.env.NODE_ENV === "production";
-  const configuredUrl = process.env.APP_URL?.trim();
+  const env = process.env as Record<string, string | undefined>;
+  const configuredUrl = env["APP_URL"]?.trim() || env["NEXT_PUBLIC_APP_URL"]?.trim() || env["RENDER_EXTERNAL_URL"]?.trim();
   let publicUrlReady = !production;
   if (configuredUrl) {
     try {

@@ -80,13 +80,33 @@ export async function requireActiveSession(request: Request, claims?: AccessClai
   }
 }
 
+function configuredAppUrl(): string | undefined {
+  // Leitura dinâmica evita que o bundler do Next.js congele NEXT_PUBLIC_APP_URL em tempo de build.
+  const env = process.env as Record<string, string | undefined>;
+  return env["APP_URL"]?.trim() || env["NEXT_PUBLIC_APP_URL"]?.trim() || env["RENDER_EXTERNAL_URL"]?.trim() || undefined;
+}
+
+function trustedForwardedOrigin(request: Request): string | undefined {
+  const env = process.env as Record<string, string | undefined>;
+  const trusted = env["TRUST_PROXY_HEADERS"] === "true" || Boolean(env["VERCEL"]) || env["RENDER"] === "true";
+  if (!trusted) return undefined;
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  const host = (request.headers.get("x-forwarded-host") || request.headers.get("host"))?.split(",")[0]?.trim();
+  if (!proto || !host || (proto !== "https" && proto !== "http")) return undefined;
+  try {
+    return new URL(`${proto}://${host}`).origin;
+  } catch {
+    return undefined;
+  }
+}
+
 export function requireSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return;
-  const configured = process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const configured = configuredAppUrl();
   let expected: string;
   try {
-    expected = configured ? new URL(configured).origin : new URL(request.url).origin;
+    expected = configured ? new URL(configured).origin : (trustedForwardedOrigin(request) ?? new URL(request.url).origin);
     const actual = new URL(origin);
     if (origin !== actual.origin || actual.origin !== expected ||
         (process.env.NODE_ENV === "production" && actual.protocol !== "https:")) throw new Error("origin mismatch");
@@ -170,7 +190,7 @@ export async function jsonBody<T>(request: Request, maxBytes?: number) {
 }
 
 export function publicOrigin(request: Request) {
-  const configured = process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const configured = configuredAppUrl();
   if (configured) {
     const url = new URL(configured);
     if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
