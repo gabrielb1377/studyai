@@ -271,6 +271,7 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
     const fakeEnv: Record<string, string | undefined> = {
       NODE_ENV: "production",
       APP_URL: "https://studyai.example.com",
+      AUTH_SECRET: "lote4-test-auth-secret-with-at-least-32-chars",
       TRUST_PROXY_HEADERS: undefined,
     };
 
@@ -331,6 +332,7 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
   test("4B-2: /api/health detecta publicUrlConfigured via RENDER_EXTERNAL_URL em runtime (inclusive com aspas ou NEXT_PUBLIC_APP_URL localhost) e falha fechado sem HTTPS", async () => {
     const fakeEnv: Record<string, string | undefined> = {
       NODE_ENV: "production",
+      AUTH_SECRET: "lote4-test-auth-secret-with-at-least-32-chars",
       TRUST_PROXY_HEADERS: "true",
       TRUSTED_PROXY_HOPS: "1",
       NEXT_PUBLIC_APP_URL: "http://localhost:3000",
@@ -366,10 +368,23 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
     expect(resRender.status).toBe(200);
     const bodyRender = (await resRender.json()) as {
       status: string;
-      checks: { application: { publicUrlConfigured: boolean } };
+      checks: { application: { publicUrlConfigured: boolean; authSecretConfigured: boolean } };
     };
     expect(bodyRender.status).toBe("ok");
     expect(bodyRender.checks.application.publicUrlConfigured).toBe(true);
+    expect(bodyRender.checks.application.authSecretConfigured).toBe(true);
+
+    // Sem AUTH_SECRET válido (>= 32 chars) em produção -> falha fechado (503, authSecretConfigured: false)
+    fakeEnv.AUTH_SECRET = "curto";
+    const resShortSecret = await healthMod.GET(new Request("https://studyai-12pf.onrender.com/api/health"));
+    expect(resShortSecret.status).toBe(503);
+    const bodyShortSecret = (await resShortSecret.json()) as {
+      status: string;
+      checks: { application: { authSecretConfigured: boolean } };
+    };
+    expect(bodyShortSecret.status).toBe("degraded");
+    expect(bodyShortSecret.checks.application.authSecretConfigured).toBe(false);
+    fakeEnv.AUTH_SECRET = "lote4-test-auth-secret-with-at-least-32-chars";
 
     // Sem nenhuma URL HTTPS válida em produção -> falha fechado (503, publicUrlConfigured: false)
     delete fakeEnv.RENDER_EXTERNAL_URL;
@@ -381,6 +396,116 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
     };
     expect(bodyNoHttps.status).toBe("degraded");
     expect(bodyNoHttps.checks.application.publicUrlConfigured).toBe(false);
+  });
+
+  test("4C-2: POST /auth/register mantém cadastro e cookies se SMTP falhar em produção, e AuthService bloqueia AUTH_SECRET curto antes de gravar no banco", async () => {
+    let cookiesSet = false;
+    const registerRoute = loadModule(
+      "src/app/auth/register/route.ts",
+      {
+        "next/server": { NextResponse: FakeNextResponse },
+        "@/server/auth/AuthService": {
+          AuthService: {
+            register: async () => ({
+              accessToken: "acc",
+              refreshToken: "ref",
+              csrfToken: "csrf",
+              expiresIn: 900,
+              sessionId: "sess-1",
+              verificationToken: "tok-secret-never-leak",
+            }),
+          },
+        },
+        "@/server/auth/http": {
+          requireSameOrigin: () => undefined,
+          jsonBody: async (req: Request) => req.json(),
+          publicOrigin: () => "https://studyai-12pf.onrender.com",
+          setAuthCookies: () => {
+            cookiesSet = true;
+          },
+          apiError: (error: unknown) =>
+            FakeNextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 }),
+        },
+        "@/server/security/RateLimit": {
+          rateLimitStrict: async () => ({ allowed: true, remaining: 4, resetAt: Date.now() + 60_000 }),
+          requestAddress: () => "127.0.0.1",
+        },
+        "@/server/security/RateLimitHttp": { rateLimitRejection: () => FakeNextResponse.json({ error: "RATE" }, { status: 429 }) },
+        "@/server/auth/EmailService": {
+          EmailService: {
+            configured: () => true,
+            sendVerification: async () => {
+              throw Object.assign(new Error("SMTP connection timed out"), { code: "ETIMEDOUT" });
+            },
+          },
+        },
+      },
+      {
+        process: { ...process, env: { NODE_ENV: "production", DATABASE_URL: "postgresql://u:p@host/db" } },
+        console: { ...console, error: () => undefined },
+      },
+    ) as { POST: (req: Request) => Promise<Response> };
+
+    const res = await registerRoute.POST(
+      new Request("https://studyai-12pf.onrender.com/auth/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Aluna Render",
+          email: "aluna@example.test",
+          password: "SenhaForte123!",
+          deviceId: "dev-1",
+          deviceName: "Chromium",
+        }),
+      }),
+    );
+    expect(res.status).toBe(201);
+    expect(cookiesSet).toBe(true);
+    const body = (await res.json()) as { ok: boolean; emailSent: boolean; emailWarning?: string; verificationToken?: string };
+    expect(body.ok).toBe(true);
+    expect(body.emailSent).toBe(false);
+    expect(body.emailWarning).toContain("não foi possível enviar o e-mail de verificação");
+    expect(body.verificationToken).toBeUndefined();
+
+    // AuthService.register deve falhar ANTES de criar usuário no banco se AUTH_SECRET for curto em produção
+    let createUserCalled = false;
+    const cryptoMod = loadModule(
+      "src/server/security/Crypto.ts",
+      { "server-only": {}, "./crypto-core": loadModule("src/server/security/crypto-core.ts", {}) },
+      { process: { ...process, env: { NODE_ENV: "production", AUTH_SECRET: "curto" } } },
+    );
+    const authServiceMod = loadModule(
+      "src/server/auth/AuthService.ts",
+      {
+        "server-only": {},
+        "@/server/cloud/CloudDatabase": {
+          CloudDatabase: {
+            createUser: async () => {
+              createUserCalled = true;
+              throw new Error("should not be called");
+            },
+          },
+        },
+        "@/server/database/Postgres": { hasPostgres: () => false, query: async () => ({ rows: [] }) },
+        "@/server/security/Crypto": cryptoMod,
+      },
+      { process: { ...process, env: { NODE_ENV: "production", AUTH_SECRET: "curto" } } },
+    ) as { AuthService: { register: (input: Record<string, string>) => Promise<unknown> } };
+
+    let caughtMessage = "";
+    try {
+      await authServiceMod.AuthService.register({
+        name: "Aluna Render",
+        email: "aluna@example.test",
+        password: "SenhaForte123!",
+        deviceId: "dev-1",
+        deviceName: "Chromium",
+      });
+    } catch (err) {
+      caughtMessage = err instanceof Error ? err.message : String(err);
+    }
+    expect(caughtMessage).toContain("AUTH_SECRET deve possuir ao menos 32 caracteres em produção.");
+    expect(createUserCalled).toBe(false);
   });
 
   test("4C: EmailService exige STARTTLS em produção, aceita alias SMTP_PASS e /auth/verify/resend aplica CSRF, rate-limit e não vaza token em produção", async () => {

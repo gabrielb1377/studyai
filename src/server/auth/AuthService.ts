@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { CloudDatabase } from "@/server/cloud/CloudDatabase";
 import { hasPostgres, query } from "@/server/database/Postgres";
-import { hashPassword, hashToken, randomToken, signJwt, verifyJwt, verifyPassword } from "@/server/security/Crypto";
+import { assertAuthSecretConfigured, hashPassword, hashToken, randomToken, signJwt, verifyJwt, verifyPassword } from "@/server/security/Crypto";
 
 const ACCESS_SECONDS = 15 * 60;
 const REFRESH_SECONDS = 30 * 24 * 60 * 60;
@@ -20,6 +20,7 @@ function expiredSessionResponse() {
 
 export const AuthService = {
   async register(input: { name: string; email: string; password: string; deviceId: string; deviceName: string }) {
+    assertAuthSecretConfigured();
     if (input.name.trim().length < 2) throw new Error("Informe seu nome.");
     if (!/^\S+@\S+\.\S+$/.test(input.email)) throw new Error("Informe um email válido.");
     if (!validPassword(input.password)) throw new Error("A senha deve ter ao menos 10 caracteres, uma letra e um número.");
@@ -30,12 +31,14 @@ export const AuthService = {
   },
 
   async login(input: { email: string; password: string; rememberDevice?: boolean; deviceId: string; deviceName: string }) {
+    assertAuthSecretConfigured();
     const user = await CloudDatabase.userByEmail(normalizeEmail(input.email));
     if (!user || !(await verifyPassword(input.password, user.passwordHash))) throw new Error("Email ou senha incorretos.");
     return { ...(await this.createSession(user.id, user.email, input.deviceId, input.deviceName)), rememberDevice: input.rememberDevice !== false };
   },
 
   async createSession(userId: string, email: string, deviceId: string, deviceName: string, familyId?: string) {
+    assertAuthSecretConfigured();
     const sessionId = randomUUID();
     const refreshToken = randomToken(48);
     const csrfToken = randomToken(24);

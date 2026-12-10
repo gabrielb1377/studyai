@@ -1,4 +1,19 @@
-## Estado atual — Correção Supabase Pooler TLS (`pg@8`) e `publicUrlConfigured` no Render (`v1.3-development`, 10/12/2026)
+## Estado atual — Correção de Cadastro/Login Silencioso em Produção (Render) (`v1.3-development`, 10/12/2026)
+
+- **Diagnóstico real via Playwright em `https://studyai-12pf.onrender.com/conta` (pós-`62bb179`)**:
+  - `/api/health` já confirmava `database: { available: true, configured: true, schemaReady: true }` no Supabase Pooler.
+  - Porém, tanto `POST /auth/register` quanto `POST /auth/login` retornavam **`400` sem `Set-Cookie`**: `{"error":"AUTH_SECRET deve possuir ao menos 32 caracteres em produção."}`.
+  - Além disso, o erro sumia silenciosamente na UI porque `AuthProvider.runTransition()` ligava `isLoading = true` **antes** da requisição HTTP, fazendo `AppEntryGate` desmontar `<AccountPage />` (`Preparando seu espaço de estudos…`) e descartar o estado `error`/`mode`/inputs antes do `catch`, remontando a tela limpa em **Entrar**.
+  - No servidor, `AuthService.register()` gravava usuário, token e sessão no PostgreSQL **antes** de `signJwt()` validar `AUTH_SECRET`, e `POST /auth/register` abortava o cadastro (sem gravar `Set-Cookie`) se `EmailService.sendVerification()` falhasse por SMTP.
+- **Correções cirúrgicas aplicadas (R$ 0/mês)**:
+  - `src/features/account/AuthProvider.tsx`, `AuthClient.ts` & `AccountPage.tsx`: `login()` e `register()` agora executam o POST e validam `AuthClient.restoreSession()` **antes** de `runTransition()` (sem desmontar o formulário em caso de erro nem perder dados digitados); se os cookies de sessão não forem confirmados, lança erro explícito; formulário em `/conta` agora usa `<form onSubmit>`, exibe erros em `<p role="alert">` destacado e exibe `emailWarning` quando o e-mail de verificação não puder ser enviado no momento.
+  - `src/server/security/Crypto.ts`, `src/server/auth/AuthService.ts` & `src/server/auth/http.ts`: exportadas `isAuthSecretConfigured()` e `assertAuthSecretConfigured()` (com `.trim()`), chamadas no início de `register()`, `login()` e `createSession()` antes de qualquer escrita no banco; `apiError()` retorna `503` com mensagem clara quando `AUTH_SECRET` está ausente/curto em produção.
+  - `src/app/auth/register/route.ts` & `src/app/api/health/route.ts`: falha de SMTP em `sendVerification()` não trava o cadastro nem impede `setAuthCookies` (retorna `201` com `emailSent: false` e `emailWarning`, sem vazar `verificationToken` em produção); `/api/health` agora expõe `checks.application.authSecretConfigured` e exige `AUTH_SECRET >= 32` chars para `status: "ok"` em produção.
+- **Validação local pós-edição (`--retries=0`)**: `tests/lote4-infrastructure-readiness.spec.ts` (**7/7** contratos aprovados; `3` PG locais pulados sem fixture), `tests/csrf-proxy.spec.ts` (**5/5** aprovados, incluindo erro visível em `/conta` sem reset + cadastro/cookies/logout/login reais), `git diff --check`, `npm run typecheck` (`0` erros), `npm run lint` (`0` erros, `42` avisos preexistentes) e `npm run build` (`77/77` páginas) aprovados.
+- **Pendência operacional no painel do Render (fora do código)**: definir `AUTH_SECRET` com **ao menos 32 caracteres aleatórios** nas variáveis de ambiente do serviço no Render e aguardar o redeploy deste commit.
+- **Preservados**: `main` (`7e3d89b`), `v1.1-development` (`1d0d698`), `exp/s3-direct-upload` (`7b7be19`), `feature/sprint29-1-tutor` (`c826759`), PostgreSQL da demo (`54633`) e arquivos locais não autorizados (`.gitignore`, `AGENTS.md`, `package.json`, `prisma.config.ts`, `.mcp.json`, `CLAUDE.md`, `opencode.json`).
+
+## Histórico — Correção Supabase Pooler TLS (`pg@8`) e `publicUrlConfigured` no Render (`62bb179`, 10/12/2026)
 
 - **Diagnóstico real (`https://studyai-12pf.onrender.com/api/health` + reprodução local Node/read-only com `pg@8.23.0` / `pg-connection-string@2.14.0`, pós-`54c4e96`)**:
   - No deploy beta do Render (pós-`54c4e96`), `/api/health` já retornava `publicUrlConfigured: true`, `clientAddressConfigured: true` e `emailConfigured: true`, mas mantinha `database: { available: false, configured: true, schemaReady: false, mode: "postgres", latencyMs: 1613 }`.

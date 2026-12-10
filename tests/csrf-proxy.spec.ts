@@ -129,3 +129,54 @@ test("BYOK em /configuracoes orienta login sem erro bruto CSRF_INVALID e envia x
   expect(postAttempts).toBe(1);
   expect(capturedCsrf).toBe("csrf-render-test-123");
 });
+
+test("/conta exibe erro de cadastro/login sem resetar silenciosamente e conclui cadastro + logout + login com sessão", async ({ page }) => {
+  await page.goto("/conta");
+  await page.getByRole("button", { name: "Criar conta" }).click();
+
+  // 1. Erro do servidor em POST /auth/register deve aparecer claramente em role="alert" mantendo modo Criar conta e campos preenchidos
+  await page.route("**/auth/register", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "AUTH_SECRET deve possuir ao menos 32 caracteres em produção." }),
+    });
+  });
+
+  const email = `conta-regressao-${Date.now()}@example.com`;
+  await page.getByLabel("Nome").fill("Estudante Regressão");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Senha").fill("SenhaForte123!");
+  await page.getByRole("button", { name: "Cadastrar" }).click();
+
+  await expect(page.locator('p[role="alert"]')).toContainText("AUTH_SECRET deve possuir ao menos 32 caracteres em produção.");
+  await expect(page.getByRole("button", { name: "Cadastrar" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue(email);
+
+  // 2. Sem interceptação de erro: cadastro real cria sessão com cookies e autentica a página
+  await page.unroute("**/auth/register");
+  const regResponsePromise = page.waitForResponse((res) => res.url().endsWith("/auth/register") && res.request().method() === "POST");
+  await page.getByRole("button", { name: "Cadastrar" }).click();
+  const regResponse = await regResponsePromise;
+  expect(regResponse.status()).toBe(201);
+  await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible({ timeout: 15_000 });
+
+  const cookiesAfterReg = await page.context().cookies();
+  expect(cookiesAfterReg.some((c) => c.name === "studyai_access" && c.httpOnly)).toBe(true);
+  expect(cookiesAfterReg.some((c) => c.name === "studyai_session" && c.value === "1")).toBe(true);
+
+  // 3. Logout + login real com as mesmas credenciais
+  const logoutResponsePromise = page.waitForResponse((res) => res.url().endsWith("/auth/logout") && res.request().method() === "POST", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  const logoutResponse = await logoutResponsePromise;
+  expect(logoutResponse.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Conta StudyAI" })).toBeVisible({ timeout: 15_000 });
+
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Senha").fill("SenhaForte123!");
+  const loginResponsePromise = page.waitForResponse((res) => res.url().endsWith("/auth/login") && res.request().method() === "POST");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  const loginResponse = await loginResponsePromise;
+  expect(loginResponse.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible({ timeout: 15_000 });
+});

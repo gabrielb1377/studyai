@@ -10,7 +10,7 @@ import { SessionLocalData } from "./SessionLocalData";
 
 const SESSION_CHANGE_KEY = "studyai:session-change";
 
-type AuthContextValue = { session: AccountSession | null; isLoading: boolean; refresh: () => Promise<void>; login: (email: string, password: string, rememberDevice?: boolean) => Promise<void>; register: (name: string, email: string, password: string) => Promise<{ verificationToken?: string }>; logout: () => Promise<void> };
+type AuthContextValue = { session: AccountSession | null; isLoading: boolean; refresh: () => Promise<void>; login: (email: string, password: string, rememberDevice?: boolean) => Promise<void>; register: (name: string, email: string, password: string) => Promise<{ verificationToken?: string; emailSent?: boolean; emailWarning?: string }>; logout: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -67,14 +67,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     session,
     isLoading,
     refresh,
-    login: (email, password, rememberDevice) => runTransition(async () => {
+    login: async (email, password, rememberDevice) => {
       await AuthClient.login(email, password, rememberDevice);
-      return { session: await AuthClient.restoreSession(), value: undefined };
-    }),
-    register: (name, email, password) => runTransition(async () => {
+      const nextSession = await AuthClient.restoreSession();
+      if (!nextSession) {
+        throw new Error("Login aceito, mas a sessão não pôde ser confirmada. Verifique se cookies estão habilitados neste navegador.");
+      }
+      await runTransition(async () => ({ session: nextSession, value: undefined }));
+    },
+    register: async (name, email, password) => {
       const result = await AuthClient.register(name, email, password);
-      return { session: await AuthClient.restoreSession(), value: result };
-    }),
+      const nextSession = await AuthClient.restoreSession();
+      if (!nextSession) {
+        throw new Error("Conta criada, mas a sessão não pôde ser confirmada. Tente entrar com seu e-mail e senha.");
+      }
+      await runTransition(async () => ({ session: nextSession, value: undefined }));
+      return result;
+    },
     logout: () => runTransition(async () => {
       await AuthClient.logout();
       SessionLocalData.clearOwner();

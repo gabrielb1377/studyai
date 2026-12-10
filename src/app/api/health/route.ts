@@ -34,8 +34,10 @@ export async function GET(request: Request) {
   }
   const clientAddress = clientAddressSource();
   const clientAddressReady = !production || clientAddress !== "none";
+  const authSecretConfigured = Boolean(env["AUTH_SECRET"]?.trim() && env["AUTH_SECRET"].trim().length >= 32);
+  const authSecretReady = !production || authSecretConfigured;
   const ready = production
-    ? publicUrlReady && clientAddressReady && database.available && database.schemaReady && storage.available
+    ? publicUrlReady && clientAddressReady && authSecretReady && database.available && database.schemaReady && storage.available
     : true;
   const publicDatabase = {
     available: database.available,
@@ -60,6 +62,7 @@ export async function GET(request: Request) {
       application: {
         publicUrlConfigured: publicUrlReady,
         clientAddressConfigured: clientAddressReady,
+        authSecretConfigured,
         emailConfigured: EmailService.configured(),
       },
       database: includeRuntime ? database : publicDatabase,

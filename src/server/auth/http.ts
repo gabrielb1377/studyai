@@ -268,6 +268,9 @@ export function apiError(error: unknown) {
   if (unavailable.has(code) || /não (?:foi )?configurad[oa] para produção|temporarily unavailable/i.test(message)) {
     return NextResponse.json({ error: "Serviço temporariamente indisponível. Tente novamente em instantes." }, { status: 503 });
   }
+  if (/AUTH_SECRET deve possuir ao menos 32 caracteres/i.test(message)) {
+    return NextResponse.json({ error: message }, { status: 503 });
+  }
   const status = message === "EMAIL_EXISTS" ? 409 : 400;
   return NextResponse.json({ error: message === "EMAIL_EXISTS" ? "Este email já está cadastrado." : message }, { status });
 }

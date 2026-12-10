@@ -67,10 +67,38 @@ export function AccountPage() {
     }
   }, [loadCloud]);
 
-  const submit = async () => { setWorking(true); setError(""); setMessage(""); try { if(mode==="login") await auth.login(email,password); else if(mode==="register"){const result=await auth.register(name,email,password);setMessage(result.verificationToken?`Conta criada. Token de verificação local: ${result.verificationToken}`:"Conta criada. Verifique seu email.");} else if(mode==="recover"){const result=await AuthClient.recover(email);setMessage(result.recoveryToken?`${result.message} Token local: ${result.recoveryToken}`:result.message);} else {await AuthClient.reset(resetToken,password);setMessage("Senha alterada. Entre com a nova senha.");setMode("login");window.history.replaceState({},"","/conta");} } catch(cause){setError(cause instanceof Error?cause.message:"Operação não concluída.");} finally{setWorking(false);} };
+  const submit = async () => {
+    setWorking(true);
+    setError("");
+    setMessage("");
+    try {
+      if (mode === "login") {
+        await auth.login(email, password);
+      } else if (mode === "register") {
+        const result = await auth.register(name, email, password);
+        setMessage(
+          result.verificationToken
+            ? `Conta criada. Token de verificação local: ${result.verificationToken}`
+            : (result.emailWarning || "Conta criada. Verifique seu email."),
+        );
+      } else if (mode === "recover") {
+        const result = await AuthClient.recover(email);
+        setMessage(result.recoveryToken ? `${result.message} Token local: ${result.recoveryToken}` : result.message);
+      } else {
+        await AuthClient.reset(resetToken, password);
+        setMessage("Senha alterada. Entre com a nova senha.");
+        setMode("login");
+        window.history.replaceState({}, "", "/conta");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Operação não concluída.");
+    } finally {
+      setWorking(false);
+    }
+  };
 
   if (auth.isLoading) return <p className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Carregando sua conta…</p>;
-  if (!auth.session) return <div className="mx-auto max-w-md space-y-5"><div><h1 className="text-2xl font-semibold tracking-tight">Conta StudyAI</h1><p className="mt-1 text-sm text-muted-foreground">Sincronize seu workspace entre seus dispositivos.</p></div><Card><CardHeader><CardTitle>{mode==="login"?"Entrar":mode==="register"?"Criar conta":mode==="reset"?"Definir nova senha":"Recuperar senha"}</CardTitle><CardDescription>Seus dados locais continuam disponíveis mesmo sem entrar.</CardDescription></CardHeader><CardContent className="space-y-3">{mode==="register"&&<Input aria-label="Nome" value={name} onChange={(event)=>setName(event.target.value)} placeholder="Seu nome"/>}{mode!=="reset"&&<Input aria-label="Email" type="email" value={email} onChange={(event)=>setEmail(event.target.value)} placeholder="voce@email.com"/>}{mode!=="recover"&&<Input aria-label={mode==="reset"?"Nova senha":"Senha"} type="password" value={password} onChange={(event)=>setPassword(event.target.value)} placeholder="Ao menos 10 caracteres"/>}{error&&<p role="alert" className="text-sm text-destructive">{error}</p>}{message&&<p role="status" className="text-sm text-emerald-600">{message}</p>}<Button className="w-full" onClick={()=>void submit()} disabled={working||(mode!=="reset"&&!email)||(mode!=="recover"&&!password)}>{working?"Aguarde…":mode==="login"?"Entrar":mode==="register"?"Cadastrar":mode==="reset"?"Alterar senha":"Enviar instruções"}</Button><div className="flex flex-wrap justify-center gap-2"><Button variant="link" size="sm" onClick={()=>setMode(mode==="login"?"register":"login")}>{mode==="login"?"Criar conta":"Já tenho conta"}</Button><Button variant="link" size="sm" onClick={()=>setMode("recover")}>Esqueci a senha</Button></div></CardContent></Card></div>;
+  if (!auth.session) return <div className="mx-auto max-w-md space-y-5"><div><h1 className="text-2xl font-semibold tracking-tight">Conta StudyAI</h1><p className="mt-1 text-sm text-muted-foreground">Sincronize seu workspace entre seus dispositivos.</p></div><Card><CardHeader><CardTitle>{mode==="login"?"Entrar":mode==="register"?"Criar conta":mode==="reset"?"Definir nova senha":"Recuperar senha"}</CardTitle><CardDescription>Seus dados locais continuam disponíveis mesmo sem entrar.</CardDescription></CardHeader><CardContent><form className="space-y-3" onSubmit={(event)=>{event.preventDefault();void submit();}}>{mode==="register"&&<Input aria-label="Nome" value={name} onChange={(event)=>setName(event.target.value)} placeholder="Seu nome"/>}{mode!=="reset"&&<Input aria-label="Email" type="email" value={email} onChange={(event)=>setEmail(event.target.value)} placeholder="voce@email.com"/>}{mode!=="recover"&&<Input aria-label={mode==="reset"?"Nova senha":"Senha"} type="password" value={password} onChange={(event)=>setPassword(event.target.value)} placeholder="Ao menos 10 caracteres"/>}{error&&<p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}{message&&<p role="status" className="text-sm text-emerald-600">{message}</p>}<Button type="submit" className="w-full" disabled={working||(mode!=="reset"&&!email)||(mode!=="recover"&&!password)}>{working?"Aguarde…":mode==="login"?"Entrar":mode==="register"?"Cadastrar":mode==="reset"?"Alterar senha":"Enviar instruções"}</Button><div className="flex flex-wrap justify-center gap-2"><Button type="button" variant="link" size="sm" onClick={()=>{setError("");setMessage("");setMode(mode==="login"?"register":"login");}}>{mode==="login"?"Criar conta":"Já tenho conta"}</Button><Button type="button" variant="link" size="sm" onClick={()=>{setError("");setMessage("");setMode("recover");}}>Esqueci a senha</Button></div></form></CardContent></Card></div>;
 
   const profile=auth.session.user.profile;
   const actionsDisabled = cloudBusy || sync.status === "syncing";
