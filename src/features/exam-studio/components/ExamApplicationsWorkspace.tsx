@@ -834,12 +834,6 @@ export function ExamApplicationsWorkspace({ ownerId }: { ownerId: string }) {
                   Crie uma aplicação a partir de uma prova publicada para emitir convites privados e gerenciar participantes.
                 </p>
               </div>
-              <div>
-                <Button type="button" size="sm" onClick={() => setCreatingOpen(true)}>
-                  <Plus className="mr-1.5 size-4" aria-hidden="true" />
-                  Nova aplicação
-                </Button>
-              </div>
             </section>
           ) : (
             <section aria-label="Lista de aplicações do organizador" className="overflow-hidden rounded-xl border bg-card">

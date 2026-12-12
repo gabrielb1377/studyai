@@ -13,6 +13,7 @@ export type PageInspection = {
   letters: number;
   hasImages: boolean;
   imageAreaRatio: number;
+  moneyRows?: import("../exam-studio/import/pdfChoiceLayout").MoneyRow[];
   rotation: number;
   width: number;
   height: number;
@@ -91,7 +92,7 @@ async function getDocument(file: File) {
 
 export async function inspectPdf(
   file: File,
-  options: { shouldContinue?: () => boolean } = {},
+  options: { shouldContinue?: () => boolean; examLayout?: boolean } = {},
 ): Promise<PdfInspection> {
   const documentProxy = await getDocument(file);
   const pages: PageInspection[] = [];
@@ -109,6 +110,13 @@ export async function inspectPdf(
         text += item.str;
         text += item.hasEOL ? "\n" : " ";
       }
+      let moneyRows: PageInspection["moneyRows"];
+      if (options.examLayout) {
+        const { restoreDetachedChoiceLabels, pdfMoneyRows } = await import("@/features/exam-studio/import/pdfChoiceLayout");
+        const items = content.items.filter((item) => "str" in item);
+        text = restoreDetachedChoiceLabels(items);
+        moneyRows = pdfMoneyRows(items);
+      }
       const coverage = await imageCoverage(page);
       const viewport = page.getViewport({ scale: 1 });
       pages.push({
@@ -117,6 +125,7 @@ export async function inspectPdf(
         letters: (text.match(/\p{L}/gu) ?? []).length,
         hasImages: coverage.hasImages,
         imageAreaRatio: coverage.ratio,
+        moneyRows,
         rotation: page.rotate,
         width: Math.round(viewport.width),
         height: Math.round(viewport.height),

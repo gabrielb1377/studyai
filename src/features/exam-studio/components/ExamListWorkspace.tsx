@@ -209,10 +209,6 @@ export function ExamListWorkspace({ ownerId }: { ownerId: string }) {
         >
           {!archived && (
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus className="mr-1.5 size-4" aria-hidden="true" />
-                Nova prova
-              </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href="/provas/studio/questoes">Abrir Banco de Questões</Link>
               </Button>

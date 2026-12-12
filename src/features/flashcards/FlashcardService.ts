@@ -68,9 +68,10 @@ export const FlashcardService = {
   },
 
   async requestGeneration({ studyId, title, subject }: { studyId: string; title: string; subject: string }) {
-    const chunks = (await RetrievalPipeline.forStudy(studyId)).chunks;
+    const context = await RetrievalPipeline.forStudy(studyId);
+    const chunks = context.chunks;
     if (chunks.length === 0) {
-      throw new Error("Este estudo ainda não possui conteúdo real extraído para gerar flashcards.");
+      throw new Error(context.warning ?? "Este estudo ainda não possui conteúdo real extraído para gerar flashcards.");
     }
     const data = await AIClient.request<{ cards?: GeneratedFlashcard[] }>(
       "/api/tutor/flashcards",

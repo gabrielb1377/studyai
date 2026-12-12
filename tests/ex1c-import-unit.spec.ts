@@ -29,6 +29,9 @@ import {
 import { buildItemIdempotencyKey, persistImportBatch } from "../src/features/exam-studio/import/batchPersister";
 import type { ExtractedSourcePage } from "../src/features/exam-studio/import/contracts";
 import type { QuestionDraft } from "../src/features/exam-studio/authoring";
+import { pdfMoneyRows, restoreDetachedChoiceLabels } from "../src/features/exam-studio/import/pdfChoiceLayout";
+import { TopicDetector } from "../src/features/study-generator/services/TopicDetector";
+import { SubjectDetector } from "../src/features/study-generator/services/SubjectDetector";
 
 async function makeSyntheticDocx(documentXml: string, extras: Record<string, string | Uint8Array> = {}) {
   const zip = new JSZip();
@@ -164,6 +167,60 @@ test.describe("EX-1C.2 — Segurança de arquivos, PDF, DOCX, Imagens, JSON e CS
 });
 
 test.describe("EX-1C.3 — Segmentação determinística (10 formatos), gabarito sugerido e PDF misto", () => {
+  test("preserva limites e opções ao repor uma linha monetária deslocada no PDF", () => {
+    const item = (str: string, x: number, y: number) => ({ str, transform: [1, 0, 0, 1, x, y], hasEOL: true });
+    const moneyRows = pdfMoneyRows([
+      item("400,00 e R$ 500,00", 80, 690),
+      item("e R", 128, 708), item("100, 00", 80, 706),
+    ]);
+    const page: ExtractedSourcePage = {
+      page: 1, method: "text", text: "Questão 1. Custos em R\n400,00 e R$ 500,00\nQual o lucro?\ne R 100, 00\nA) Sim\nB) Não\nQuestão 2. Outra questão\nA) Sim\nB) Não",
+      needsReview: false, uncertainLines: [], warnings: [], imageCount: 0, tableCount: 0, formulaCount: 0,
+    };
+    const before = segmentPagesToCandidates([page]).candidates;
+    const after = segmentPagesToCandidates([{ ...page, moneyRows }]).candidates;
+    expect(after).toHaveLength(2);
+    expect(after[0].draft.prompt).toContain("100,00 e R\n400,00 e R$ 500,00");
+    expect(after.map(c => [c.sourceExcerpt, c.draft.fields])).toEqual(before.map(c => [c.sourceExcerpt, c.draft.fields]));
+  });
+
+  test("avisa quando uma candidata atravessa página com imagem não extraída", () => {
+    const pages: ExtractedSourcePage[] = [
+      { page: 1, method: "text", text: "Questão 1. Consulte a tabela", needsReview: false, uncertainLines: [], warnings: [], imageCount: 0, tableCount: 0, formulaCount: 0 },
+      { page: 2, method: "text", text: "A) Uma\nB) Outra\nQuestão 2. Outra pergunta\nA) Sim\nB) Não", needsReview: true, uncertainLines: [], warnings: [{ code: "IMAGE_NOT_EXTRACTED", message: "Imagem", page: 2 }], imageCount: 1, tableCount: 0, formulaCount: 0 },
+    ];
+    const result = segmentPagesToCandidates(pages);
+    expect(result.candidates).toHaveLength(2);
+    expect(result.candidates[1].warnings.some(w => w.code === "IMAGE_NOT_EXTRACTED")).toBe(false);
+    expect(result.candidates[0].warnings).toEqual(expect.arrayContaining([expect.objectContaining({ code: "IMAGE_NOT_EXTRACTED", page: 2 })]));
+  });
+  test("reordena marcadores visuais sem inventar alternativas isoladas", () => {
+    const item = (str: string, x: number, y: number) => ({ str, transform: [1, 0, 0, 1, x, y], hasEOL: true });
+    const text = restoreDetachedChoiceLabels([
+      item("A", 100, 500), item("B", 100, 450), item("C", 100, 400),
+      item("primeira", 125, 499), item("segunda", 125, 449), item("terceira", 125, 399),
+      item("A", 300, 250), item("outra palavra", 320, 249),
+    ]);
+    expect(text).toContain("A) primeira");
+    expect(text).toContain("B) segunda");
+    expect(text).toContain("C) terceira");
+    expect(text).not.toContain("A) outra palavra");
+  });
+  test("descarta fragmentos e preserva o título do arquivo para metadados incertos", () => {
+    for (const fragment of ["R$ 10", "B III"]) {
+      const result = TopicDetector.detect("Tema 3 - Aplicações da Programação Linear.pdf", fragment, [{ type: "heading", text: fragment }]);
+      expect(result.title).toBe("Tema 3 Aplicações da Programação Linear");
+      expect(result.topic).toBe(result.title);
+    }
+    expect(SubjectDetector.detect("Pesquisa Operacional e programação linear: dados e tabela")).toBe("Pesquisa Operacional");
+    expect(SubjectDetector.detect("dados tabela")).toBe("Banco de Dados");
+  });
+  test("separa questões de PDF com marcador Marcar para revisão", () => {
+    const pages: ExtractedSourcePage[] = [{ page: 1, method: "text", needsReview: false, uncertainLines: [], warnings: [], imageCount: 0, tableCount: 0, formulaCount: 0, text: Array.from({ length: 10 }, (_, index) => `${index + 1} Marcar para revisão\nEnunciado ${index + 1}\nA) Primeira\nB) Segunda`).join(" ") }];
+    const { candidates } = segmentPagesToCandidates(pages);
+    expect(candidates.map((candidate) => candidate.questionNumber)).toEqual(Array.from({ length: 10 }, (_, index) => String(index + 1)));
+    expect(candidates.every((candidate) => candidate.draft.kind === "single_choice")).toBe(true);
+  });
   test("segmenta os 10 formatos canônicos com proveniência por página e gabaritos não aprovados", () => {
     const pages: ExtractedSourcePage[] = [
       {

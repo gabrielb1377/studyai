@@ -97,6 +97,7 @@ export type ExtractedSourcePage = {
   uncertainLines: number[];
   warnings: ImportWarning[];
   imageCount: number;
+  moneyRows?: import("./pdfChoiceLayout").MoneyRow[];
   tableCount: number;
   formulaCount: number;
   previewDataUrl?: string;

@@ -9,6 +9,7 @@
  * - Código de questões de programação é tratado exclusivamente como texto puro (nunca executado).
  */
 
+import { restoreMoneyRows } from "./pdfChoiceLayout";
 import { uncertainExtractionLines } from "@/features/ocr/exercise-review";
 import type { QuestionInput } from "../authoring";
 import type { Difficulty, ExamStyle, QuestionKind } from "../contracts";
@@ -23,7 +24,7 @@ import {
 } from "./contracts";
 
 const QUESTION_HEADER_RE =
-  /^\s*(?:quest(?:ão|ao)\s*(\d{1,4})\s*[.):–-]?|q\.?\s*(\d{1,4})\s*[.):–-]|exerc[íi]cio\s*(\d{1,4})\s*[.):–-]?|(\d{1,4})\s*[.)])\s*(.*)$/iu;
+  /^\s*(?:quest(?:ão|ao)\s*(\d{1,4})\s*[.):–-]?|q\.?\s*(\d{1,4})\s*[.):–-]|exerc[íi]cio\s*(\d{1,4})\s*[.):–-]?|(\d{1,4})(?:\s*[.)]|\s+marcar\s+para\s+revis[aã]o\b))\s*(.*)$/iu;
 
 const ALTERNATIVE_RE = /^\s*(?:\(([A-E])\)|([A-E])\s*[.):–-])\s*(.*)$/iu;
 const CHECKBOX_ALT_RE = /^\s*(?:\[\s*\]|\(\s*\)|☐)\s*(?:([A-E])\s*[.):–-]?\s*)?(.*)$/iu;
@@ -553,19 +554,27 @@ function classifyAndParseBlock(
   const options: Array<{ label: string; text: string }> = [];
   const statementLines: string[] = [];
   let hasCheckboxCues = false;
+  let firstOptionLine = "";
 
   for (const line of bodyLines) {
     const altMatch = line.match(ALTERNATIVE_RE);
     const cbMatch = !altMatch ? line.match(CHECKBOX_ALT_RE) : null;
     if (altMatch) {
       const label = (altMatch[1] ?? altMatch[2]).toUpperCase();
+      // A single A-like line before the actual A–E block can be part of the statement.
+      if (label === "A" && options.length === 1 && options[0].label === "A") {
+        const firstText = firstOptionLine.match(ALTERNATIVE_RE)?.[3].trim() ?? "";
+        statementLines.push(`${firstOptionLine}${options[0].text.slice(firstText.length)}`);
+        options.length = 0;
+      }
+      if (options.length === 0) firstOptionLine = line;
       options.push({ label, text: altMatch[3].trim() });
     } else if (cbMatch) {
       hasCheckboxCues = true;
       const nextLabel = cbMatch[1]?.toUpperCase() ?? String.fromCharCode(65 + options.length);
       options.push({ label: nextLabel, text: cbMatch[2].trim() });
     } else if (options.length > 0) {
-      options[options.length - 1].text = `${options[options.length - 1].text}\n${line}`.trim();
+      options[options.length - 1].text = `${options[options.length - 1].text} ${line}`.trim();
     } else {
       statementLines.push(line);
     }
@@ -722,12 +731,37 @@ export function segmentPagesToCandidates(
 ): { candidates: CandidateQuestion[]; truncated: boolean } {
   const flatLines: LineWithPage[] = [];
   const confidenceByPage = new Map<number, number | undefined>();
+  const imagePages = new Set(pages.filter((page) => page.imageCount > 0 || page.warnings.some((warning) => warning.code === "IMAGE_NOT_EXTRACTED")).map((page) => page.page));
+
+  const postprocess = (candidate: CandidateQuestion, lines: readonly LineWithPage[]) => {
+    const covered = new Set(lines.map(line => line.page));
+    for (const source of pages) {
+      if (covered.has(source.page) && source.moneyRows?.length) {
+        candidate.draft.prompt = restoreMoneyRows(candidate.draft.prompt, source.moneyRows);
+      }
+    }
+    const visualCue = /\b(?:tabelas?|quadros?|figuras?|gr[aá]ficos?|imagem|imagens|ilustra[cç][aã]o|a seguir|abaixo)\b/iu;
+    // Prefer the continuation page when the opening page also has header artwork.
+    const illustrated = [...covered].filter(page => imagePages.has(page));
+    const page = illustrated.find(number => number !== candidate.sourcePage) ?? illustrated[0];
+    if (page !== undefined && visualCue.test(candidate.draft.prompt)) candidate.warnings.push({
+      code: "IMAGE_NOT_EXTRACTED",
+      message: "Tabela/imagem incorporada detectada no PDF — revise os dados visuais antes de salvar",
+      page,
+    });
+    return candidate;
+  };
 
   for (const page of pages) {
     confidenceByPage.set(page.page, page.confidence);
-    const split = page.text.split(/\r?\n/);
+    // Alguns PDFs extraem o marcador de navegação no meio da mesma linha do texto anterior.
+    const split = page.text.replace(/(?<!\d)(\d{1,4}\s+marcar\s+para\s+revis[aã]o\b)/giu, "\n$1").split(/\r?\n/);
     for (let i = 0; i < split.length; i += 1) {
-      flatLines.push({ page: page.page, lineNumber: i + 1, text: split[i] });
+      const line = split[i];
+      // Common browser print headers/footers are not part of the question text.
+      if (/^\s*\d{2}\/\d{2}\/\d{4},\s*\d{2}:\d{2}\s+\S+\s*$/u.test(line) ||
+        /^\s*https?:\/\/\S+\s+\d+\/\d+\s*$/iu.test(line)) continue;
+      flatLines.push({ page: page.page, lineNumber: i + 1, text: line });
     }
   }
 
@@ -739,9 +773,11 @@ export function segmentPagesToCandidates(
 
   // Locate question headers
   const starts: Array<{ index: number; number: string; rest: string }> = [];
+  const usesReviewMarkers = contentLines.filter((line) => /^\s*\d{1,4}\s+marcar\s+para\s+revis[aã]o\b/iu.test(line.text)).length >= 2;
   for (let i = 0; i < contentLines.length; i += 1) {
     const match = contentLines[i].text.match(QUESTION_HEADER_RE);
     if (!match) continue;
+    if (usesReviewMarkers && !/^\s*\d{1,4}\s+marcar\s+para\s+revis[aã]o\b/iu.test(contentLines[i].text)) continue;
     const number = match[1] ?? match[2] ?? match[3] ?? match[4];
     const rest = match[5] ?? "";
     // Avoid mistaking matching/ordering sub-items (e.g. "1) ..." inside a matching question)
@@ -768,7 +804,7 @@ export function segmentPagesToCandidates(
     const nonEmpty = contentLines.filter((l) => l.text.trim().length > 0);
     if (nonEmpty.length > 0) {
       candidates.push(
-        classifyAndParseBlock(
+        postprocess(classifyAndParseBlock(
           nonEmpty,
           "1",
           "",
@@ -777,7 +813,7 @@ export function segmentPagesToCandidates(
           fileId,
           confidenceByPage.get(nonEmpty[0].page),
           answerKey.byNumber.get("1"),
-        ),
+        ), nonEmpty),
       );
     }
     return { candidates, truncated: false };
@@ -793,7 +829,7 @@ export function segmentPagesToCandidates(
     const slice = contentLines.slice(start.index, end);
     const suggestion = answerKey.byNumber.get(start.number);
     candidates.push(
-      classifyAndParseBlock(
+      postprocess(classifyAndParseBlock(
         slice,
         start.number,
         start.rest,
@@ -802,7 +838,7 @@ export function segmentPagesToCandidates(
         fileId,
         confidenceByPage.get(slice[0]?.page ?? 1),
         suggestion,
-      ),
+      ), slice),
     );
   }
 

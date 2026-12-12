@@ -917,7 +917,7 @@ export function QuestionEditorForm({
       </div>
 
       <p role="note" className="rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">
-        Importação em lote/OCR (EX-1C) e geração assistida por IA (EX-1D) ainda não estão disponíveis nesta etapa.
+        Questões importadas ou geradas devem ser revisadas antes da publicação.
       </p>
 
       {(localError || error) && <p role="alert" className="text-sm text-destructive">{localError ?? error}</p>}

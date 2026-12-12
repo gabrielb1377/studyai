@@ -150,6 +150,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
   });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [accountSnapshotWarning, setAccountSnapshotWarning] = useState<string | null>(null);
 
   const [document, setDocument] = useState<ExtractedDocument | null>(null);
   const [candidates, setCandidates] = useState<CandidateQuestion[]>([]);
@@ -248,6 +249,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
   const handleStartExtraction = async () => {
     setErrorMessage(null);
     setStatusNotice(null);
+    setAccountSnapshotWarning(null);
     setReport(null);
 
     if (sourceKind === "paste" && !pastedText.trim()) {
@@ -297,7 +299,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
         snapshots = await loadAccountSnapshots();
       } catch (err) {
         if (err instanceof SessionChangedError) throw err;
-        // Non-fatal: still run batch deduplication even if account listing fails transiently
+        setAccountSnapshotWarning("Banco de questões indisponível. A prévia permanece disponível, mas não foi possível verificar duplicatas com questões existentes. Confira a conexão e a configuração do PostgreSQL antes de importar.");
       }
 
       sessionOp.assertCurrent();
@@ -495,6 +497,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
     setReport(null);
     setErrorMessage(null);
     setStatusNotice(null);
+    setAccountSnapshotWarning(null);
     setEditingCandidateId(null);
     setOperationId(crypto.randomUUID());
   };
@@ -546,6 +549,11 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
         <div role="status" className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm text-foreground">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           <span>{statusNotice}</span>
+        </div>
+      )}
+      {accountSnapshotWarning && (
+        <div role="status" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-foreground">
+          {accountSnapshotWarning}
         </div>
       )}
 

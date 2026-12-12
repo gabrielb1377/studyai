@@ -156,6 +156,7 @@ export async function extractFromPdfFile(
 
   const inspection = await inspectPdf(file, {
     shouldContinue: () => !options.signal?.aborted && Date.now() < deadline,
+    examLayout: true,
   });
   throwIfAborted(options.signal);
 
@@ -277,6 +278,7 @@ export async function extractFromPdfFile(
       uncertainLines: uncertain,
       warnings: pageWarnings,
       imageCount: p.hasImages ? 1 : 0,
+      moneyRows: method === "text" ? p.moneyRows : undefined,
       tableCount: 0,
       formulaCount: countFormulas(text),
       previewDataUrl,
