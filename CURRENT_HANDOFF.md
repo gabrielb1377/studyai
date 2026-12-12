@@ -1,4 +1,14 @@
-## Estado atual — Correção de Cadastro/Login Silencioso em Produção (Render) (`v1.3-development`, 10/12/2026)
+## Estado atual — Validação de Chave Gemini (`AQ.*` / `AIza*`) no Salvamento BYOK (`v1.3-development`, 11/12/2026)
+
+- **Diagnóstico (`POST /api/account/api-keys` vs. `POST /api/account/api-keys/test`)**:
+  - O endpoint `/test` enviava a chave diretamente em `x-goog-api-key` para o `GeminiProvider.inspect()`, aceitando chaves novas do Google AI Studio com prefixo `AQ.*`, enquanto `validateKey()` em `src/server/ai/ApiKeyService.ts` rejeitava qualquer chave Gemini que não começasse com `AIza` (`400` `"Chave do Gemini inválida."`).
+- **Correções aplicadas (R$ 0/mês)**:
+  - `src/server/ai/ApiKeyService.ts`: exportada `validateApiKeyFormat(provider, key)` exigindo caracteres seguros (`^[A-Za-z0-9._~+/-]+$`), bloqueando strings vazias, máscaras (`••••`, `***`), espaços/quebras de linha e payloads de injeção (`<`, `>`, aspas, `;`, `\r\n`), e aceitando tanto `AIza...` quanto `AQ....` para Gemini (mantendo validação estrita para `gsk_` no Groq e `sk-or-` no OpenRouter).
+  - `src/app/api/account/api-keys/test/route.ts`: alinhado para usar `validateApiKeyFormat` quando `key` é enviada no corpo da requisição.
+- **Validação local (`--retries=0`)**: `tests/csrf-proxy.spec.ts` (**6/6** aprovados, incluindo salvamento real de chave `AQ.*` em `/configuracoes` → IA e contrato `validateApiKeyFormat`), `git diff --check`, `npm run typecheck` (`0` erros), `npm run lint` (`0` erros, `42` avisos preexistentes) e `npm run build` (`77/77` páginas) aprovados.
+- **Preservados**: `main` (`7e3d89b`), `v1.1-development` (`1d0d698`), `exp/s3-direct-upload` (`7b7be19`), `feature/sprint29-1-tutor` (`c826759`), PostgreSQL da demo (`54633`) e arquivos locais não autorizados (`.gitignore`, `AGENTS.md`, `package.json`, `prisma.config.ts`, `.mcp.json`, `CLAUDE.md`, `opencode.json`).
+
+## Histórico — Correção de Cadastro/Login Silencioso em Produção (Render) (`b7bc4af`, 10/12/2026)
 
 - **Diagnóstico real via Playwright em `https://studyai-12pf.onrender.com/conta` (pós-`62bb179`)**:
   - `/api/health` já confirmava `database: { available: true, configured: true, schemaReady: true }` no Supabase Pooler.

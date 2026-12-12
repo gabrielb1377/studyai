@@ -179,4 +179,47 @@ test("/conta exibe erro de cadastro/login sem resetar silenciosamente e conclui 
   const loginResponse = await loginResponsePromise;
   expect(loginResponse.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible({ timeout: 15_000 });
+
+  // 4. Salva chave Gemini formato novo (AQ.*) em /configuracoes -> IA via POST real /api/account/api-keys
+  await page.goto("/configuracoes");
+  await page.getByRole("button", { name: /^IA$/i }).first().click();
+  const geminiInput = page.locator('input[type="password"]').first();
+  await expect(geminiInput).toBeVisible();
+  const aqGeminiKey = "AQ.Ab8RN6-synthetic_test_key_2026.example99";
+  await geminiInput.fill(aqGeminiKey);
+  const saveKeyPromise = page.waitForResponse((res) => res.url().endsWith("/api/account/api-keys") && res.request().method() === "POST");
+  await page.getByRole("button", { name: "Salvar" }).first().click();
+  const saveKeyResponse = await saveKeyPromise;
+  expect(saveKeyResponse.status()).toBe(200);
+  await expect(page.getByText("Chave salva com segurança.")).toBeVisible();
+  await expect(page.getByText("AQ.A••••le99")).toBeVisible();
+});
+
+test("validateApiKeyFormat aceita chaves Gemini AIza* e AQ.* e bloqueia máscaras, espaços e injeções", () => {
+  const source = readFileSync(path.join(process.cwd(), "src/server/ai/ApiKeyService.ts"), "utf8");
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const compiled = { exports: {} };
+  const deps: Record<string, unknown> = {
+    "server-only": {},
+    "@/server/cloud/CloudDatabase": { CloudDatabase: {} },
+    "@/server/security/Crypto": { decryptSecret: async () => undefined, encryptSecret: async (s: string) => s },
+    "@/server/security/RateLimit": { rateLimitStrict: async () => ({ allowed: true }) },
+    "@/features/ai/AIProvider": { isAIProviderId: () => true },
+  };
+  vm.runInNewContext(code, { module: compiled, exports: compiled.exports, require: (id: string) => deps[id] });
+  const { validateApiKeyFormat } = compiled.exports as {
+    validateApiKeyFormat: (provider: "gemini" | "groq" | "openrouter" | "ollama", key: string) => string;
+  };
+
+  expect(validateApiKeyFormat("gemini", "  AIzaSyB1234567890_abcdefghijklmNOPQ  ")).toBe("AIzaSyB1234567890_abcdefghijklmNOPQ");
+  expect(validateApiKeyFormat("gemini", "AQ.Ab8RN6-synthetic_test_key_2026.example99")).toBe("AQ.Ab8RN6-synthetic_test_key_2026.example99");
+  expect(validateApiKeyFormat("groq", "gsk_synthetic_1234567890")).toBe("gsk_synthetic_1234567890");
+  expect(validateApiKeyFormat("openrouter", "sk-or-v1-synthetic123456")).toBe("sk-or-v1-synthetic123456");
+
+  expect(() => validateApiKeyFormat("gemini", "")).toThrow();
+  expect(() => validateApiKeyFormat("gemini", "••••")).toThrow();
+  expect(() => validateApiKeyFormat("gemini", "AIza••••1234")).toThrow();
+  expect(() => validateApiKeyFormat("gemini", "AIzaSy1234567890\r\nx-evil: 1")).toThrow();
+  expect(() => validateApiKeyFormat("gemini", "AIzaSy<script>alert(1)</script>")).toThrow();
+  expect(() => validateApiKeyFormat("gemini", "sk-or-v1-wrong-provider-key")).toThrow("Chave do Gemini inválida.");
 });

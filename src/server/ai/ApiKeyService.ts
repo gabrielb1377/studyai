@@ -19,15 +19,28 @@ function maskKey(key: string) {
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
 }
 
-function validateKey(provider: AIProviderId, key: string) {
+const SAFE_API_KEY_CHARS = /^[A-Za-z0-9._~+/-]+$/;
+
+export function validateApiKeyFormat(provider: AIProviderId, key: string): string {
   const trimmed = key.trim();
+  if (trimmed.length === 0) throw new Error("Informe a chave de API.");
+  if (trimmed.includes("•") || /^\*+$/.test(trimmed)) {
+    throw new Error("Informe uma chave de API válida, sem usar a máscara exibida.");
+  }
+  if (/\s/.test(trimmed)) throw new Error("Chave de API não pode conter espaços.");
   if (trimmed.length < 8) throw new Error("Chave de API muito curta.");
   if (trimmed.length > 512) throw new Error("Chave de API muito longa.");
-  if (/\s/.test(trimmed)) throw new Error("Chave de API não pode conter espaços.");
+  if (!SAFE_API_KEY_CHARS.test(trimmed)) throw new Error("Chave de API contém caracteres inválidos.");
   // Provider-specific light validation.
-  if (provider === "gemini" && !trimmed.startsWith("AIza")) throw new Error("Chave do Gemini inválida.");
-  if (provider === "groq" && !trimmed.startsWith("gsk_")) throw new Error("Chave do Groq inválida.");
-  if (provider === "openrouter" && !trimmed.startsWith("sk-or-")) throw new Error("Chave do OpenRouter inválida.");
+  if (provider === "gemini" && !/^(?:AIza|AQ\.)[A-Za-z0-9._~+/-]{12,}$/.test(trimmed)) {
+    throw new Error("Chave do Gemini inválida.");
+  }
+  if (provider === "groq" && !/^gsk_[A-Za-z0-9._~+/-]{8,}$/.test(trimmed)) {
+    throw new Error("Chave do Groq inválida.");
+  }
+  if (provider === "openrouter" && !/^sk-or-[A-Za-z0-9._~+/-]{8,}$/.test(trimmed)) {
+    throw new Error("Chave do OpenRouter inválida.");
+  }
   return trimmed;
 }
 
@@ -60,7 +73,7 @@ export const ApiKeyService = {
   },
 
   async set(userId: string, provider: AIProviderId, rawKey: string) {
-    const key = validateKey(provider, rawKey);
+    const key = validateApiKeyFormat(provider, rawKey);
     const encrypted = await encryptSecret(key);
     await CloudDatabase.saveApiKey(userId, provider, encrypted, maskKey(key));
   },

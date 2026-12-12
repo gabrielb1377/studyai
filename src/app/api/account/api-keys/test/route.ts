@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { ApiKeyService } from "@/server/ai/ApiKeyService";
+import { ApiKeyService, validateApiKeyFormat } from "@/server/ai/ApiKeyService";
 import { apiError, jsonBody, requireActiveSession, requireCsrf, requireUser } from "@/server/auth/http";
 import { ProviderRegistry } from "@/features/ai/ProviderRegistry";
 import { isAIProviderId } from "@/features/ai/AIProvider";
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const body = await jsonBody<{ provider?: string; key?: string }>(request);
     if (!isAIProviderId(body.provider)) throw new Error("Provider de IA inválido.");
     const key = typeof body.key === "string" && body.key.trim().length > 0
-      ? body.key.trim()
+      ? validateApiKeyFormat(body.provider, body.key)
       : await ApiKeyService.getDecrypted(user.sub, body.provider);
     if (!key) throw new Error("Informe a chave de API.");
     const provider = ProviderRegistry.get(body.provider);
