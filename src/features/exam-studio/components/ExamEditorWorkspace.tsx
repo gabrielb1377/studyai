@@ -487,9 +487,6 @@ export function ExamEditorWorkspace({
             examId={examId}
             ownerId={ownerId}
             dirty={dirty}
-            onPublished={(published) => {
-              setNotice(`Versão ${published.versionNumber} publicada de forma imutável.`);
-            }}
           />
         </TabsContent>
       </Tabs>

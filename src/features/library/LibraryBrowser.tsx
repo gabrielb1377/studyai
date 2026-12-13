@@ -379,7 +379,7 @@ function LibraryContent() {
           <Button variant="outline" size="sm" onClick={clearFilters}>Limpar tudo</Button>
         </div>
       )}
-      <section aria-labelledby="materials-heading" className="space-y-4">
+      <section aria-labelledby="materials-heading" className="space-y-4 pb-28 md:pb-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
           <h2 id="materials-heading" className="text-sm font-medium">
             <span role="status" aria-live="polite">

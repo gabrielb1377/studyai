@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { createRealStudy, importTextMaterial } from "./helpers/real-study";
 
 test("biblioteca inicia vazia e recebe um material importado pelo usuário", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/biblioteca");
   await expect(page.getByRole("heading", { name: "Você ainda não possui materiais." })).toBeVisible();
 
@@ -16,6 +17,13 @@ test("biblioteca inicia vazia e recebe um material importado pelo usuário", asy
   await expect(card).toContainText("Disciplina desconhecida");
   await expect(card).toContainText("anotacoes reais");
   await expect(card).toContainText("100%");
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  const help = page.getByRole("button", { name: "Abrir Central de Ajuda" });
+  await expect(help).toBeVisible();
+  await expect.poll(async () => {
+    const [material, trigger] = await Promise.all([card.boundingBox(), help.boundingBox()]);
+    return !!material && !!trigger && material.y + material.height <= trigger.y;
+  }).toBe(true);
 });
 
 test("pesquisa e filtros operam somente sobre os materiais importados", async ({ page }) => {
