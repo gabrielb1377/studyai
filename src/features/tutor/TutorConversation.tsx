@@ -80,9 +80,9 @@ export function TutorConversation({
   }, [stop]);
 
   return (
-    <section aria-label="Conversa com o Tutor IA" className="premium-scroll min-h-0 flex-1 space-y-6 overflow-y-auto rounded-2xl border bg-background/55 p-2 max-lg:min-h-64 max-lg:max-h-[60dvh] sm:p-6">
+    <section aria-label="Conversa com o Tutor IA" className="premium-scroll min-h-0 flex-1 space-y-6 overflow-y-auto p-2 max-lg:min-h-36 max-lg:max-h-[54dvh] sm:p-5">
       {messages.length === 0 && !isLoading && (
-        <div className="flex min-h-[360px] items-center justify-center text-center sm:min-h-[460px]">
+        <div className="flex min-h-32 items-center justify-center text-center lg:h-full">
           <div>
             <p className="font-medium">Conversa vazia</p>
             <p className="mt-2 max-w-sm text-sm text-muted-foreground">Envie uma pergunta. Quando houver um estudo aberto, o {assistantLabel} usará apenas o contexto real recuperado.</p>

@@ -43,7 +43,7 @@ async function mockLessonApi(page: Page) {
 async function mockSpeechSynthesis(page: Page) {
   await page.addInitScript(() => {
     const utterances: Array<{ text: string; rate: number; voice: string; onend?: () => void; onstart?: () => void; onerror?: () => void }> = [];
-    const w = window as unknown as {
+    type MockWindow = {
       speechSynthesis: {
         speak: (u: unknown) => void;
         cancel: () => void;
@@ -55,7 +55,7 @@ async function mockSpeechSynthesis(page: Page) {
         __utterances: typeof utterances;
       };
     };
-    w.speechSynthesis = {
+    const synthesis: MockWindow["speechSynthesis"] = {
       speak: (u: unknown) => {
         const utterance = u as (typeof utterances)[number];
         utterances.push(utterance);
@@ -70,6 +70,8 @@ async function mockSpeechSynthesis(page: Page) {
       onvoiceschanged: null,
       __utterances: utterances,
     };
+    // Chromium exposes a configurable getter without a setter.
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: synthesis });
   });
 }
 

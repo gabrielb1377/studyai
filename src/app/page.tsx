@@ -4,7 +4,7 @@ import { WeeklyProgress } from "@/features/dashboard/weekly-progress";
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeading
         eyebrow="Hoje"
         title="Seu estudo hoje"

@@ -164,7 +164,7 @@ export function TutorComposer({
   const activeAlert = localVoiceNotice ?? (voiceError && consent.accepted ? voiceError.message : null);
 
   return (
-    <div className="mt-5">
+    <div className="mt-3 min-w-0 shrink-0 bg-card max-md:sticky max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom))]">
       {!isOnline && (
         <div role="status" className="mb-3 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-muted-foreground">
           <WifiOff className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
@@ -245,7 +245,7 @@ export function TutorComposer({
       )}
 
       <form
-        className="rounded-2xl border bg-card/95 p-2 shadow-[var(--shadow-card)] transition-shadow focus-within:border-primary/35 focus-within:shadow-md"
+        className="rounded-2xl border border-input bg-background p-2 transition-colors focus-within:border-ring"
         onSubmit={(event) => {
           event.preventDefault();
           if (!isOnline) return;

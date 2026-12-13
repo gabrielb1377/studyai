@@ -70,7 +70,7 @@ test.describe("QU-2 — Quality Upgrade: Tipografia, Escala e Limpeza de Tokens"
     }
   });
 
-  test("Q-11: prefers-reduced-motion sem duplicação, DropdownMenu com raios unificados e manifest alinhado a #f8faf7", () => {
+  test("Q-11: prefers-reduced-motion sem duplicação, DropdownMenu com raios unificados e manifest alinhado a #090d16", () => {
     const css = readFileSync(path.join(process.cwd(), "src/styles/globals.css"), "utf8");
     const reducedMotionMatches = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)/g) ?? [];
     expect(reducedMotionMatches.length, "Deve haver exatamente um bloco @media (prefers-reduced-motion: reduce)").toBe(1);
@@ -82,7 +82,7 @@ test.describe("QU-2 — Quality Upgrade: Tipografia, Escala e Limpeza de Tokens"
     const manifest = JSON.parse(readFileSync(path.join(process.cwd(), "public/manifest.webmanifest"), "utf8")) as {
       background_color?: string;
     };
-    expect(manifest.background_color?.toLowerCase()).toBe("#f8faf7");
+    expect(manifest.background_color?.toLowerCase()).toBe("#090d16");
   });
 
   test("Q-03: Telas e shell tocados não contêm classes tipográficas abaixo de 12px", () => {
@@ -102,7 +102,7 @@ test.describe("QU-2 — Quality Upgrade: Tipografia, Escala e Limpeza de Tokens"
     }
   });
 
-  test("Q-01/Q-03/Q-11 em navegador (desktop 1366x768): fonte Inter ativa, CLS baixo, themeColor #f8faf7 e texto visível >= 12px", async ({ page }) => {
+  test("Q-01/Q-03/Q-11 em navegador (desktop 1366x768): fonte Inter ativa, CLS baixo, themeColor #f5f7fc e texto visível >= 12px", async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.addInitScript(() => {
       (window as unknown as { __qu2Cls?: number }).__qu2Cls = 0;
@@ -138,7 +138,7 @@ test.describe("QU-2 — Quality Upgrade: Tipografia, Escala e Limpeza de Tokens"
 
     expect(fontCheck.htmlVar.length, "--font-inter deve estar definida no elemento html").toBeGreaterThan(0);
     expect(fontCheck.bodyFont.toLowerCase()).toContain("inter");
-    expect(fontCheck.lightThemeColor?.toLowerCase()).toBe("#f8faf7");
+    expect(fontCheck.lightThemeColor?.toLowerCase()).toBe("#f5f7fc");
     expect(fontCheck.cls, "CLS medido deve permanecer abaixo de 0.05").toBeLessThan(0.05);
     expect(fontCheck.overflow, "Não deve haver overflow horizontal em 1366x768").toBe(false);
 

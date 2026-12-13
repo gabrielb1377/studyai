@@ -20,7 +20,7 @@ export function Header() {
   const setMenuOpen = useLayoutStore((state) => state.setMenuOpen);
   const { session, logout } = useAuth();
   return (
-    <header className="app-header sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-3 sm:h-[68px] sm:px-6 lg:px-8">
+    <header className="app-header sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-sidebar px-3 sm:h-16 sm:px-6 lg:px-8">
       <Button
         id="navigation-toggle"
         variant="ghost"
@@ -33,6 +33,7 @@ export function Header() {
       </Button>
       <CommandPalette />
       <div className="ml-auto flex items-center gap-1.5">
+        <span className="mr-3 hidden truncate text-xs font-medium text-muted-foreground md:block">{session ? "Sessão ativa" : "Neste dispositivo"}</span>
         <ThemeToggle />
         <div className="mx-1 h-5 w-px bg-border" />
         <DropdownMenu>

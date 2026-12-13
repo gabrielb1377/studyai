@@ -141,9 +141,9 @@ export function CommandPalette() {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <button ref={trigger} type="button" className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted sm:w-72 sm:px-3" aria-label="Pesquisar no workspace">
+        <button ref={trigger} type="button" className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] border bg-muted px-3 text-sm text-muted-foreground hover:border-ring sm:max-w-sm" aria-label="Pesquisar no workspace">
           <Search className="size-[18px] shrink-0" aria-hidden="true" />
-          <span className="hidden truncate sm:block">Pesquisar no workspace</span>
+          <span className="truncate">Pesquisar<span className="hidden sm:inline"> no workspace</span></span>
           <kbd className="ml-auto hidden shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs sm:block">Ctrl K</kbd>
         </button>
       </DialogTrigger>

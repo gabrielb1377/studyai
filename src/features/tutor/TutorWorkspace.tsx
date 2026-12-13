@@ -24,6 +24,7 @@ import { TutorService } from "./services/TutorService";
 import { takeReviewedTutorDraft } from "./services/ReviewedTutorDraft";
 import type { PolishSkillRequest } from "@/features/ai/skills/polish/request";
 import { useAuth } from "@/features/account/AuthProvider";
+import { TutorModelMenu } from "./TutorModelMenu";
 import { TutorComposer } from "./TutorComposer";
 import { TutorConversation } from "./TutorConversation";
 import { ChatToolPanel } from "./ChatToolPanel";
@@ -239,7 +240,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
         setDraft("");
       }} />
     </div>}
-    <div className={compact ? "grid min-h-[34rem] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:grid-rows-1" : "grid gap-4 lg:h-[calc(100dvh-12rem)] lg:min-h-[38rem] lg:max-h-[58rem] lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-1 lg:overflow-hidden"}>
+    <div className={compact ? "grid min-h-[34rem] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:grid-rows-1" : "grid gap-4 lg:h-[calc(100dvh-12rem)] lg:min-h-[38rem] lg:max-h-[58rem] lg:grid-cols-[14rem_minmax(0,1fr)] lg:grid-rows-1 lg:overflow-hidden"}>
       <TutorSidebar
         compact={compact}
         conversations={conversations}
@@ -251,8 +252,8 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
         onRenameConversation={openRename}
         onDeleteConversation={deleteConversation}
       />
-      <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-card p-3 sm:p-4">
-        <div className="mb-4 flex min-w-0 flex-col items-start gap-3 px-1 sm:flex-row sm:items-center">
+      <section className="flex min-h-0 min-w-0 flex-col rounded-2xl border bg-card p-3 sm:p-4 lg:overflow-hidden">
+        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2 border-b pb-3">
           <div className="min-w-0 w-full sm:flex-1">
             <h2 className="text-lg font-semibold tracking-tight">
               {activeConversation?.title ?? "Nova conversa"}
@@ -263,7 +264,8 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {!compact && <TutorModelMenu key={auth.session?.user.id ?? "guest"} />}
             <Button asChild type="button" size="sm" variant="outline">
               <Link href={context?.studyId ? `/aprendizagem?estudo=${encodeURIComponent(context.studyId)}&aba=memoria` : "/aprendizagem?aba=memoria"}>
                 <BrainCircuit aria-hidden="true" />Memória

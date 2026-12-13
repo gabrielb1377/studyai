@@ -119,7 +119,7 @@ export function LabWorkspace({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border-b bg-card px-4 py-3">
         <div className="mr-auto min-w-0">
           <h2 className="truncate text-sm font-semibold">{project.title}</h2>
           <p className="truncate text-xs text-muted-foreground">

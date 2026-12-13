@@ -26,7 +26,7 @@ export function MobileNavigation() {
   return (
     <nav
       aria-label="Navegação rápida"
-      className="mobile-navigation fixed inset-x-2 bottom-2 z-30 grid grid-cols-[1fr_1.3fr_1fr_1fr_1fr_1fr] rounded-2xl border bg-background px-1 pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-floating)] lg:hidden"
+      className="mobile-navigation fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_1.3fr_1fr_1fr_1fr_1fr] border-t bg-sidebar px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {items.map(({ href, label, icon: Icon }) => {
         const active = isNavigationCurrent(pathname, href);
@@ -37,12 +37,12 @@ export function MobileNavigation() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-              active && "bg-accent/70 text-primary"
+              active && "font-semibold text-primary"
             )}
           >
             <Icon className="size-5 shrink-0" aria-hidden="true" />
             <span className="max-w-full truncate px-0.5 text-center text-xs">{label}</span>
-            {active && <span className="absolute bottom-1.5 h-0.5 w-5 rounded-full bg-primary" aria-hidden="true" />}
+            {active && <span className="absolute top-0 h-[3px] w-5 rounded-full bg-primary" aria-hidden="true" />}
           </Link>
         );
       })}
@@ -56,13 +56,13 @@ export function MobileNavigation() {
         aria-current={isSecondaryActive ? "page" : undefined}
         className={cn(
           "relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-          (isSecondaryActive || menuOpen) && "bg-accent/70 text-primary"
+          (isSecondaryActive || menuOpen) && "font-semibold text-primary"
         )}
       >
         <Menu className="size-5 shrink-0" aria-hidden="true" />
         <span className="max-w-full truncate px-0.5 text-center text-xs">Mais</span>
         {(isSecondaryActive || menuOpen) && (
-          <span className="absolute bottom-1.5 h-0.5 w-5 rounded-full bg-primary" aria-hidden="true" />
+          <span className="absolute top-0 h-[3px] w-5 rounded-full bg-primary" aria-hidden="true" />
         )}
       </button>
     </nav>

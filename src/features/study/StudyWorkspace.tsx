@@ -139,7 +139,7 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
   if (!record) {
     const invalidRequestedStudy = Boolean(requestedStudyId);
     return (
-      <section data-study-workspace-state="empty" className="flex max-w-xl flex-col items-start gap-4 py-4">
+      <section data-study-workspace-state="empty" className="mx-auto flex max-w-2xl flex-col items-start gap-4 rounded-2xl border bg-card p-6 sm:p-9">
         <BookOpen className="size-9 text-muted-foreground" aria-hidden="true" />
         <h1 className="type-page-title">{invalidRequestedStudy ? "Estudo indisponível" : "Nenhum estudo disponível"}</h1>
         <p className="max-w-md text-sm text-muted-foreground">
@@ -167,7 +167,7 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
         sidebarVisible={sidebarInFocus}
         onToggleSidebar={() => setSidebarInFocus((current) => !current)}
       />
-      <div className={`grid items-start gap-5 ${showSidebar ? "lg:grid-cols-[16rem_minmax(0,1fr)]" : "grid-cols-1"}`}>
+      <div className={`grid min-w-0 items-start gap-4 ${showSidebar ? "lg:grid-cols-[16rem_minmax(0,1fr)]" : "grid-cols-1"}`}>
         {showSidebar ? (
           <StudyNavigationSidebar
             studies={records}

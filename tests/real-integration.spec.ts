@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { TEXT_PDF } from "./helpers/pdf-file";
+import { createTextPdf, TEXT_PDF } from "./helpers/pdf-file";
 import { readIndexedDBStore } from "./helpers/indexed-db";
 
 test("importação cria Study e relaciona extração, chunks e embeddings automaticamente", async ({ page }) => {
@@ -8,7 +8,7 @@ test("importação cria Study e relaciona extração, chunks e embeddings automa
   await page.getByLabel("Selecionar arquivos do dispositivo").setInputFiles({
     name: "vetores.pdf",
     mimeType: "application/pdf",
-    buffer: TEXT_PDF,
+    buffer: createTextPdf(["vetores", "Algoritmos de ordenacao percorrem vetores de numeros."]),
   });
   await page.getByRole("button", { name: "Importar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Extração concluída" })).toBeVisible();

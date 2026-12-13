@@ -95,10 +95,10 @@ export function PlanningWorkspace({ requestedExamId }: { requestedExamId?: strin
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-2.5 text-sm text-foreground"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border feedback-success px-4 py-2.5 text-sm"
         >
           <span className="flex items-center gap-2">
-            <Check className="size-4 text-primary" />
+            <Check className="size-4 shrink-0" />
             {statusMessage}
           </span>
           {plan ? (

@@ -100,15 +100,15 @@ export function MaterialCard({ material, content, knowledge, view = "grid", sele
       aria-labelledby={`material-${material.id}`}
       className="render-lazy h-full min-w-0"
     >
-      <Card className={cn("surface-hover h-full gap-0 p-5", view !== "grid" && "sm:grid sm:grid-cols-[auto_minmax(12rem,1fr)_minmax(9rem,.42fr)_auto] sm:items-center sm:gap-x-4 sm:p-4")}>
+      <Card className={cn("surface-hover h-full gap-0 p-4", view !== "grid" && "sm:grid sm:grid-cols-[auto_minmax(12rem,1fr)_minmax(9rem,.42fr)_auto] sm:items-center sm:gap-x-4 sm:p-4")}>
         <div className={cn("flex items-center gap-3", view === "grid" && "mb-4")}>
           <input type="checkbox" checked={selected} onChange={(event) => onSelectedChange?.(event.target.checked)} aria-label={`Selecionar ${material.name}`} className="size-4 accent-primary" />
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
             <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
           </span>
           <Badge
             variant="outline"
-            className="font-normal text-muted-foreground"
+            className="border-transparent bg-accent font-medium text-accent-foreground"
           >
             {label}
           </Badge>
@@ -131,7 +131,7 @@ export function MaterialCard({ material, content, knowledge, view = "grid", sele
         ) : null}
         <h3
           id={`material-${material.id}`}
-          className={cn("break-words text-sm font-semibold leading-6", view === "grid" && "mb-5")}
+          className={cn("break-words text-base font-semibold leading-6 tracking-tight", view === "grid" && "mb-5")}
         >
           {material.name}
         </h3>

@@ -264,9 +264,9 @@ function LibraryContent() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-        <div role="search" aria-label="Pesquisa de materiais" className="relative w-full max-w-xl">
+        <div role="search" aria-label="Pesquisa de materiais" className="relative w-full max-w-2xl">
           <Search
             className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-muted-foreground"
             aria-hidden="true"
@@ -307,9 +307,9 @@ function LibraryContent() {
             Filtros{activeFilterCount > 0 && ` (${activeFilterCount} ativos)`}
             <ChevronDown aria-hidden="true" className={cn("size-4", filtersOpen && "rotate-180")} />
           </Button>
-          <div role="group" aria-label="Visualização da biblioteca" className="flex w-fit items-center rounded-lg border p-0.5">
+          <div role="group" aria-label="Visualização da biblioteca" className="flex w-fit items-center rounded-xl bg-muted p-1">
             {libraryViews.map(({ value, label, icon: Icon }) => (
-              <Button key={value} type="button" size="sm" variant="ghost" aria-label={`Visualização ${label}`} aria-pressed={view === value} onClick={() => selectView(value)} className={cn("h-10 px-3 text-muted-foreground", view === value && "bg-accent text-accent-foreground")}>
+              <Button key={value} type="button" size="sm" variant="ghost" aria-label={`Visualização ${label}`} aria-pressed={view === value} onClick={() => selectView(value)} className={cn("h-10 px-3 text-muted-foreground", view === value && "bg-card text-primary shadow-sm")}>
                 <Icon className="size-4" /><span className="hidden sm:inline">{label}</span>
               </Button>
             ))}

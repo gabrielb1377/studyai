@@ -22,11 +22,11 @@ function SidebarContent({ compact = false }: { compact?: boolean }) {
   const items = navigation.filter((item) => !item.advanced || preferences.mode === "advanced");
 
   return (
-    <div className="flex flex-col px-3 pb-10 pt-5">
+    <div className="flex flex-col px-3 pb-14 pt-4">
       <Link
         href="/"
         onClick={() => setMenuOpen(false)}
-        className={cn("mb-5 flex w-fit items-center gap-2.5 px-2 text-xl font-semibold tracking-[-0.04em]", compact && "mx-auto px-0")}
+        className={cn("mb-7 flex w-fit items-center gap-2.5 px-2 text-xl font-semibold tracking-[-0.04em]", compact && "mx-auto px-0")}
         aria-label="StudyAI — Dashboard"
       >
         <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -34,10 +34,10 @@ function SidebarContent({ compact = false }: { compact?: boolean }) {
         </span>
         {!compact && <>Study<span className="-ml-2 text-primary">AI</span></>}
       </Link>
-      <nav aria-label="Navegação principal" className="space-y-2">
+      <nav aria-label="Navegação principal" className="space-y-5">
         {navigationGroups.map(({ label: group, routes }) => (
-          <div key={group} role="group" aria-label={group} className="border-t pt-1.5">
-            {!compact && <p aria-hidden="true" className="px-3 py-1 text-xs font-medium text-muted-foreground">{group}</p>}
+          <div key={group} role="group" aria-label={group} className="space-y-0.5">
+            {!compact && <p aria-hidden="true" className="mb-1 px-3 py-1 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">{{"Praticar e acompanhar":"Praticar & Avaliar","Assistência e colaboração":"Colaborar","Preferências e dados":"Sistema"}[group] ?? group}</p>}
             {items.filter(({ href }) => routes.includes(href)).map(({ href, label, description, icon: Icon }) => (
               <Link
                 key={href}
@@ -47,10 +47,10 @@ function SidebarContent({ compact = false }: { compact?: boolean }) {
                 aria-label={compact ? label : undefined}
                 title={compact ? `${label} — ${description}` : undefined}
                 className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm motion-safe:transition-colors",
+                  "flex min-h-11 items-center gap-3 rounded-[10px] md:min-h-10 px-3 text-sm motion-safe:transition-colors",
                   compact && "justify-center px-2",
                   isNavigationCurrent(pathname, href)
-                    ? "bg-accent font-semibold text-accent-foreground"
+                    ? "bg-accent font-semibold text-primary shadow-[inset_3px_0_var(--brand)]"
                     : "text-muted-foreground hover:bg-accent/55 hover:text-foreground",
                 )}
               >
@@ -90,7 +90,7 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className={cn("sticky top-0 hidden h-dvh shrink-0 border-r bg-sidebar lg:block", compact ? "w-20" : "w-60")}>
+      <aside className={cn("sticky top-0 hidden h-dvh shrink-0 border-r bg-sidebar md:block", compact ? "w-[72px]" : "w-[232px]")}>
         <div className="h-full overflow-y-auto"><SidebarContent compact={compact} /></div>
         <button type="button" onClick={toggleCompact} className="absolute bottom-5 right-0 flex size-8 translate-x-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-foreground" aria-label={compact ? "Expandir menu" : "Recolher menu"} title={compact ? "Expandir menu" : "Recolher menu"}>
           {compact ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}

@@ -21,7 +21,7 @@ export function ProvasClient({ requestedExamId }: { requestedExamId?: string }) 
   const sessionOwner = auth.session?.user.id ?? session.userId;
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-5">
       {error ? (
         <p role="status" className="text-sm text-muted-foreground">
           Os estudos não puderam ser carregados agora. Seus vínculos existentes foram preservados.

@@ -21,10 +21,19 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
   const remainingMinutes = record ? Math.max(0, Math.ceil((record.readingTimeMinutes ?? 0) * (100 - record.progress) / 100)) : 0;
   return (
     <section
-      className="relative flex flex-col rounded-xl border bg-card p-4 sm:p-6"
+      className="relative isolate flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl border bg-card p-5 sm:p-7"
       aria-labelledby="continue-title"
     >
-      <div className="relative z-10 max-w-md">
+      <svg viewBox="0 0 240 200" fill="none" aria-hidden="true" className="pointer-events-none absolute -right-3 top-1/2 hidden w-[32%] max-w-64 -translate-y-1/2 sm:block">
+        <path d="M8 110 123 42l111 59-114 69Z" stroke="var(--brand)" strokeDasharray="3 5"/>
+        {[42,26,10].map((dy,i) => <g key={dy} transform={`translate(0 ${dy})`}>
+          <path d="m29 86 88-54 96 44v7l-89 56-95-46Z" fill={["#3730A3","#4F46E5","#6366F1"][i]}/>
+          <path d="m29 86 88-54 96 44-89 55Z" fill={i===2?"#E0E7FF":"#A5B4FC"} stroke="#818CF8"/>
+        </g>)}
+        <path d="m80 88 52 24m-39-32 34 16m-21-24 51 24" stroke="#6366F1" strokeWidth="4" strokeLinecap="round"/>
+        <path d="m159 60 22 10-28 17-4-9-17-2Z" fill="#4F46E5"/>
+      </svg>
+      <div className="relative z-10 min-w-0 break-words sm:w-[68%]">
         <p className="type-eyebrow mb-3 text-primary">
           Continue de onde parou
         </p>
@@ -39,14 +48,14 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
         >
           {record.title}
         </h2>
-        <dl className="mt-4 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+        <dl className="mt-3 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
           <div><dt className="inline font-medium text-foreground">Último arquivo: </dt><dd className="inline">{lastMaterial?.name ?? "—"}</dd></div>
           <div><dt className="inline font-medium text-foreground">Última página: </dt><dd className="inline">{pdfState?.page ?? "—"}</dd></div>
           <div><dt className="inline font-medium text-foreground">Capítulo: </dt><dd className="inline">{chapter?.title ?? "—"}</dd></div>
           <div><dt className="inline font-medium text-foreground">Tempo restante: </dt><dd className="inline">{remainingMinutes} min</dd></div>
           <div className="sm:col-span-2"><dt className="inline font-medium text-foreground">Último acesso: </dt><dd className="inline">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(record.lastAccessedAt))}</dd></div>
         </dl>
-        <div className="mt-7 flex flex-wrap items-center gap-4">
+        <div className="mt-5 flex flex-wrap items-center gap-4">
           <Button asChild size="lg">
             <a href={`/estudo?tema=${encodeURIComponent(record.studyId)}`}>
               Continuar estudando

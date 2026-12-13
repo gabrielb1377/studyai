@@ -25,7 +25,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           id="conteudo"
           tabIndex={-1}
-          className="app-main page-enter mx-auto w-full max-w-[1560px] px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 outline-none sm:px-6 sm:pt-7 lg:px-8 lg:pb-10 xl:px-10 2xl:px-12"
+          className="app-main page-enter mx-auto w-full max-w-[1440px] px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-5 outline-none sm:px-6 sm:pt-7 md:pb-12 lg:px-9 xl:px-12"
         >
           {children}
         </main>

@@ -48,9 +48,9 @@ export function SettingsHub() {
     localStorage.setItem("studyai:settings-category", next);
   }
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[220px_minmax(0,760px)]">
-      <nav aria-label="Categorias de configurações" className="flex min-w-0 flex-wrap gap-1 border-b pb-3 lg:sticky lg:top-5 lg:block lg:space-y-1 lg:border-b-0 lg:border-r lg:pr-3">
-        {visible.map((item) => { const Icon = item.icon; return <button key={item.id} type="button" aria-current={category === item.id ? "true" : undefined} onClick={() => selectCategory(item.id)} className={cn("flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm transition-colors lg:w-full", category === item.id ? "bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}><Icon className="size-4" aria-hidden="true" />{item.label}</button>; })}
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[208px_minmax(0,840px)]">
+      <nav aria-label="Categorias de configurações" className="flex min-w-0 flex-wrap gap-1 border-b pb-3 lg:sticky lg:top-20 lg:block lg:space-y-1 lg:border-b-0 lg:border-r lg:pr-3">
+        {visible.map((item) => { const Icon = item.icon; return <button key={item.id} type="button" aria-current={category === item.id ? "true" : undefined} onClick={() => selectCategory(item.id)} className={cn("flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm transition-colors lg:w-full", category === item.id ? "bg-accent font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}><Icon className="size-4" aria-hidden="true" />{item.label}</button>; })}
       </nav>
       <div className="min-w-0 space-y-5">
         {category === "interface" && <><ExperienceSettings /><AppearanceSettings /></>}
