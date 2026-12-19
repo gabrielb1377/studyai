@@ -139,6 +139,16 @@ function downloadTextFile(fileName: string, content: string, mimeType: string) {
 
 export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
   const [step, setStep] = useState<WizardStep>(1);
+  const stepperRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const stepper = stepperRef.current;
+    const active = stepper?.querySelector('[aria-current="step"]');
+    if (!stepper || !active) return;
+    const rail = stepper.getBoundingClientRect();
+    const button = active.getBoundingClientRect();
+    if (button.right > rail.right) stepper.scrollLeft += button.right - rail.right;
+    else if (button.left < rail.left) stepper.scrollLeft += button.left - rail.left;
+  }, [step]);
   const [sourceKind, setSourceKind] = useState<ImportSourceKind>("paste");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [pastedText, setPastedText] = useState("");
@@ -507,7 +517,10 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
   return (
     <div className="space-y-5 pb-16">
       {/* Stepper */}
-      <nav aria-label="Etapas da importação de provas" className="overflow-x-auto pb-1">
+      <p role="status" className="text-xs font-medium text-muted-foreground sm:hidden">
+        Etapa {step} de {STEPS.length} · {STEPS[step - 1].label}
+      </p>
+      <nav ref={stepperRef} aria-label="Etapas da importação de provas" className="overflow-x-auto pb-1">
         <ol className="flex min-w-max items-center gap-1.5 text-xs">
           {STEPS.map((item) => {
             const active = item.id === step;

@@ -141,11 +141,13 @@ test("EX-2B UI: início, autosave, reload e envio", async ({ browser, baseURL })
     await participantContext.setOffline(false);
     await page.getByRole("button", {name: "Tentar salvar novamente"}).click();
     await expect(page.getByText("Respostas salvas")).toBeVisible();
+    const sessionChange = await page.evaluate(() => localStorage.getItem("studyai:session-change"));
     await page.reload();
     await expect(page.getByLabel("Falso", {exact: true})).toBeChecked();
     const secondTab = await participantContext.newPage();
     await secondTab.goto(`/provas/studio/aplicacoes/${app.id}`);
     await expect(secondTab.getByLabel("Falso", {exact: true})).toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem("studyai:session-change"))).toBe(sessionChange);
     await page.getByLabel("Verdadeiro", {exact: true}).check();
     await expect(page.getByText("Respostas salvas")).toBeVisible();
     await secondTab.getByLabel("Verdadeiro", {exact: true}).check();

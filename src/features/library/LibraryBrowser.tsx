@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useStudyEngine } from "@/features/study/hooks/useStudyEngine";
 import { useFlashcards } from "@/features/flashcards/useFlashcards";
 import { useQuiz } from "@/features/quiz/useQuiz";
+import { isProcessingImportedMaterial, recoverInterruptedImports } from "@/features/import/material-import-recovery";
 import { useSummaries } from "@/features/summaries/hooks/useSummaries";
 
 export type LibraryView = "grid" | "list" | "compact";
@@ -48,6 +49,26 @@ function LibraryContent() {
   const { cards: flashcards } = useFlashcards();
   const { questions: quizQuestions } = useQuiz();
   const { summaries } = useSummaries();
+  const hasProcessingMaterials = materials.some(isProcessingImportedMaterial);
+  useEffect(() => {
+    if (!hasProcessingMaterials) return;
+    let checking = false;
+    let active = true;
+    const check = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        await recoverInterruptedImports();
+      } finally {
+        if (active) await refresh();
+        checking = false;
+      }
+    };
+    const checkInBackground = () => { void check().catch(() => undefined); };
+    checkInBackground();
+    const interval = window.setInterval(checkInBackground, 2_000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [hasProcessingMaterials, refresh]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MaterialFilter>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);

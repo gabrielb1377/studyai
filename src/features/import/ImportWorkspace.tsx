@@ -29,15 +29,20 @@ export function ImportWorkspace() {
     transcriptionMode,
     setTranscriptionMode,
     cancelImport,
+    queueRetry,
   } = useImport();
   const processing = phase === "processing";
   const addFilesRef = useRef(addFiles);
   addFilesRef.current = addFiles;
+  const queueRetryRef = useRef(queueRetry);
+  queueRetryRef.current = queueRetry;
   const hasPendingFiles = files.some(
     (file) => file.status === "uploaded" || file.status === "error",
   );
 
   useEffect(() => {
+    const retry = new URLSearchParams(window.location.search).get("tentarNovamente");
+    if (retry) void queueRetryRef.current(retry).catch(() => undefined);
     void PWAService.consumeSharedFiles().then(async (shared) => { if (shared.length) await addFilesRef.current(shared); });
     const receiveNativeFiles = (event: Event) => {
       const urls = (event as CustomEvent<{ urls: string[] }>).detail.urls;

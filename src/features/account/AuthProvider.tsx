@@ -18,6 +18,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const sessionRef = useRef<AccountSession | null>(null);
   const transition = useRef<Promise<unknown>>(Promise.resolve());
+  const bootstrapped = useRef(false);
   const runTransition = useCallback(<T,>(operation: () => Promise<{ session: AccountSession | null; value: T }>, announce = true, persistCurrent = true) => {
     const next = transition.current.catch(() => undefined).then(async () => {
       setIsLoading(true);
@@ -51,9 +52,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     transition.current = next;
     return next;
   }, []);
-  const refresh = useCallback(() => runTransition(async () => ({ session: await AuthClient.restoreSession(), value: undefined })), [runTransition]);
+  const refresh = useCallback((announce = true) => runTransition(async () => ({ session: await AuthClient.restoreSession(), value: undefined }), announce), [runTransition]);
   useEffect(() => {
-    void refresh().catch(() => undefined);
+    if (!bootstrapped.current) {
+      bootstrapped.current = true;
+      // Reload only restores this tab. Other tabs keep their current operations.
+      void refresh(false).catch(() => undefined);
+    }
     const interval = window.setInterval(() => {
       void AuthClient.request("/auth/refresh", { method: "POST" }).then(() => refresh()).catch(() => undefined);
     }, 12 * 60_000);

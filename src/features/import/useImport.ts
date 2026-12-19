@@ -13,6 +13,7 @@ import { MaterialService } from "@/services/material-service";
 import { MaterialBinaryStorage } from "@/services/material-binary-storage";
 import type { DuplicateConflict, ImportFile, ImportPhase } from "@/types/import";
 import type { MaterialFileType } from "@/types/material";
+import { interruptedImportMessage, withMaterialImportLock } from "./material-import-recovery";
 import {
   getFileExtension,
   getFileContentHash,
@@ -39,6 +40,7 @@ export function useImport() {
   const [ocrMode, setOcrMode] = useState<OcrMode>("auto");
   const [transcriptionMode, setTranscriptionMode] = useState<MediaTranscriptionMode>("auto");
   const abortRef = useRef<AbortController | null>(null);
+  const storedRetries = useRef(new Set<string>());
 
   function cancelImport() {
     abortRef.current?.abort();
@@ -155,6 +157,28 @@ export function useImport() {
     };
   }
 
+  async function queueRetry(materialId: string) {
+    const generation = SessionOperationManager.current().generation;
+    const material = await MaterialService.findById(materialId);
+    if (!material || material.status !== "error" || material.error !== interruptedImportMessage) return;
+    const stored = await MaterialBinaryStorage.load(material);
+    const file = stored ?? MaterialRuntimeStore.get(material.id)?.file;
+    if (SessionOperationManager.current().generation !== generation) return;
+    if (!file) {
+      setFeedback(`Selecione novamente o arquivo ${material.name} para continuar.`);
+      return;
+    }
+    if (stored) storedRetries.current.add(material.id);
+    setFiles((current) => current.some((item) => item.id === material.id) ? current : [...current, {
+      id: material.id,
+      file,
+      extension: material.fileType,
+      contentHash: material.contentHash,
+      status: "uploaded",
+      progress: 0,
+    }]);
+  }
+
   function resolveDuplicates(action: DuplicateAction) {
     if (action !== "ignore") {
       setFiles((current) => [
@@ -175,6 +199,7 @@ export function useImport() {
   }
 
   function removeFile(id: string) {
+    storedRetries.current.delete(id);
     setFiles((current) => current.filter((file) => file.id !== id));
     setFeedback("");
   }
@@ -201,103 +226,106 @@ export function useImport() {
     const abortFromSession = () => controller.abort();
     sessionOperation.signal.addEventListener("abort", abortFromSession, { once: true });
     abortRef.current = controller;
+    let progressWrites = Promise.resolve();
 
     try {
-      const pendingFiles = files.filter(
-        (file) => file.status === "uploaded" || file.status === "error",
-      );
-      const extractionInputs = [];
-      for (const item of pendingFiles) {
-        sessionOperation.assertCurrent();
-        const existingMaterial = await MaterialService.findById(item.id);
-        sessionOperation.assertCurrent();
-        const material = existingMaterial
-          ? {
-              ...existingMaterial,
-              status: "processing" as const,
-              progress: 0,
-              error: undefined,
-              contentHash: item.contentHash ?? existingMaterial.contentHash,
-              updatedAt: new Date().toISOString(),
-            }
-          : MaterialService.createFromFile(
-              item.file,
-              item.extension as MaterialFileType,
-              item.id,
-              item.contentHash,
-            );
-        MaterialRuntimeStore.register(item.id, item.file);
-        const persistentBinary = await MaterialBinaryStorage.save(item.id, item.file);
-        sessionOperation.assertCurrent();
-        await MaterialService.upsert({ ...material, persistentBinary });
-        const organized = await OrganizationService.organizeImported(material.id);
-        sessionOperation.assertCurrent();
-        extractionInputs.push({ id: item.id, file: item.file, studyId: organized.studyId });
-      }
-      setFiles((current) =>
-        current.map((file) =>
-          pendingFiles.some((pending) => pending.id === file.id)
-            ? { ...file, status: "processing", progress: 10 }
-            : file,
-        ),
-      );
-
-      const results = await ExtractionPipeline.run(extractionInputs, {
-        ocrMode,
-        transcriptionMode,
-        signal: controller.signal,
-        onProgress: ({ fileId, status, progress, stage, message, errorDetails, cancelled }) => {
-          try {
+      const acquired = await withMaterialImportLock(async () => {
+        try {
+          const pendingFiles = files.filter(
+            (file) => file.status === "uploaded" || file.status === "error",
+          );
+          const extractionInputs = [];
+          for (const item of pendingFiles) {
             sessionOperation.assertCurrent();
-          } catch {
-            return;
+            const existingMaterial = await MaterialService.findById(item.id);
+            sessionOperation.assertCurrent();
+            const material = existingMaterial
+              ? {
+                  ...existingMaterial,
+                  status: "processing" as const,
+                  progress: 0,
+                  error: undefined,
+                  contentHash: item.contentHash ?? existingMaterial.contentHash,
+                  updatedAt: new Date().toISOString(),
+                }
+              : MaterialService.createFromFile(
+                  item.file,
+                  item.extension as MaterialFileType,
+                  item.id,
+                  item.contentHash,
+                );
+            MaterialRuntimeStore.register(item.id, item.file);
+            // Overwriting the source in OPFS can invalidate the File snapshot being retried.
+            const persistentBinary = storedRetries.current.has(item.id)
+              || await MaterialBinaryStorage.save(item.id, item.file);
+            sessionOperation.assertCurrent();
+            await MaterialService.upsert({ ...material, persistentBinary });
+            const organized = await OrganizationService.organizeImported(material.id);
+            sessionOperation.assertCurrent();
+            extractionInputs.push({ id: item.id, file: item.file, studyId: organized.studyId });
           }
-          void MaterialService.update(fileId, {
-            progress,
-            status: status === "extracted" ? "ready" : status,
-          });
-          setFiles((current) => current.map((file) => file.id === fileId
-            ? {
-                ...file,
-                status: status === "extracted" ? "complete" : status,
-                progress,
-                stage,
-                message: cancelled ? "Cancelado; conteúdo parcial preservado." : message,
-                errorDetails,
+          setFiles((current) =>
+            current.map((file) =>
+              pendingFiles.some((pending) => pending.id === file.id)
+                ? { ...file, status: "processing", progress: 10 }
+                : file,
+            ),
+          );
+
+          await ExtractionPipeline.run(extractionInputs, {
+            ocrMode,
+            transcriptionMode,
+            signal: controller.signal,
+            onProgress: ({ fileId, status, progress, stage, message, errorDetails, cancelled }) => {
+              try {
+                sessionOperation.assertCurrent();
+              } catch {
+                return;
               }
-            : file,
-          ));
-        },
-      });
-      sessionOperation.assertCurrent();
-      for (const result of results) {
-        sessionOperation.assertCurrent();
-        if (result.status === "error") {
-          await MaterialService.update(result.fileId, {
-            status: "error",
-            progress: 100,
-            error: result.error,
+              progressWrites = progressWrites.then(async () => {
+                sessionOperation.assertCurrent();
+                await MaterialService.update(fileId, {
+                  progress,
+                  status: status === "extracted" ? "ready" : status,
+                  error: status === "error" ? message : undefined,
+                });
+              }).catch(() => undefined);
+              setFiles((current) => current.map((file) => file.id === fileId
+                ? {
+                    ...file,
+                    status: status === "extracted" ? "complete" : status,
+                    progress,
+                    stage,
+                    message: cancelled ? "Cancelado; conteúdo parcial preservado." : message,
+                    errorDetails,
+                  }
+                : file,
+              ));
+            },
           });
-          setFiles((current) => current.map((file) => file.id === result.fileId
-            ? { ...file, errorDetails: result.errorDetails }
-            : file,
-          ));
-        } else {
-          await MaterialService.update(result.fileId, { status: "ready", progress: 100, error: undefined });
+          await progressWrites;
+          sessionOperation.assertCurrent();
+          setPhase("complete");
+          if (controller.signal.aborted) {
+            setFiles((current) => current.map((file) => file.status === "processing"
+              ? { ...file, status: "uploaded", progress: 0, message: "Cancelado antes do processamento." }
+              : file));
+            setFeedback("Importação cancelada. Os arquivos e páginas já concluídos foram preservados.");
+          }
+        } finally {
+          await progressWrites;
         }
-      }
-      setPhase("complete");
-      if (controller.signal.aborted) {
-        setFiles((current) => current.map((file) => file.status === "processing"
-          ? { ...file, status: "uploaded", progress: 0, message: "Cancelado antes do processamento." }
-          : file));
-        setFeedback("Importação cancelada. Os arquivos e páginas já concluídos foram preservados.");
-      }
-    } catch {
-      if (sessionOperation.signal.aborted) {
-        setFeedback("Importação interrompida porque a sessão foi alterada.");
+      });
+      if (!acquired) {
+        setFeedback("Já existe uma importação ativa nesta conta. Aguarde para tentar novamente.");
         setPhase("idle");
       }
+    } catch {
+      setFeedback(sessionOperation.signal.aborted
+        ? "Importação interrompida porque a sessão foi alterada."
+        : "Importação interrompida. Volte à Biblioteca para tentar novamente.");
+      setFiles((current) => current.map((file) => file.status === "processing" ? { ...file, status: "error" } : file));
+      setPhase("idle");
     } finally {
       abortRef.current = null;
       sessionOperation.signal.removeEventListener("abort", abortFromSession);
@@ -331,5 +359,6 @@ export function useImport() {
     transcriptionMode,
     setTranscriptionMode,
     cancelImport,
+    queueRetry,
   };
 }

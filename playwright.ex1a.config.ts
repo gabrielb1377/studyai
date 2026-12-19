@@ -33,6 +33,9 @@ if (process.env.FUTURE_PG_FIXTURE === "1") specs.push("future-modules-wave6.spec
 export default defineConfig({
   testDir: "./tests",
   testMatch: specs,
+  ...(process.env.EX2B_PG_FIXTURE === "1" || process.env.EX2E_PG_FIXTURE === "1"
+    ? { globalSetup: "./tests/helpers/exam-reload-warmup.ts" }
+    : {}),
   workers: 1,
   retries: 0,
   timeout: 75_000,

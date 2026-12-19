@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { interruptedImportMessage } from "@/features/import/material-import-recovery";
 import { formatFileSize } from "@/features/import/import-utils";
 import type { Material } from "@/types/material";
 import type { ExtractedContent } from "@/features/extraction/ExtractionTypes";
@@ -32,6 +33,7 @@ export function MaterialCard({ material, content, knowledge, view = "grid", sele
   const [showDetails, setShowDetails] = useState(false);
   const generatedByAcademy = material.sourceType === "ai-generated";
   const generatedByLab = material.sourceType === "lab";
+  const interrupted = material.status === "error" && material.error === interruptedImportMessage;
   const typeInfo = materialTypes[material.fileType];
   const Icon = generatedByLab ? FlaskConical : generatedByAcademy ? Sparkles : typeInfo.icon;
   const generatedExportLabel = material.academyMaterialKind
@@ -148,10 +150,14 @@ export function MaterialCard({ material, content, knowledge, view = "grid", sele
         </dl>
         <div className={cn("space-y-2", view === "grid" ? "mb-4 border-t pt-4" : "my-3 sm:my-0")}>
           <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>{generatedByAcademy || generatedByLab ? "Pronto" : material.status === "ready" ? "Extraído" : material.status === "error" ? "Erro" : "Processando"}</span>
-            <span>{material.progress}%</span>
+            <span>{interrupted ? material.error : generatedByAcademy || generatedByLab ? "Pronto" : material.status === "ready" ? "Extraído" : material.status === "error" ? "Erro" : "Processando"}</span>
+            {!interrupted && <span>{material.progress}%</span>}
           </div>
-          <Progress value={material.progress} aria-label={`Progresso de ${material.name}`} />
+          {interrupted ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/importar?tentarNovamente=${encodeURIComponent(material.id)}`}>Tentar novamente</Link>
+            </Button>
+          ) : <Progress value={material.progress} aria-label={`Progresso de ${material.name}`} />}
         </div>
         {view === "grid" && content?.metadata.keywords?.length ? (
           <p className="mb-4 line-clamp-2 text-xs leading-5 text-muted-foreground">
