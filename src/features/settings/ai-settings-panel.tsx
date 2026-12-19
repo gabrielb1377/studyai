@@ -13,6 +13,7 @@ import type {
   AISelectionMode,
 } from "@/features/ai/AIProvider";
 import { AISettings, aiProviderOptions } from "@/features/ai/AISettings";
+import { AIUsageBudgetPanel } from "./AIUsageBudgetPanel";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
@@ -80,29 +81,33 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
   }, [refreshStatus]);
 
   const activeStatus = useMemo(() => {
-    const statuses = managerStatus?.providers ?? [];
-    if (mode === "manual") return statuses.find((item) => item.provider === provider);
-    return [...statuses]
-      .filter((item) => item.available)
-      .sort((left, right) => left.latencyMs - right.latencyMs)[0];
-  }, [managerStatus, mode, provider]);
+    return (managerStatus?.providers ?? []).find((item) => item.provider === provider);
+  }, [managerStatus, provider]);
 
   const activeModel = activeStatus
     ? models[activeStatus.provider] ?? activeStatus.models[0]?.name ?? "—"
     : models[provider] ?? "—";
 
+  useEffect(() => {
+    const first = activeStatus?.available ? activeStatus.models[0]?.name : undefined;
+    if (isReady && mode === "manual" && first && !models[provider]) {
+      setModels((current) => ({ ...current, [provider]: first }));
+      AISettings.saveModel(provider, first);
+    }
+  }, [activeStatus, isReady, mode, models, provider]);
+
   return (
-    <Card className="max-w-4xl shadow-none">
+    <Card className="min-w-0 max-w-4xl shadow-none">
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <CardTitle className="text-base">Gerenciador de IA</CardTitle>
-            <CardDescription>Selecione manualmente ou deixe o StudyAI usar o provider online mais rápido.</CardDescription>
+            <CardDescription>Escolha o provedor e o modelo para suas solicitações.</CardDescription>
           </div>
-          <Bot className="size-5 text-primary" aria-hidden="true" />
+          <Bot className="size-5 shrink-0 text-primary" aria-hidden="true" />
         </div>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="min-w-0 space-y-5">
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Modo de seleção</legend>
           <div className="inline-flex rounded-lg border bg-muted/30 p-1">
@@ -125,23 +130,23 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
           </div>
           <p className="text-xs text-muted-foreground">
             {mode === "automatic"
-              ? "O menor tempo de resposta entre os providers online define a primeira tentativa."
-              : "Somente o provider escolhido será utilizado."}
+              ? "O Tutor escolhe um modelo compatível e disponível, priorizando execução local ou sua chave. Falhas ainda exigem consentimento para trocar de provider."
+              : "Somente o provider e o modelo escolhidos serão utilizados; nenhuma troca ocorre sem seu consentimento."}
           </p>
         </fieldset>
 
-        <label className="grid gap-2 text-sm font-medium sm:max-w-md">
+        <label className="grid min-w-0 gap-2 text-sm font-medium sm:max-w-md">
           Provider preferencial
           <select
             aria-label="Provider de IA"
             value={provider}
-            disabled={!isReady || mode === "automatic"}
+            disabled={!isReady}
             onChange={(event) => {
               const nextProvider = event.target.value as AIProviderId;
               setProvider(nextProvider);
               AISettings.save(nextProvider);
             }}
-            className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-10 w-full min-w-0 max-w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
             {aiProviderOptions.map((option) => (
               <option key={option.id} value={option.id}>{option.label}</option>
@@ -149,34 +154,33 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
           </select>
         </label>
 
-        {mode === "manual" && (
-          <label className="grid gap-2 text-sm font-medium sm:max-w-md">
-            Modelo do provider
-            <select
-              aria-label={provider === "ollama" ? "Modelo do Ollama" : `Modelo do ${provider}`}
-              value={models[provider] ?? activeStatus?.models[0]?.name ?? ""}
-              disabled={!activeStatus?.available || activeStatus.models.length === 0}
-              onChange={(event) => {
-                const nextModels = { ...models, [provider]: event.target.value };
-                setModels(nextModels);
-                AISettings.saveModel(provider, event.target.value);
-              }}
-              className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {activeStatus?.models.length ? activeStatus.models.map((item) => (
-                <option key={item.name} value={item.name}>{item.name}</option>
-              )) : <option value="">Nenhum modelo encontrado</option>}
-            </select>
-          </label>
-        )}
+        <label className="grid min-w-0 gap-2 text-sm font-medium sm:max-w-md">
+          Modelo do provider
+          <select
+            aria-label={provider === "ollama" ? "Modelo do Ollama" : `Modelo do ${provider}`}
+            value={models[provider] ?? activeStatus?.models[0]?.name ?? ""}
+            disabled={!activeStatus?.available || activeStatus.models.length === 0}
+            onChange={(event) => {
+              const nextModels = { ...models, [provider]: event.target.value };
+              setModels(nextModels);
+              AISettings.saveModel(provider, event.target.value);
+            }}
+            className="h-10 w-full min-w-0 max-w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {models[provider] && !activeStatus?.models.some((item) => item.name === models[provider]) && <option value={models[provider]}>Modelo salvo indisponível: {models[provider]}</option>}
+            {activeStatus?.models.length ? activeStatus.models.map((item) => (
+              <option key={item.name} value={item.name}>{item.name}</option>
+            )) : <option value="">Nenhum modelo encontrado</option>}
+          </select>
+        </label>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div aria-live="polite" className="text-sm">
+          <div aria-live="polite" className="min-w-0 text-sm">
             Provider atual: <strong>{activeStatus?.provider ?? "Nenhum disponível"}</strong>
             {activeStatus?.available ? ` · ${activeModel}` : ""}
           </div>
           <Button type="button" variant="outline" size="sm" onClick={() => void refreshStatus(true)} disabled={isRefreshing}>
-            <RefreshCw className={isRefreshing ? "animate-spin" : undefined} aria-hidden="true" />
+            <RefreshCw className={isRefreshing ? "animate-spin motion-reduce:animate-none" : undefined} aria-hidden="true" />
             {isRefreshing ? "Verificando..." : "Atualizar status"}
           </Button>
         </div>
@@ -186,8 +190,8 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
             const status = managerStatus?.providers.find((item) => item.provider === option.id);
             const selectedModel = models[option.id] ?? status?.models[0]?.name ?? "—";
             return (
-              <div key={option.id} className="rounded-lg border bg-muted/15 p-4">
-                <div className="flex items-center justify-between gap-3">
+              <div key={option.id} className="min-w-0 rounded-lg border bg-muted/15 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-medium">{option.label}</p>
                   <Badge variant={status?.available ? "secondary" : "outline"}>
                     <span className={`size-1.5 rounded-full ${status?.available ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
@@ -205,7 +209,7 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
                   <div className="col-span-2"><dt className="text-muted-foreground">Último erro</dt><dd className={status?.lastError || status?.error ? "text-destructive" : undefined}>{status?.lastError ?? status?.error ?? "Nenhum erro registrado"}</dd></div>
                 </dl>
                 <Button type="button" variant="outline" size="sm" className="mt-4 w-full" disabled={testingProvider === option.id} onClick={() => void testProvider(option.id)}>
-                  <RefreshCw className={testingProvider === option.id ? "animate-spin" : undefined} />
+                  <RefreshCw className={testingProvider === option.id ? "animate-spin motion-reduce:animate-none" : undefined} />
                   {testingProvider === option.id ? "Testando..." : "Testar conexão"}
                 </Button>
               </div>
@@ -219,6 +223,9 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
           <div><p className="text-xs text-muted-foreground">Tokens</p><p className="mt-1 font-medium">{managerStatus?.statistics.tokens?.toLocaleString("pt-BR") ?? "—"}</p></div>
           <div><p className="text-xs text-muted-foreground">Fallbacks</p><p className="mt-1 font-medium">{managerStatus?.statistics.fallbacks ?? 0}</p></div>
         </div>}
+
+        {/* Painel AL-2: Uso e Orçamento de IA (somente leitura, isolado por conta) */}
+        <AIUsageBudgetPanel selectedProvider={provider} />
       </CardContent>
     </Card>
   );

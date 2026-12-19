@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { BrainCircuit, ClipboardCheck, NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SummaryList } from "@/features/summaries/SummaryList";
 import type { StudyRecord } from "@/types/study-engine";
-import { FlashcardWorkspace } from "@/features/flashcards/FlashcardWorkspace";
-import { QuizWorkspace } from "@/features/quiz/QuizWorkspace";
-import { NotesWorkspace } from "@/features/notes/NotesWorkspace";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isPlainShortcut } from "@/lib/keyboard";
 import { hasStructuredStudyContent } from "./services/StudyEngine";
+
+const loading = () => <Skeleton className="h-48 w-full" />;
+const FlashcardWorkspace = dynamic(() => import("@/features/flashcards/FlashcardWorkspace").then((module) => module.FlashcardWorkspace), { loading });
+const QuizWorkspace = dynamic(() => import("@/features/quiz/QuizWorkspace").then((module) => module.QuizWorkspace), { loading });
+const NotesWorkspace = dynamic(() => import("@/features/notes/NotesWorkspace").then((module) => module.NotesWorkspace), { loading });
 
 const toolIcons = { flashcards: BrainCircuit, quiz: ClipboardCheck, notes: NotebookPen };
 const tools = [
@@ -23,6 +28,20 @@ export function StudyToolsTab({ study }: { study: StudyRecord }) {
   const [isQuizWorkspaceOpen, setIsQuizWorkspaceOpen] = useState(false);
   const [isNotesWorkspaceOpen, setIsNotesWorkspaceOpen] = useState(false);
   const hasStructuredContent = hasStructuredStudyContent(study);
+  const anyOpen = isFlashcardWorkspaceOpen || isQuizWorkspaceOpen || isNotesWorkspaceOpen;
+  // Esc fecha a ferramenta aberta (fora de campos de edição e de diálogos).
+  useEffect(() => {
+    if (!anyOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !isPlainShortcut(event, { allowButtonFocus: true })) return;
+      if (document.querySelector("[role='dialog']")) return;
+      setIsFlashcardWorkspaceOpen(false);
+      setIsQuizWorkspaceOpen(false);
+      setIsNotesWorkspaceOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [anyOpen]);
   return (
     <section aria-labelledby="study-tools-title" className="space-y-5">
       <div>

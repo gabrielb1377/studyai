@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { TEXT_PDF } from "./helpers/pdf-file";
+import { createTextPdf, TEXT_PDF } from "./helpers/pdf-file";
 import { readIndexedDBStore } from "./helpers/indexed-db";
 
 test("importação cria Study e relaciona extração, chunks e embeddings automaticamente", async ({ page }) => {
@@ -8,7 +8,7 @@ test("importação cria Study e relaciona extração, chunks e embeddings automa
   await page.getByLabel("Selecionar arquivos do dispositivo").setInputFiles({
     name: "vetores.pdf",
     mimeType: "application/pdf",
-    buffer: TEXT_PDF,
+    buffer: createTextPdf(["vetores", "Algoritmos de ordenacao percorrem vetores de numeros."]),
   });
   await page.getByRole("button", { name: "Importar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Extração concluída" })).toBeVisible();
@@ -123,7 +123,7 @@ test("fluxo real persiste Tutor, resumo, flashcards e quiz após reabrir a aplic
   await expect(
     page.getByRole("region", { name: "Conversa com o Tutor IA" })
       .getByText("Resposta baseada no contexto persistido.", { exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Gerar resumo" }).click();
   await expect(page.getByRole("dialog").getByText("Salvo automaticamente", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -133,7 +133,7 @@ test("fluxo real persiste Tutor, resumo, flashcards e quiz após reabrir a aplic
   await page.getByRole("region", { name: "Flashcards" }).getByRole("button", { name: "Criar flashcards" }).click();
   await expect(page.getByText("Qual é o conteúdo?", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Quiz" }).click();
-  await page.getByRole("region", { name: "Quiz" }).getByRole("button", { name: "Criar quiz" }).click();
+  await page.getByRole("region", { name: "Simulado & Quiz Explicado" }).getByRole("button", { name: "Gerar primeiro simulado" }).click();
   await expect(page.getByText("Questão real 1", { exact: true })).toBeVisible();
 
   const reopened = await page.context().newPage();

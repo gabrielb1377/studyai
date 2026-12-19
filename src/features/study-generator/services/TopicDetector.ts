@@ -11,6 +11,11 @@ function cleanFileTitle(fileName: string) {
   return fileName.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
+function isMeaningfulTitle(value: string) {
+  const text = value.trim();
+  return text.length >= 6 && /\p{L}{3}/u.test(text) && !/^R\$\s*\d/iu.test(text);
+}
+
 function unique(values: readonly string[]) {
   const seen = new Set<string>();
   return values.filter((value) => {
@@ -88,7 +93,8 @@ function createChapters(text: string, sections: readonly DocumentSection[]): Stu
 function chapterTopic(chapter: StudyChapter) {
   if (!(["unit", "chapter", "section"] as StudyChapterMarker[]).includes(chapter.marker)) return undefined;
   const parsed = parseMarker(chapter.title);
-  return parsed?.detail;
+  const detail = parsed?.detail?.replace(/[.!?]+$/, "").trim();
+  return detail && isMeaningfulTitle(detail) ? detail : undefined;
 }
 
 export const TopicDetector = {
@@ -97,7 +103,9 @@ export const TopicDetector = {
       .filter((section) => section.type === "title" || section.type === "heading")
       .map((section) => section.text.replace(/^#+\s*/, "").trim())
       .filter(Boolean);
-    const meaningfulHeadings = headings.filter((heading) => !parseMarker(heading));
+    const meaningfulHeadings = headings
+      .filter((heading) => !parseMarker(heading) && isMeaningfulTitle(heading))
+      .map((heading) => heading.replace(/[.!?]+$/, "").trim());
     const fileTitle = cleanFileTitle(fileName);
     const titleCandidate = meaningfulHeadings[0] || fileTitle;
     const title = GENERIC_TITLES.has(normalizeForDetection(titleCandidate)) ? "Documento sem título" : titleCandidate;

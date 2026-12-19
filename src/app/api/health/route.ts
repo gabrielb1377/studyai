@@ -3,6 +3,8 @@ import packageJson from "../../../../package.json";
 import { postgresHealth } from "@/server/database/Postgres";
 import { ObjectStorage } from "@/server/storage/ObjectStorage";
 import { Telemetry } from "@/server/observability/Telemetry";
+import { clientAddressSource } from "@/server/security/RateLimit";
+import { EmailService } from "@/server/auth/EmailService";
 
 export const dynamic = "force-dynamic";
 
@@ -13,17 +15,29 @@ export async function GET(request: Request) {
   ]);
   const includeRuntime = process.env.NODE_ENV !== "production" || Boolean(process.env.HEALTH_SECRET && request.headers.get("x-health-secret") === process.env.HEALTH_SECRET);
   const production = process.env.NODE_ENV === "production";
-  const configuredUrl = process.env.APP_URL?.trim();
+  const env = process.env as Record<string, string | undefined>;
+  const unwrap = (raw: string | undefined) => {
+    const t = raw?.trim();
+    if (!t) return undefined;
+    return t.length >= 2 && ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) ? t.slice(1, -1).trim() || undefined : t;
+  };
+  const candidates = [unwrap(env["APP_URL"]), unwrap(env["RENDER_EXTERNAL_URL"]), unwrap(env["NEXT_PUBLIC_APP_URL"])].filter((v): v is string => Boolean(v));
   let publicUrlReady = !production;
-  if (configuredUrl) {
-    try {
-      publicUrlReady = new URL(configuredUrl).protocol === "https:";
-    } catch {
-      publicUrlReady = false;
-    }
+  if (candidates.length > 0) {
+    publicUrlReady = candidates.some((candidate) => {
+      try {
+        return new URL(candidate).protocol === "https:";
+      } catch {
+        return false;
+      }
+    });
   }
+  const clientAddress = clientAddressSource();
+  const clientAddressReady = !production || clientAddress !== "none";
+  const authSecretConfigured = Boolean(env["AUTH_SECRET"]?.trim() && env["AUTH_SECRET"].trim().length >= 32);
+  const authSecretReady = !production || authSecretConfigured;
   const ready = production
-    ? publicUrlReady && database.available && database.schemaReady && storage.available
+    ? publicUrlReady && clientAddressReady && authSecretReady && database.available && database.schemaReady && storage.available
     : true;
   const publicDatabase = {
     available: database.available,
@@ -45,7 +59,12 @@ export async function GET(request: Request) {
     database: database.mode,
     objectStorage: publicStorage,
     checks: {
-      application: { publicUrlConfigured: publicUrlReady },
+      application: {
+        publicUrlConfigured: publicUrlReady,
+        clientAddressConfigured: clientAddressReady,
+        authSecretConfigured,
+        emailConfigured: EmailService.configured(),
+      },
       database: includeRuntime ? database : publicDatabase,
       objectStorage: includeRuntime ? storage : publicStorage,
     },

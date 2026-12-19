@@ -1,4 +1,4 @@
-import { BookOpen, Bot, Database, FlaskConical, FolderTree, GraduationCap, House, Library, Settings, Upload, UserRound, UsersRound } from "lucide-react";
+import { BookOpen, Bot, BrainCircuit, Calendar, Database, FlaskConical, FolderTree, Gamepad2, GraduationCap, House, Library, Settings, Target, Upload, UserRound, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavigationItem = {
@@ -36,10 +36,35 @@ export const navigation = [
     description: "Estude qualquer tema sem importar arquivos",
   },
   {
+    href: "/provas",
+    label: "Semana de Prova",
+    icon: Calendar,
+    description: "Planeje suas revisões e provas",
+  },
+  {
+    href: "/planejamento",
+    label: "Planejamento",
+    icon: Target,
+    description: "Metas, prioridades e cronograma",
+  },
+  {
+    href: "/aprendizagem",
+    label: "Aprendizagem",
+    icon: BrainCircuit,
+    description: "Dificuldades, erros e revisões direcionadas",
+  },
+  {
     href: "/lab",
     label: "Laboratório",
     icon: FlaskConical,
     description: "Pratique código, SQL e diagramas",
+  },
+  {
+    href: "/modulos",
+    label: "Módulos",
+    icon: Gamepad2,
+    description: "Jogos de revisão, progresso e ferramentas avançadas",
+    advanced: true,
   },
   {
     href: "/tutor",
@@ -87,3 +112,14 @@ export const navigation = [
     description: "Sincronização e segurança",
   },
 ] satisfies NavigationItem[];
+
+export const navigationGroups = [
+  { label: "Estudar", routes: ["/", "/biblioteca", "/estudo", "/academy", "/importar"] },
+  { label: "Praticar e acompanhar", routes: ["/provas", "/lab", "/planejamento", "/aprendizagem", "/modulos"] },
+  { label: "Assistência e colaboração", routes: ["/tutor", "/salas"] },
+  { label: "Preferências e dados", routes: ["/configuracoes", "/conta", "/organizar", "/storage"] },
+];
+
+export function isNavigationCurrent(pathname: string, href: string) {
+  return href === "/" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}

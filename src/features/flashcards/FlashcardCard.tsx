@@ -27,7 +27,7 @@ export function FlashcardCard({
   card: Flashcard;
   isAnswerVisible: boolean;
   onShowAnswer: () => void;
-  onReview: (wasCorrect: boolean) => void;
+  onReview: (rating: "errei" | "dificil" | "acertei") => void;
 }) {
   return (
     <Card className="min-h-70 justify-between gap-6 p-6 shadow-none sm:p-8">
@@ -45,17 +45,20 @@ export function FlashcardCard({
       </div>
       {isAnswerVisible ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => onReview(false)}>
-            Errei
+          <Button type="button" variant="outline" onClick={() => onReview("errei")}>
+            Errei (1)
           </Button>
-          <Button type="button" onClick={() => onReview(true)}>
-            Acertei
+          <Button type="button" variant="outline" onClick={() => onReview("dificil")}>
+            Difícil (2)
+          </Button>
+          <Button type="button" onClick={() => onReview("acertei")}>
+            Acertei (3)
           </Button>
         </div>
       ) : (
         <Button type="button" variant="outline" className="w-full" onClick={onShowAnswer}>
           <RotateCcw className="size-4" />
-          Mostrar resposta
+          Mostrar resposta (Espaço)
         </Button>
       )}
     </Card>

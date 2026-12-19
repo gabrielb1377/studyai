@@ -9,7 +9,7 @@ test("primeiro acesso mostra landing e permite continuar offline", async ({ page
   await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Criar conta" })).toBeVisible();
   await page.getByRole("button", { name: "Continuar offline" }).click();
-  await expect(page.getByRole("heading", { name: "Que bom ter você por aqui." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seu estudo hoje" })).toBeVisible();
 });
 
 test("importação pede uma decisão quando o mesmo conteúdo é selecionado novamente", async ({ page }) => {

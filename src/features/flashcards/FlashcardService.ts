@@ -53,24 +53,25 @@ export const FlashcardService = {
     }));
   },
 
-  review(cards: readonly Flashcard[], cardId: string, wasCorrect: boolean, now = new Date().toISOString()) {
+  review(cards: readonly Flashcard[], cardId: string, rating: "errei" | "dificil" | "acertei" | boolean, now = new Date().toISOString()) {
     return cards.map((card) => card.id === cardId
       ? {
         ...card,
-        correctAnswers: card.correctAnswers + (wasCorrect ? 1 : 0),
-        wrongAnswers: card.wrongAnswers + (wasCorrect ? 0 : 1),
+        correctAnswers: card.correctAnswers + ((typeof rating === "boolean" ? rating : rating !== "errei") ? 1 : 0),
+        wrongAnswers: card.wrongAnswers + ((typeof rating === "boolean" ? !rating : rating === "errei") ? 1 : 0),
         lastReviewedAt: now,
         updatedAt: now,
-        ...ReviewScheduler.schedule(card, wasCorrect, new Date(now)),
+        ...ReviewScheduler.schedule(card, rating, new Date(now)),
       }
       : card,
     );
   },
 
   async requestGeneration({ studyId, title, subject }: { studyId: string; title: string; subject: string }) {
-    const chunks = (await RetrievalPipeline.forStudy(studyId)).chunks;
+    const context = await RetrievalPipeline.forStudy(studyId);
+    const chunks = context.chunks;
     if (chunks.length === 0) {
-      throw new Error("Este estudo ainda não possui conteúdo real extraído para gerar flashcards.");
+      throw new Error(context.warning ?? "Este estudo ainda não possui conteúdo real extraído para gerar flashcards.");
     }
     const data = await AIClient.request<{ cards?: GeneratedFlashcard[] }>(
       "/api/tutor/flashcards",

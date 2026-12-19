@@ -27,10 +27,7 @@ export function ImportMaterial({ compact = false }: { compact?: boolean }) {
         <ArrowUpRight className="size-5 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
       </span>
       <span className="mt-2 max-w-56 text-sm leading-6 text-muted-foreground">
-        Tudo o que você quer aprender, em um só lugar.
-      </span>
-      <span className="mt-4 text-xs text-muted-foreground">
-        Preparar uma importação
+        PDF, texto, imagem, áudio ou vídeo.
       </span>
     </Link>
   );

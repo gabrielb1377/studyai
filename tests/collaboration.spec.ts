@@ -3,7 +3,10 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 const password = "StudyAI2026secure";
 const uniqueEmail = (label: string) => `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
 
+import { testClientHeaders } from "./helpers/test-client-ip";
+
 async function register(page: Page, label: string, name: string) {
+  await page.context().setExtraHTTPHeaders(testClientHeaders(`collab:${label}:${name}:${Date.now()}`));
   await page.goto("/conta");
   await page.getByRole("button", { name: "Criar conta" }).click();
   await page.getByLabel("Nome").fill(name);
@@ -34,7 +37,11 @@ test("sala, convite, papéis, presença e colaboração funcionam entre contas",
   await page.goto("/salas");
   await page.getByLabel("Nome da nova sala").fill("Algoritmos em grupo");
   await page.getByLabel("Tipo da sala").selectOption("classroom");
-  await page.getByRole("button", { name: "Criar", exact: true }).click();
+  const [created] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/api/collaboration/rooms") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Criar", exact: true }).click(),
+  ]);
+  expect(created.status()).toBe(201);
   await expect(page.getByRole("heading", { name: "Algoritmos em grupo" })).toBeVisible({ timeout: 15_000 });
 
   const rooms = await api<{ rooms: Array<{ id: string }> }>(page, "/api/collaboration/rooms");
@@ -113,4 +120,28 @@ test("administrador de turma visualiza somente o Analytics compartilhado", async
   await expect(page.getByRole("heading", { name: "Dashboard do professor" })).toBeVisible();
   await expect(page.getByText("Somente progresso compartilhado nesta turma", { exact: false })).toBeVisible();
   await expect(page.getByText("80%", { exact: true }).first()).toBeVisible();
+});
+
+test("compartilha nota e atualiza lista e contador sem recarregar", async ({ page }) => {
+  await register(page, "share", "Ada QA");
+  const created = await api(page, "/api/collaboration/rooms", "POST", { name: "Sala QA", kind: "classroom", description: "" });
+  expect(created.status).toBe(201);
+  await page.goto("/salas");
+  const counter = page.locator("span").filter({ hasText: /^Conteúdos$/ }).locator("..");
+  await expect(counter).toHaveText("0Conteúdos");
+  const url = page.url();
+  const navigation = await page.evaluate(() => performance.timeOrigin);
+  await page.getByLabel("Título do recurso").fill("Nota de regressão sintética");
+  await page.getByLabel("Conteúdo compartilhado").fill("Conteúdo de teste");
+  const [saveResponse] = await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/api/collaboration/rooms/") && response.url().endsWith("/resources") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Adicionar", exact: true }).click(),
+  ]);
+  expect(saveResponse.status()).toBe(201);
+  await expect(page.getByRole("status").filter({ hasText: "Conteúdo compartilhado" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nota de regressão sintética" })).toBeVisible();
+  await expect(page.getByText("A sala ainda não possui conteúdo")).toHaveCount(0);
+  await expect(counter).toHaveText("1Conteúdos");
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigation);
 });
