@@ -54,6 +54,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     status: ready ? "ok" : "degraded",
     version: packageJson.version,
+    commit: (env["RENDER_GIT_COMMIT"] ?? env["RAILWAY_GIT_COMMIT_SHA"])?.slice(0, 7),
     environment: process.env.NODE_ENV ?? "development",
     timestamp: new Date().toISOString(),
     database: database.mode,
