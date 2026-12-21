@@ -64,7 +64,7 @@ function highlighted(value: string, query: string) {
 
 export default function PdfMaterialViewer({ material, studyId, compact = false }: { material: StudyMaterial; studyId: string; compact?: boolean }) {
   const stored = WorkspacePersistence.load(studyId).pdf[material.id];
-  const [pageNumber, setPageNumber] = useState(stored?.page ?? 1);
+  const [pageNumber, setPageNumber] = useState(() => Number(new URLSearchParams(window.location.search).get("pagina")) || stored?.page || 1);
   const [numPages, setNumPages] = useState(0);
   const [scale, setScale] = useState(stored?.zoom ?? 1);
   const [chapterIndex, setChapterIndex] = useState(stored?.chapterIndex ?? 0);

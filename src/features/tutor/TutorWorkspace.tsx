@@ -27,6 +27,7 @@ import { useAuth } from "@/features/account/AuthProvider";
 import { TutorModelMenu } from "./TutorModelMenu";
 import { TutorComposer } from "./TutorComposer";
 import { TutorConversation } from "./TutorConversation";
+import { READER_DRAFT_EVENT, takeReaderDraft } from "@/features/study/readerDraft";
 import { ChatToolPanel } from "./ChatToolPanel";
 import { DisciplinePanel } from "./DisciplinePanel";
 import { TutorSidebar } from "./TutorSidebar";
@@ -89,6 +90,14 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
     if (prepared && (prepared.selection || (prepared.skillRequest && !activeConversation))) createConversation(prepared.selection);
     setDraft(prepared?.text ?? "");
   }, [compact, auth.isLoading, auth.session?.user.id, ready, studyId, createConversation, activeConversation]);
+
+  useEffect(() => {
+    if (!compact || !studyId) return;
+    const apply = () => { const text = takeReaderDraft(studyId); if (text) setDraft(text); };
+    apply();
+    window.addEventListener(READER_DRAFT_EVENT, apply);
+    return () => window.removeEventListener(READER_DRAFT_EVENT, apply);
+  }, [compact, studyId]);
 
   useEffect(() => {
     if (requestedMode) setTeacherMode(requestedMode);

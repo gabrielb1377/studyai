@@ -6,6 +6,8 @@ import type { TutorMessage as TutorMessageType } from "@/types/tutor";
 import { useVoice } from "@/features/voice/hooks/useVoice";
 import { prepareNarrationText } from "@/features/teacher/services/TeacherNarrationService";
 
+import { SourcePageChips } from "./SourcePageChips";
+
 const suggestions = [
   { label: "Resumir último material", prompt: "Resuma o material selecionado em tópicos, usando apenas o conteúdo dele." },
   { label: "Criar 5 flashcards", prompt: "Crie 5 flashcards (pergunta e resposta) sobre o material selecionado." },
@@ -124,6 +126,7 @@ export function TutorConversation({
                 onStop: () => { void handleStop(); },
               }}
             />
+            {message.sources && message.sources.length > 0 && <SourcePageChips sources={message.sources} />}
             {message.sources && (message.sources.length > 0
               ? <details className="mt-2 break-words text-sm">
                 <summary className="cursor-pointer">Fontes recuperadas ({message.sources.length})</summary>

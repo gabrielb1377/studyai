@@ -289,6 +289,8 @@
   .studio-content img { @apply max-w-full rounded-lg; }
 }
 
+::highlight(studyai-reader) { background-color: color-mix(in srgb, #facc15 45%, transparent); }
+
 html[data-font-scale="small"] { font-size: 15px; }
 html[data-font-scale="large"] { font-size: 17px; }
 html[data-font-scale="extra-large"] { font-size: 18px; }

@@ -8,6 +8,7 @@ import type { StudySummary } from "@/types/summary";
 import { useSummaries } from "./hooks/useSummaries";
 import { SummaryDialog } from "./SummaryDialog";
 import { AudioSummary } from "./AudioSummary";
+import { downloadText, printText, summaryToMarkdown } from "@/lib/study-export";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(value));
@@ -43,6 +44,10 @@ export function SummaryList({ studyId }: { studyId?: string }) {
                 </Button>
               </div>
               <AudioSummary title={summary.title} text={summary.content} />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="ghost" onClick={() => downloadText(`${summary.title}.md`, summaryToMarkdown(summary.title, summary.content, summary.updatedAt), "text/markdown")}>Baixar Markdown</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => printText(summary.title, summary.content)}>Imprimir</Button>
+              </div>
             </Card>
           ))}
         </div>
