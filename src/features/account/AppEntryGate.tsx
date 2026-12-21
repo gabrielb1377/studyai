@@ -12,6 +12,21 @@ import { useAuth } from "./AuthProvider";
 
 const OFFLINE_SESSION_KEY = "studyai:offline-session";
 
+/** Esqueleto genérico: nenhum dado da conta aparece antes de a sessão ser confirmada. */
+function EntrySkeleton() {
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-4 bg-background px-4 py-6">
+      <p role="status" className="sr-only">Preparando seu espaço de estudos…</p>
+      <div aria-hidden="true" className="skeleton-shimmer h-10 w-40 rounded-xl" />
+      <div aria-hidden="true" className="skeleton-shimmer h-44 rounded-2xl" />
+      <div aria-hidden="true" className="grid grid-cols-3 gap-3">
+        {[0, 1, 2].map((item) => <div key={item} className="skeleton-shimmer h-20 rounded-2xl" />)}
+      </div>
+      <div aria-hidden="true" className="skeleton-shimmer h-56 rounded-2xl" />
+    </div>
+  );
+}
+
 export function AppEntryGate({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const pathname = usePathname();
@@ -25,7 +40,7 @@ export function AppEntryGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (auth.isLoading) {
-    return <div className="flex min-h-dvh items-center justify-center bg-background"><div className="text-center"><span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg"><BookOpen className="size-7" /></span><p className="mt-4 text-sm font-medium">Preparando seu espaço de estudos…</p><span className="mx-auto mt-3 block h-1 w-28 overflow-hidden rounded-full bg-muted"><span className="block h-full w-1/2 animate-pulse rounded-full bg-primary" /></span></div></div>;
+    return <EntrySkeleton />;
   }
 
   if (pathname !== "/" || auth.session || offline) return children;

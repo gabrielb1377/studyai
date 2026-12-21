@@ -131,6 +131,13 @@ function LibraryContent() {
 
   if (error) return <LibraryErrorState onRetry={() => void refresh({ clear: true })} />;
 
+  // Ordem padrão: último acesso ao tema; sem acesso registrado, data de atualização.
+  const orderedMaterials = useMemo(() => {
+    if (smartFilter !== "none") return results;
+    const accessed = new Map(studies.map((study) => [study.studyId, study.lastAccessedAt]));
+    const key = (material: (typeof results)[number]) => accessed.get(material.studyId ?? "") ?? material.updatedAt;
+    return [...results].sort((left, right) => key(right).localeCompare(key(left)));
+  }, [smartFilter, studies, results]);
   const activeFilterCount = Number(filter !== "all") + Number(Boolean(activeDiscipline)) + Number(smartFilter !== "none");
   const hasFilters = activeFilterCount > 0;
 
@@ -358,7 +365,7 @@ function LibraryContent() {
             variant={filter === item.value ? "secondary" : "ghost"}
             aria-pressed={filter === item.value}
             onClick={() => setFilter(item.value)}
-            className="h-11 px-4"
+            className="h-11 rounded-full px-4"
           >
             {item.value === "favorites" && (
               <Star className="size-4" aria-hidden="true" />
@@ -424,7 +431,7 @@ function LibraryContent() {
             view === "list" && "space-y-3",
             view === "compact" && "grid grid-cols-1 gap-2 lg:grid-cols-2",
           )}>
-            {results.map((material) => (
+            {orderedMaterials.map((material) => (
               <MaterialCard
                 key={material.id}
                 material={material}

@@ -13,6 +13,7 @@ import {
 import { useLayoutStore } from "@/hooks/use-layout-store";
 import { isNavigationCurrent, navigation, navigationGroups } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { useExperiencePreferences } from "@/features/preferences/ExperiencePreferences";
 
 function SidebarContent({ compact = false }: { compact?: boolean }) {
@@ -20,6 +21,7 @@ function SidebarContent({ compact = false }: { compact?: boolean }) {
   const setMenuOpen = useLayoutStore((state) => state.setMenuOpen);
   const preferences = useExperiencePreferences();
   const items = navigation.filter((item) => !item.advanced || preferences.mode === "advanced");
+  const indicator = useSlidingIndicator<HTMLElement>("[aria-current='page']", `${pathname}:${compact}:${items.length}`);
 
   return (
     <div className="flex flex-col px-3 pb-14 pt-4">
@@ -34,7 +36,8 @@ function SidebarContent({ compact = false }: { compact?: boolean }) {
         </span>
         {!compact && <>Study<span className="-ml-2 text-primary">AI</span></>}
       </Link>
-      <nav aria-label="Navegação principal" className="space-y-5">
+      <nav ref={indicator.ref} aria-label="Navegação principal" className="relative space-y-5">
+        <span aria-hidden="true" className="sliding-indicator rounded-[10px] bg-accent shadow-[inset_3px_0_var(--brand)]" style={indicator.style} />
         {navigationGroups.map(({ label: group, routes }) => (
           <div key={group} role="group" aria-label={group} className="space-y-0.5">
             {!compact && <p aria-hidden="true" className="mb-1 px-3 py-1 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">{{"Praticar e acompanhar":"Praticar & Avaliar","Assistência e colaboração":"Colaborar","Preferências e dados":"Sistema"}[group] ?? group}</p>}
@@ -47,10 +50,10 @@ function SidebarContent({ compact = false }: { compact?: boolean }) {
                 aria-label={compact ? label : undefined}
                 title={compact ? `${label} — ${description}` : undefined}
                 className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-[10px] md:min-h-10 px-3 text-sm motion-safe:transition-colors",
+                  "relative flex min-h-11 items-center gap-3 rounded-[10px] md:min-h-10 px-3 text-sm motion-safe:transition-colors",
                   compact && "justify-center px-2",
                   isNavigationCurrent(pathname, href)
-                    ? "bg-accent font-semibold text-primary shadow-[inset_3px_0_var(--brand)]"
+                    ? "font-semibold text-primary"
                     : "text-muted-foreground hover:bg-accent/55 hover:text-foreground",
                 )}
               >

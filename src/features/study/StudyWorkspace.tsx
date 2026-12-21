@@ -53,6 +53,17 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
   const [workspace, setWorkspace] = useState<StudyWorkspaceState | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [sidebarInFocus, setSidebarInFocus] = useState(false);
+  const [autoCollapse, setAutoCollapse] = useState(false);
+  const [longRead, setLongRead] = useState(false);
+
+  useEffect(() => { setAutoCollapse(localStorage.getItem("studyai:auto-immersive") === "1"); }, []);
+  // Leitura longa: recolhe a navegação depois de rolar, só se a pessoa ligou a opção.
+  useEffect(() => {
+    if (!autoCollapse) { setLongRead(false); return; }
+    const onScroll = () => setLongRead((current) => window.scrollY > (current ? 120 : 480));
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [autoCollapse]);
 
   const studyMaterials = useMemo<StudyMaterial[]>(() => {
     if (!studyId) return [];
@@ -156,7 +167,7 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
     ? workspace.materialId
     : studyMaterials[0]?.id;
   const activeMaterial = studyMaterials.find((material) => material.id === activeMaterialId);
-  const showSidebar = !focusMode || sidebarInFocus;
+  const showSidebar = focusMode ? sidebarInFocus : !longRead;
   return (
     <div data-study-workspace-state="ready">
       <StudyHeader
@@ -167,6 +178,10 @@ export function StudyWorkspace({ requestedStudyId, requestedMaterialId, requeste
         sidebarVisible={sidebarInFocus}
         onToggleSidebar={() => setSidebarInFocus((current) => !current)}
       />
+      <label className="mb-2 hidden w-fit items-center gap-2 text-xs text-muted-foreground lg:flex">
+        <input type="checkbox" checked={autoCollapse} className="accent-primary" onChange={(event) => { setAutoCollapse(event.target.checked); localStorage.setItem("studyai:auto-immersive", event.target.checked ? "1" : "0"); }} />
+        Recolher navegação em leitura longa
+      </label>
       <div className={`grid min-w-0 items-start gap-4 ${showSidebar ? "lg:grid-cols-[16rem_minmax(0,1fr)]" : "grid-cols-1"}`}>
         {showSidebar ? (
           <StudyNavigationSidebar

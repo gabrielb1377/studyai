@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { LibraryBig, MessagesSquare, ArrowUpRight, CalendarDays } from "lucide-react";
 import dynamic from "next/dynamic";
 
 import { ContinueStudying } from "./continue-studying";
-import { ImportMaterial } from "./import-material";
+import { TodayActions, TodayIndicators } from "./TodayOverview";
 import { RecentTopics } from "./recent-topics";
 import { useStudyEngine } from "@/features/study/hooks/useStudyEngine";
 import { useFlashcards } from "@/features/flashcards/useFlashcards";
@@ -37,16 +35,10 @@ export function StudyDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(220px,.38fr)]">
-        <ContinueStudying records={records} materials={materials} />
-        <div className="grid grid-cols-3 content-center gap-1 rounded-2xl border bg-card p-3 lg:grid-cols-1 lg:gap-2 lg:p-4">
-          <h2 className="col-span-full mb-1 text-sm font-semibold">Acesso rápido</h2>
-          {records.length > 0 && <ImportMaterial compact />}
-          <Link href="/biblioteca" className="quick-link"><LibraryBig />Ver materiais<ArrowUpRight /></Link>
-          <Link href="/tutor" className="quick-link"><MessagesSquare />Abrir Tutor<ArrowUpRight /></Link>
-          <Link href="/provas" className="quick-link"><CalendarDays />Ver provas<ArrowUpRight /></Link>
-        </div>
-      </div>
+      <ContinueStudying records={records} materials={materials} />
+      <TodayIndicators cards={cards} />
+      <RecentTopics records={records} materials={materials} flashcards={cards} quizzes={quizzes} notes={notes} />
+      <TodayActions />
       <DashboardStats materials={materials} studies={records} flashcards={cards} quizzes={quizzes} contents={contents} advanced={experience.mode === "advanced"} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(280px,.46fr)]">
       <StudyProgressPanel studies={records} materials={materials} contents={contents}
@@ -59,7 +51,6 @@ export function StudyDashboard() {
       <RecentActivityPanel materials={materials} studies={records} />
       {experience.mode === "advanced" && <KnowledgeDashboard studies={records} />}
       {experience.mode === "advanced" && <div className="flex justify-end"><DiagnosticsDrawer /></div>}
-      <RecentTopics records={records} flashcards={cards} quizzes={quizzes} notes={notes} />
     </div>
   );
 }

@@ -382,6 +382,7 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
         {activeConversation ? (
           <>
             <TutorConversation
+              onSuggest={setDraft}
               messages={activeConversation.messages}
               isLoading={isLoading}
               assistantLabel={teacher.mode === "teacher" ? "Professor" : "Tutor"}

@@ -35,7 +35,7 @@ export function FlashcardCard({
         <Badge variant={ReviewScheduler.state(card) === "forgotten" ? "destructive" : "secondary"}>{difficultyLabels[ReviewScheduler.state(card)]}</Badge>
         <span className="text-right text-xs text-muted-foreground">{reviewTime(card)}<br />Intervalo: {card.reviewIntervalDays ?? 0} dias</span>
       </div>
-      <div className="flex-1">
+      <div key={`${card.id}:${isAnswerVisible}`} className={isAnswerVisible ? "card-reveal flex-1" : "flex-1"}>
         <p className="text-xl font-semibold leading-relaxed tracking-tight">
           {isAnswerVisible ? card.answer : card.question}
         </p>

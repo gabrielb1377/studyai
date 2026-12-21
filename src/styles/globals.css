@@ -205,7 +205,7 @@
   .feedback-error { color: var(--error-foreground); background: var(--error-surface); border-color: var(--error-border); }
 
   .page-enter {
-    animation: page-enter var(--motion-normal) var(--ease-out) both;
+    animation: page-enter var(--motion-normal) var(--ease-out) backwards;
   }
   .surface-hover {
     transition: transform var(--motion-normal) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out), border-color var(--motion-fast) ease;
@@ -241,6 +241,26 @@
     transform: translateX(-100%);
     background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 7%, transparent), transparent);
     animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  }
+  .sliding-indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    transition: transform var(--motion-normal) var(--ease-out), opacity var(--motion-fast) ease;
+  }
+  .stagger > * {
+    animation: page-enter var(--motion-normal) var(--ease-out) backwards;
+  }
+  .stagger > :nth-child(2) { animation-delay: 35ms; }
+  .stagger > :nth-child(3) { animation-delay: 70ms; }
+  .stagger > :nth-child(4) { animation-delay: 105ms; }
+  .stagger > :nth-child(n + 5) { animation-delay: 140ms; }
+  .card-reveal {
+    animation: card-reveal 200ms var(--ease-out) both;
+  }
+  .rated-feedback {
+    animation: rated-feedback 200ms var(--ease-out);
   }
   .render-lazy {
     content-visibility: auto;
@@ -347,6 +367,15 @@ html[data-reduced-motion="true"] *::after {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes card-reveal {
+  from { opacity: 0.4; transform: perspective(900px) rotateY(-70deg); }
+  to { opacity: 1; transform: perspective(900px) rotateY(0); }
+}
+
+@keyframes rated-feedback {
+  50% { transform: scale(0.985); }
+}
+
 @keyframes skeleton-shimmer {
   100% { transform: translateX(100%); }
 }
@@ -361,8 +390,14 @@ html[data-reduced-motion="true"] *::after {
   }
   .page-enter,
   .content-fade,
+  .stagger > *,
+  .card-reveal,
+  .rated-feedback,
   .skeleton-shimmer::after {
     animation: none;
+  }
+  .sliding-indicator {
+    transition: none;
   }
   .surface-hover {
     transition: none;
