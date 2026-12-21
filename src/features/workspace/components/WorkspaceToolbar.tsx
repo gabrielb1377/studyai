@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { useExperiencePreferences } from "@/features/preferences/ExperiencePreferences";
 import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import type { StudyStatus } from "@/types/study-engine";
+import { PomodoroBar } from "./PomodoroBar";
 import { computeSessionTimings } from "../services/SessionTracker";
 import type { WorkspaceLayout, WorkspacePanelType, WorkspaceStudySession } from "../types";
 
@@ -408,6 +409,8 @@ export function WorkspaceToolbar({
           </div>
         </div>
       )}
+
+      <PomodoroBar session={session} onPause={onPauseSession} />
 
       <div ref={indicator.ref} role="tablist" aria-label="Ferramentas do Workspace" className="premium-scroll relative flex snap-x gap-1 overflow-x-auto pb-1">
         <span aria-hidden="true" className="sliding-indicator rounded-lg bg-primary" style={indicator.style} />

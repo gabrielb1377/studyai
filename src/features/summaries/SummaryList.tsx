@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import type { StudySummary } from "@/types/summary";
 import { useSummaries } from "./hooks/useSummaries";
 import { SummaryDialog } from "./SummaryDialog";
+import { AudioSummary } from "./AudioSummary";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(value));
@@ -41,6 +42,7 @@ export function SummaryList({ studyId }: { studyId?: string }) {
                   <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
               </div>
+              <AudioSummary title={summary.title} text={summary.content} />
             </Card>
           ))}
         </div>

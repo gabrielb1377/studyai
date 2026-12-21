@@ -13,6 +13,7 @@ import {
   SOURCE_LABELS,
 } from "./learning-constants";
 import { ManualErrorForm } from "./ManualErrorForm";
+import { ErrorDrill } from "./ErrorDrill";
 
 export function ErrorNotebookTab({
   entries,
@@ -103,6 +104,8 @@ export function ErrorNotebookTab({
           ))}
         </select>
       </div>
+
+      <ErrorDrill entries={filteredErrors} onMarkErrorStatus={onMarkErrorStatus} disabled={isSaving} />
 
       {filteredErrors.length === 0 ? (
         <EmptyState
