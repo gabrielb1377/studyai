@@ -99,7 +99,7 @@ export function useFlashcards(studyId?: string) {
     error,
     reviewedCount,
     generate,
-    review: (cardId: string, rating: "errei" | "dificil" | "acertei" | boolean) => {
+    review: (cardId: string, rating: "errei" | "dificil" | "acertei" | "facil" | boolean) => {
       const card = allCards.find((item) => item.id === cardId);
       const isWrong = typeof rating === "boolean" ? !rating : rating === "errei";
       updateCards((current) => FlashcardService.review(current, cardId, rating));

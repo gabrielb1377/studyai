@@ -14,6 +14,7 @@ import type {
 } from "@/features/ai/AIProvider";
 import { AISettings, aiProviderOptions } from "@/features/ai/AISettings";
 import { AIUsageBudgetPanel } from "./AIUsageBudgetPanel";
+import { ByokMonthlyUsage } from "./ByokMonthlyUsage";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
@@ -226,6 +227,7 @@ export function AISettingsPanel({ advanced = true }: { advanced?: boolean }) {
 
         {/* Painel AL-2: Uso e Orçamento de IA (somente leitura, isolado por conta) */}
         <AIUsageBudgetPanel selectedProvider={provider} />
+      <ByokMonthlyUsage />
       </CardContent>
     </Card>
   );

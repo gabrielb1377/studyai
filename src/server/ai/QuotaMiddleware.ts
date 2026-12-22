@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { estimateReservationTokens, QuotaService, type QuotaStatus } from "./QuotaService";
+import { ByokUsageService } from "./ByokUsageService";
 import { jsonBody, requireActiveSession, requireCsrf, requireSessionOwner, requireUser } from "@/server/auth/http";
 import {
   aiProviderIds,
@@ -295,6 +296,8 @@ export async function withAIQuota(
     }
 
     if (!shared) {
+      // Só contagem informativa do uso com chave própria; não toca na cota.
+      if (credentialOrigin === "byok") aiRequest.onSettlement = (settlement) => ByokUsageService.record(userId, settlement);
       // Usuário usa BYOK ou Ollama local — não consome cota/orçamento compartilhado.
       return handler(request, aiRequest) as Promise<NextResponse | Response>;
     }

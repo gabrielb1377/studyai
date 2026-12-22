@@ -23,6 +23,7 @@ type MemoryState = {
   activity: CollaborationActivity[];
   revisions: Map<string, CollaborativeResource[]>;
   progress: Map<string, CollaborationProgress>;
+  checkins?: Set<string>;
 };
 
 const globalState = globalThis as typeof globalThis & { __studyAiCollaboration?: MemoryState };
@@ -35,7 +36,7 @@ const presenceKey = (roomId: string, userId: string) => `${roomId}:${userId}`;
 const now = () => new Date().toISOString();
 
 function roomFromRow(row: Record<string, unknown>): StudyRoom {
-  return { id: String(row.id), name: String(row.name), description: String(row.description ?? ""), kind: row.kind === "classroom" ? "classroom" : "study", ownerId: String(row.owner_id), createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
+  return { id: String(row.id), name: String(row.name), description: String(row.description ?? ""), kind: row.kind === "classroom" ? "classroom" : "study", ownerId: String(row.owner_id), weeklyGoal: Number(row.weekly_goal ?? 3), createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
 }
 
 function memberFromRow(row: Record<string, unknown>): RoomMember {
@@ -45,7 +46,7 @@ function memberFromRow(row: Record<string, unknown>): RoomMember {
 export const CollaborationDatabase = {
   async createRoom(ownerId: string, name: string, description: string, kind: StudyRoom["kind"]) {
     const timestamp = now();
-    const room = { id: randomUUID(), name, description, kind, ownerId, createdAt: timestamp, updatedAt: timestamp } satisfies StudyRoom;
+    const room = { id: randomUUID(), name, description, kind, ownerId, weeklyGoal: 3, createdAt: timestamp, updatedAt: timestamp } satisfies StudyRoom;
     if (!hasPostgres()) {
       const user = await import("@/server/cloud/CloudDatabase").then(({ CloudDatabase }) => CloudDatabase.userById(ownerId));
       const profile = await import("@/server/cloud/CloudDatabase").then(({ CloudDatabase }) => CloudDatabase.profile(ownerId));
@@ -70,11 +71,20 @@ export const CollaborationDatabase = {
     const result = await query<Record<string, unknown>>("SELECT * FROM study_rooms WHERE id=$1", [roomId]);
     return result.rows[0] ? roomFromRow(result.rows[0]) : undefined;
   },
-  async updateRoom(roomId: string, changes: { name?: string; description?: string; ownerId?: string }) {
+  async updateRoom(roomId: string, changes: { name?: string; description?: string; ownerId?: string; weeklyGoal?: number }) {
     const current = await this.room(roomId); if (!current) return;
-    const next = { ...current, name: changes.name ?? current.name, description: changes.description ?? current.description, ownerId: changes.ownerId ?? current.ownerId, updatedAt: now() };
+    const next = { ...current, name: changes.name ?? current.name, description: changes.description ?? current.description, ownerId: changes.ownerId ?? current.ownerId, weeklyGoal: changes.weeklyGoal ?? current.weeklyGoal, updatedAt: now() };
     if (!hasPostgres()) { memory.rooms.set(roomId, next); return next; }
-    await query("UPDATE study_rooms SET name=$2,description=$3,owner_id=$4,updated_at=$5 WHERE id=$1", [roomId,next.name,next.description,next.ownerId,next.updatedAt]); return next;
+    await query("UPDATE study_rooms SET name=$2,description=$3,owner_id=$4,updated_at=$5,weekly_goal=$6 WHERE id=$1", [roomId,next.name,next.description,next.ownerId,next.updatedAt,next.weeklyGoal]); return next;
+  },
+  async addCheckin(roomId: string, userId: string, day: string) {
+    if (!hasPostgres()) { (memory.checkins ??= new Set()).add(`${roomId}:${userId}:${day}`); return; }
+    await query("INSERT INTO room_checkins (room_id,user_id,day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [roomId, userId, day]);
+  },
+  async checkins(roomId: string, since: string) {
+    if (!hasPostgres()) return [...(memory.checkins ?? [])].map((key) => key.split(":")).filter(([room, , day]) => room === roomId && day >= since).map(([, userId, day]) => ({ userId, day }));
+    const result = await query<Record<string, unknown>>("SELECT user_id, day::text AS day FROM room_checkins WHERE room_id=$1 AND day >= $2::date", [roomId, since]);
+    return result.rows.map((row) => ({ userId: String(row.user_id), day: String(row.day) }));
   },
   async deleteRoom(roomId: string) {
     if (!hasPostgres()) {

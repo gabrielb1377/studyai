@@ -27,7 +27,7 @@ export function FlashcardCard({
   card: Flashcard;
   isAnswerVisible: boolean;
   onShowAnswer: () => void;
-  onReview: (rating: "errei" | "dificil" | "acertei") => void;
+  onReview: (rating: "errei" | "dificil" | "acertei" | "facil") => void;
 }) {
   return (
     <Card className="min-h-70 justify-between gap-6 p-6 shadow-none sm:p-8">
@@ -53,6 +53,9 @@ export function FlashcardCard({
           </Button>
           <Button type="button" onClick={() => onReview("acertei")}>
             Acertei (3)
+          </Button>
+          <Button type="button" variant="outline" onClick={() => onReview("facil")}>
+            Fácil (4)
           </Button>
         </div>
       ) : (

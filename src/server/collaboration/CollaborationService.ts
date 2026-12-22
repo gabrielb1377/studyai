@@ -6,6 +6,13 @@ import { PermissionsService, type CollaborationAction } from "./PermissionsServi
 
 const compact = (value: unknown, max: number) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 
+const today = () => new Date().toISOString().slice(0, 10);
+function weekStart() {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
+
 async function actorName(userId: string) {
   const profile = await CloudDatabase.profile(userId);
   const user = await CloudDatabase.userById(userId);
@@ -30,14 +37,18 @@ export const CollaborationService = {
   async snapshot(roomId: string, userId: string) {
     const member = await assertMember(roomId, userId, "read"); const room = await CollaborationDatabase.room(roomId);
     if (!room) throw new Error("Sala não encontrada.");
-    const [members, resources, comments, presence, activity, progress] = await Promise.all([CollaborationDatabase.members(roomId), CollaborationDatabase.resources(roomId), CollaborationDatabase.comments(roomId), CollaborationDatabase.presence(roomId), CollaborationDatabase.activity(roomId), CollaborationDatabase.progress(roomId)]);
-    return { room, currentRole: member.role, members, resources, comments, presence, activity, progress };
+    const [members, resources, comments, presence, activity, progress, checkins] = await Promise.all([CollaborationDatabase.members(roomId), CollaborationDatabase.resources(roomId), CollaborationDatabase.comments(roomId), CollaborationDatabase.presence(roomId), CollaborationDatabase.activity(roomId), CollaborationDatabase.progress(roomId), CollaborationDatabase.checkins(roomId, weekStart())]);
+    return { room, currentRole: member.role, members, resources, comments, presence, activity, progress, checkins };
   },
-  async updateRoom(roomId: string, userId: string, input: { name?: unknown; description?: unknown }) {
+  async updateRoom(roomId: string, userId: string, input: { name?: unknown; description?: unknown; weeklyGoal?: unknown }) {
     await assertMember(roomId, userId, "manage-members");
-    const room = await CollaborationDatabase.updateRoom(roomId, { name: compact(input.name, 80) || undefined, description: typeof input.description === "string" ? compact(input.description, 280) : undefined });
+    const room = await CollaborationDatabase.updateRoom(roomId, { name: compact(input.name, 80) || undefined, description: typeof input.description === "string" ? compact(input.description, 280) : undefined, weeklyGoal: Number.isInteger(input.weeklyGoal) ? Math.min(7, Math.max(1, input.weeklyGoal as number)) : undefined });
     if (!room) throw new Error("Sala não encontrada.");
     await CollaborationDatabase.log({ roomId, actorId: userId, actorName: await actorName(userId), action: "room.updated", targetType: "room", targetId: roomId }); return room;
+  },
+  async checkin(roomId: string, userId: string) {
+    await assertMember(roomId, userId, "read");
+    await CollaborationDatabase.addCheckin(roomId, userId, today());
   },
   async removeRoom(roomId: string, userId: string) { await assertMember(roomId,userId,"delete-room"); await CollaborationDatabase.deleteRoom(roomId); },
   async invite(roomId:string,userId:string,input:{role?:unknown;expiresAt?:unknown;maxUses?:unknown}){await assertMember(roomId,userId,"manage-members");const role=collaborationRoles.includes(input.role as CollaborationRole)&&input.role!=="admin"?input.role as Exclude<CollaborationRole,"admin">:"reader";const expiresAt=typeof input.expiresAt==="string"&&Number.isFinite(Date.parse(input.expiresAt))?new Date(input.expiresAt).toISOString():undefined;const maxUses=Math.min(100,Math.max(1,Number(input.maxUses)||25));const invite=await CollaborationDatabase.createInvite(roomId,userId,role,expiresAt,maxUses);await CollaborationDatabase.log({roomId,actorId:userId,actorName:await actorName(userId),action:"invite.created",targetType:"invite",targetId:invite.id,details:{role}});return invite;},
