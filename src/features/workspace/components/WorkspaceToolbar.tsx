@@ -424,13 +424,13 @@ export function WorkspaceToolbar({
               data-state={activeTool === type ? "active" : "inactive"}
               aria-selected={activeTool === type}
               onClick={() => onOpenTool(type)}
-              className={`relative flex h-9 shrink-0 snap-start items-center gap-2 rounded-lg px-3 text-xs font-medium transition-[background-color,color,transform] ${
+              className={`relative flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-lg px-2 text-xs font-medium sm:gap-2 sm:px-3 transition-[background-color,color,transform] ${
                 activeTool === type
                   ? "text-primary-foreground"
                   : "text-muted-foreground hover:bg-accent hover:text-foreground"
               }`}
             >
-              <Icon className="size-3.5" />
+              <Icon className="hidden size-3.5 sm:block" />
               {label === "Mapa" ? "Mapa de Conhecimento" : label}
             </button>
           ))}

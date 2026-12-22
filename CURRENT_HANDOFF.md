@@ -1,4 +1,13 @@
-## Estado atual — Validação de Chave Gemini (`AQ.*` / `AIza*`) no Salvamento BYOK (`v1.3-development`, 11/12/2026)
+## Estado atual — V1.4 na branch local `feat/v1.4-full-upgrade`, sem push (21/12/2026)
+
+- Base: `fdb68ff` (`origin/v1.3-development`, CI verde). Worktree: `D:\AI-HUB\Worktrees\StudyAI\v1.4-full-upgrade`.
+- Entregue: migração no `CMD` do Dockerfile; Início reorganizado; animações e indicador deslizante; paleta com atalhos; caderno de erros com modo relâmpago; Pomodoro; áudio-resumo; diagnóstico de lacunas; menu de seleção no leitor; chips de página; exportações; swipe e puxar para atualizar; diagnóstico em Configurações.
+- Pendente: meta semanal/check-in de sala e link curto de deck ou simulado; botão `Fácil` nos flashcards; consumo BYOK mensal por provedor (o painel atual é diário); TTS por API (só o tipo do gancho); título por metadados do PDF.
+- Não verificado: build da imagem e deploy no Render; gestos em aparelho real; fila offline (mecanismo anterior, não alterado).
+- Atenção no deploy: o contêiner agora exige `DATABASE_URL` válida para iniciar.
+- Testes: `tests/v14-upgrade.spec.ts` e suítes das telas alteradas, `--retries=0`; detalhes no relatório da sessão.
+
+## Histórico — Validação de Chave Gemini (`AQ.*` / `AIza*`) no Salvamento BYOK (`v1.3-development`, 11/12/2026)
 
 - **Diagnóstico (`POST /api/account/api-keys` vs. `POST /api/account/api-keys/test`)**:
   - O endpoint `/test` enviava a chave diretamente em `x-goog-api-key` para o `GeminiProvider.inspect()`, aceitando chaves novas do Google AI Studio com prefixo `AQ.*`, enquanto `validateKey()` em `src/server/ai/ApiKeyService.ts` rejeitava qualquer chave Gemini que não começasse com `AIza` (`400` `"Chave do Gemini inválida."`).
