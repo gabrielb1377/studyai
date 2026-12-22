@@ -133,12 +133,12 @@ function LibraryContent() {
   if (error) return <LibraryErrorState onRetry={() => void refresh({ clear: true })} />;
 
   // Ordem padrão: último acesso ao tema; sem acesso registrado, data de atualização.
-  const orderedMaterials = useMemo(() => {
+  const orderedMaterials = (() => {
     if (smartFilter !== "none") return results;
     const accessed = new Map(studies.map((study) => [study.studyId, study.lastAccessedAt]));
     const key = (material: (typeof results)[number]) => accessed.get(material.studyId ?? "") ?? material.updatedAt;
     return [...results].sort((left, right) => key(right).localeCompare(key(left)));
-  }, [smartFilter, studies, results]);
+  })();
   const activeFilterCount = Number(filter !== "all") + Number(Boolean(activeDiscipline)) + Number(smartFilter !== "none");
   const hasFilters = activeFilterCount > 0;
 
