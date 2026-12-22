@@ -11,6 +11,9 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => unknown }) {
   refresh.current = onRefresh;
 
   useEffect(() => {
+    // Sem isto o navegador móvel recarrega a página inteira no mesmo gesto.
+    const previousOverscroll = document.documentElement.style.overscrollBehaviorY;
+    document.documentElement.style.overscrollBehaviorY = "contain";
     let startY: number | null = null;
     let pulled = 0;
     const start = (event: TouchEvent) => {
@@ -32,6 +35,7 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => unknown }) {
     window.addEventListener("touchmove", move, { passive: true });
     window.addEventListener("touchend", end);
     return () => {
+      document.documentElement.style.overscrollBehaviorY = previousOverscroll;
       window.removeEventListener("touchstart", start);
       window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", end);
