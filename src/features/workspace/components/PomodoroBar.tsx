@@ -52,6 +52,7 @@ export function PomodoroBar({ session, onPause }: { session?: WorkspaceStudySess
       <label className="flex items-center gap-2">
         Pomodoro
         <select
+          data-pomodoro
           value={preset}
           onChange={(event) => {
             const value = event.target.value as Preset | "off";

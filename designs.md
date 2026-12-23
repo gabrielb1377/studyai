@@ -44,3 +44,11 @@ Foco externo de 2 px, seleção por forma e contraste, toque de 44 px, feedback 
 - Menu de seleção no leitor: explicar, criar flashcard, grifar.
 - Exportações: Anki (CSV), Markdown e impressão.
 - Diagnóstico do sistema sob demanda em Configurações.
+
+## V1.5 · Início, leitura e skins
+
+Na abertura, o bloco de retomada usa um gradiente de 11% da cor da marca sobre papel e preserva o progresso do tema. Ao lado, o gráfico de sete dias usa minutos efetivos de sessões concluídas no fuso local. O traço pontilhado representa a meta diária. Em telas estreitas, empilhar os blocos e manter as três métricas na mesma linha. O estado vazio mostra uma ilustração em SVG e uma ação direta.
+
+O dock de leitura fica sob o cabeçalho. Os seis ícones mantêm nomes acessíveis quando o rótulo visual fica oculto. Ao selecionar texto, as ações reutilizam o menu do leitor. Ao rolar uma leitura longa, recolher temporariamente a navegação lateral. Usar vidro discreto na paleta, barra inferior e dock, com base opaca quando o navegador não oferece desfoque. Movimento só por opacidade e transformação entre 150 e 200 ms. O sistema e a preferência local podem desligá-lo.
+
+Em Configurações → Interface → Aparência, o tema base permanece reversível. As skins Sépia Papel, Cyber Índigo, Nordic Frost, Emerald Focus e Retro Terminal usam os mesmos tokens de fundo, superfícies, texto, destaque e foco. A marcação de desbloqueio é opcional. Validar o contraste do texto e dos destaques em todas as superfícies antes de aplicar. O mínimo é 4,5:1. CSS avançado só admite as variáveis documentadas e valores enumerados ou cores hexadecimais. Fotos de até 200 KB são reprocessadas localmente e ficam fora do JSON. Preferências são separadas por conta neste dispositivo.

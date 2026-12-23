@@ -35,8 +35,10 @@ export function StudyDashboard() {
 
   return (
     <div className="space-y-6">
-      <ContinueStudying records={records} materials={materials} />
-      <TodayIndicators cards={cards} />
+      <div className="stagger grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">
+        <ContinueStudying records={records} materials={materials} />
+        <TodayIndicators cards={cards} />
+      </div>
       <RecentTopics records={records} materials={materials} flashcards={cards} quizzes={quizzes} notes={notes} />
       <TodayActions />
       <DashboardStats materials={materials} studies={records} flashcards={cards} quizzes={quizzes} contents={contents} advanced={experience.mode === "advanced"} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { SkinBuilder } from "./SkinBuilder";
+import { savePreference } from "@/features/preferences/local";
 import { useSyncExternalStore } from "react";
 import { Laptop, Moon, MoonStar, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -30,7 +32,7 @@ export function AppearanceSettings() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs value={mounted ? theme : "light"} onValueChange={setTheme}>
+        <Tabs value={mounted ? theme : "light"} onValueChange={next => { savePreference("skin", undefined); setTheme(next); }}>
           <TabsList aria-label="Tema da interface" className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
             <TabsTrigger value="light" className="min-h-10 flex-1">
               <Sun className="size-4" />
@@ -53,6 +55,7 @@ export function AppearanceSettings() {
         <p className="mt-4 text-xs leading-5 text-muted-foreground">
           Sua preferência é salva automaticamente neste navegador.
         </p>
+        <SkinBuilder />
       </CardContent>
     </Card>
   );

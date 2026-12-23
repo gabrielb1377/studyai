@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BrainCircuit, ChevronLeft, ChevronRight, LoaderCircle, Plus } from "lucide-react";
+import { EmptyPages } from "@/components/EmptyPages";
+import { ChevronLeft, ChevronRight, LoaderCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { StudyRecord } from "@/types/study-engine";
@@ -68,7 +69,7 @@ export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
     <section aria-labelledby="flashcard-workspace-title" className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="flashcard-workspace-title" className="text-lg font-semibold tracking-tight">Flashcards</h2><p className="mt-1 text-sm text-muted-foreground">{cards.length} cartões · {reviewedCount} revisões registradas</p></div>{cards.length > 0 && <Button type="button" variant="ghost" onClick={() => downloadText(`${study.title} - anki.csv`, flashcardsToAnkiCsv(cards), "text/csv")}>Exportar para Anki (CSV)</Button>}{cards.length > 0 && <ShareButton content={() => ({ kind: "flashcards", title: study.title, items: cards })} />}<Button type="button" variant="outline" onClick={() => { void generate(study); }} disabled={isGenerating || !canGenerate}><Plus className="size-4" />{isGenerating ? "Criando..." : "Criar flashcards"}</Button></div>
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-      {!currentCard ? <Card className="items-center gap-3 border-dashed p-8 text-center shadow-none"><BrainCircuit className="size-8 text-primary" /><h3 className="font-semibold">Seu primeiro deck começa aqui</h3><p className="max-w-md text-sm text-muted-foreground">Crie cartões para revisar os conceitos de {study.title}.</p></Card> : <><div className={rated ? "rated-feedback" : undefined}
+      {!currentCard ? <Card className="items-center gap-3 border-0 bg-transparent p-5 text-center shadow-none"><EmptyPages /><h3 className="font-semibold">Seu primeiro deck começa aqui</h3><p className="max-w-md text-sm text-muted-foreground">Crie cartões para revisar os conceitos de {study.title}.</p></Card> : <><div className={rated ? "rated-feedback" : undefined}
         onTouchStart={(event) => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
         onTouchEnd={(event) => {
           const start = swipeStart.current;

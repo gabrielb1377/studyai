@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, BrainCircuit, CircleHelp, Database, GraduationCap, History, LayoutTemplate, Search, Sparkles, SunMoon, Upload } from "lucide-react";
+import { savePreference } from "@/features/preferences/local";
 import { useTheme } from "next-themes";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -161,7 +162,7 @@ export function CommandPalette() {
       </DialogTrigger>
       <DialogContent
         aria-modal="true"
-        className="gap-2 bg-background pr-5"
+        className="command-glass gap-2 bg-background pr-5"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -200,7 +201,7 @@ export function CommandPalette() {
             </Link>
           ))}
           {showTheme && (
-            <button data-command-item type="button" onClick={() => { setTheme(nextTheme); changeOpen(false); }} className={itemClass}>
+            <button data-command-item type="button" onClick={() => { savePreference("skin", undefined); setTheme(nextTheme); changeOpen(false); }} className={itemClass}>
               <SunMoon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="text-sm font-medium">{themeLabel}</span>
             </button>
           )}
