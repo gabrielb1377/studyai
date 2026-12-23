@@ -1,5 +1,7 @@
 "use client";
 
+import { citation } from "./citation";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Highlighter, History, Link2, List, MessageSquare, Mic, Minus, Pencil, Plus, Search, Trash2, Volume2 } from "lucide-react";
 import { ReaderPages } from "./ReaderPages";
@@ -95,7 +97,7 @@ export default function PdfMaterialViewer({ material, studyId, compact = false }
     } catch { setResult("Não foi possível salvar. O recorte continua disponível."); }
     finally { setSaving(false); }
   };
-  const [pageNumber, setPageNumber] = useState(() => Number(new URLSearchParams(window.location.search).get("pagina")) || stored?.page || 1);
+  const [pageNumber, setPageNumber] = useState(() => Number(new URLSearchParams(window.location.search).get("pagina")) || citation(material.id)?.page || stored?.page || 1);
   const [numPages, setNumPages] = useState(0);
   const [scale, setScale] = useState(stored?.zoom ?? 1);
   const [chapterIndex, setChapterIndex] = useState(stored?.chapterIndex ?? 0);

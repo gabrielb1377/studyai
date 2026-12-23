@@ -1,5 +1,7 @@
 "use client";
 
+import { Rewrite } from "@/features/study/ReviewTools";
+
 import { useEffect, useRef, useState } from "react";
 import { EmptyPages } from "@/components/EmptyPages";
 import { ChevronLeft, ChevronRight, LoaderCircle, Plus } from "lucide-react";
@@ -20,6 +22,14 @@ export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
   const [index, setIndex] = useState(() => WorkspacePersistence.load(study.studyId).flashcardIndex);
   const [isAnswerVisible, setIsAnswerVisible] = useState(false);
   const currentCard = cards[index];
+  const selected = useRef(false);
+  useEffect(() => {
+    if (selected.current || !cards.length) return;
+    selected.current = true;
+    const id = new URLSearchParams(window.location.search).get("card");
+    const position = cards.findIndex(card => card.id === id);
+    if (position >= 0) setIndex(position);
+  },[cards]);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const [rated, setRated] = useState<"errei" | "dificil" | "acertei" | "facil" | null>(null);
   const canGenerate = hasStructuredStudyContent(study);
@@ -79,7 +89,7 @@ export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
           // Só gesto claramente horizontal: direita = acertei, esquerda = revisar.
           if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(event.changedTouches[0].clientY - start.y)) return;
           registerReview(dx > 0 ? "acertei" : "errei");
-        }}><FlashcardCard card={currentCard} isAnswerVisible={isAnswerVisible} onShowAnswer={() => setIsAnswerVisible(true)} onReview={registerReview} /></div><p role="status" className="min-h-5 text-center text-xs text-muted-foreground">{rated ? { errei: "Registrado: errei. Volta em breve.", dificil: "Registrado: difícil.", acertei: "Registrado: acertei.", facil: "Registrado: fácil." }[rated] : ""}</p><div className="flex items-center justify-between gap-3"><Button type="button" variant="ghost" size="sm" onClick={() => moveTo(index - 1)} disabled={cards.length < 2}><ChevronLeft className="size-4" />Anterior</Button><span className="text-xs text-muted-foreground">{index + 1} de {cards.length}</span><Button type="button" variant="ghost" size="sm" onClick={() => moveTo(index + 1)} disabled={cards.length < 2}>Próximo<ChevronRight className="size-4" /></Button></div></>}
+        }}><FlashcardCard card={currentCard} isAnswerVisible={isAnswerVisible} onShowAnswer={() => setIsAnswerVisible(true)} onReview={registerReview} /></div><p role="status" className="min-h-5 text-center text-xs text-muted-foreground">{rated ? { errei: "Registrado: errei. Volta em breve.", dificil: "Registrado: difícil.", acertei: "Registrado: acertei.", facil: "Registrado: fácil." }[rated] : ""}</p><div className="flex items-center justify-between gap-3"><Button type="button" variant="ghost" size="sm" onClick={() => moveTo(index - 1)} disabled={cards.length < 2}><ChevronLeft className="size-4" />Anterior</Button><span className="text-xs text-muted-foreground">{index + 1} de {cards.length}</span><Button type="button" variant="ghost" size="sm" onClick={() => moveTo(index + 1)} disabled={cards.length < 2}>Próximo<ChevronRight className="size-4" /></Button></div><details className="text-sm"><summary className="cursor-pointer py-2">Reescrever este cartão</summary><Rewrite key={currentCard.id} card={currentCard} studyId={study.studyId} text={currentCard.question + "\n" + currentCard.answer} /></details></>}
       {isGenerating && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />A IA está preparando os cartões...</p>}
     </section>
   );

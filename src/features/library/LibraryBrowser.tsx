@@ -1,5 +1,7 @@
 "use client";
 
+import { CompareMaterials } from "@/features/study/CompareMaterials";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, FolderInput, Grid2X2, List, Rows3, Search, SlidersHorizontal, Star, Tags, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -349,6 +351,9 @@ function LibraryContent() {
       {selectedIds.size > 0 && (
         <div role="toolbar" aria-label="Ações dos materiais selecionados" className="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-lg">
           <strong className="mr-auto text-sm">{selectedIds.size} selecionados</strong>
+          {selectedIds.size === 2 && <CompareMaterials items={materials.filter(m => selectedIds.has(m.id)).map(m => ({
+            name: m.name, text: extractedContents.find(c => c.fileId === m.fileId)?.extractedText ?? "",
+          }))} />}
           <Button size="sm" variant="outline" onClick={() => openMove([...selectedIds])}><FolderInput />Mover</Button>
           <Button size="sm" variant="outline" onClick={() => void favoriteSelected()}><Star />Favoritar</Button>
           <Button size="sm" variant="outline" onClick={() => setIsTagsOpen(true)}><Tags />Adicionar tags</Button>

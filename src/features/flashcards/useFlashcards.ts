@@ -5,6 +5,7 @@ import type { Flashcard } from "@/types/flashcard";
 import type { StudyRecord } from "@/types/study-engine";
 import { useOptionalAuth } from "@/features/account/AuthProvider";
 import { STORAGE_UPDATED_EVENT } from "@/lib/storage/StorageManager";
+import { uniqueCards } from "@/features/study/kit";
 import { FlashcardService } from "./FlashcardService";
 import { LearningService } from "@/features/learning/LearningService";
 import { ErrorNotebookStorage } from "@/features/learning/errors/ErrorNotebookStorage";
@@ -77,7 +78,10 @@ export function useFlashcards(studyId?: string) {
     setIsGenerating(true);
     try {
       const generatedCards = await FlashcardService.requestGeneration(study);
-      const nextCards = [...allCards, ...FlashcardService.create(study.studyId, generatedCards)];
+      const fresh = uniqueCards(generatedCards, allCards.filter(card => card.studyId === study.studyId));
+      if (fresh.length < generatedCards.length) setError("Perguntas semelhantes já existentes foram ignoradas.");
+      if (!fresh.length) return false;
+      const nextCards = [...allCards, ...FlashcardService.create(study.studyId, fresh)];
       await FlashcardService.save(nextCards);
       setAllCards(nextCards);
       return true;

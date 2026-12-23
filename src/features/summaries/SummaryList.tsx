@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import type { StudySummary } from "@/types/summary";
 import { useSummaries } from "./hooks/useSummaries";
 import { SummaryDialog } from "./SummaryDialog";
+import { ReviewTools } from "@/features/study/ReviewTools";
 import { AudioSummary } from "./AudioSummary";
 import { downloadText, printText, summaryToMarkdown } from "@/lib/study-export";
 
@@ -47,10 +48,11 @@ export function SummaryList({ studyId }: { studyId?: string }) {
                   <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
               </div>
+              <ReviewTools summary={summary} />
               <AudioSummary title={summary.title} text={summary.content} />
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="ghost" onClick={() => downloadText(`${summary.title}.md`, summaryToMarkdown(summary.title, summary.content, summary.updatedAt), "text/markdown")}>Baixar Markdown</Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => printText(summary.title, summary.content)}>Imprimir</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => printText(summary.title, summary.content, summary.title.startsWith("Folha de revisão"))}>Imprimir</Button>
               </div>
             </Card>
           ))}

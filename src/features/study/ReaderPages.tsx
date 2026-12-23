@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { highlightCitation } from "./citation";
 import { Page } from "react-pdf";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { preferenceKey } from "@/features/preferences/local";
@@ -58,6 +59,14 @@ export function ReaderPages(props: Props) {
   });
   const restored = useRef(false);
   const [render, setRender] = useState(0);
+  useEffect(() => {
+    const refresh = () => setRender(n => n + 1);
+    window.addEventListener("studyai:citation",refresh);
+    return () => window.removeEventListener("studyai:citation",refresh);
+  }, []);
+  useEffect(() => {
+    if (root.current && render) return highlightCitation(root.current,materialId,page);
+  }, [materialId,page,render]);
   useEffect(() => {
     const element = root.current!;
     const observer = new ResizeObserver(() => setWidth(Math.max(100, element.clientWidth - 18)));

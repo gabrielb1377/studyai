@@ -25,7 +25,7 @@ export function summaryToMarkdown(title: string, content: string, updatedAt: str
 }
 
 /** Janela só com o texto, para imprimir ou salvar em PDF sem a interface do app. */
-export function printText(title: string, content: string) {
+export function printText(title: string, content: string, a4 = false) {
   const target = window.open("", "_blank", "width=800,height=900");
   if (!target) return false;
   target.document.title = title;
@@ -35,6 +35,15 @@ export function printText(title: string, content: string) {
   body.style.cssText = "white-space:pre-wrap;font:14px/1.6 system-ui,sans-serif";
   body.textContent = content;
   target.document.body.append(heading, body);
+  if (a4) {
+    const style = target.document.createElement("style");
+    style.textContent = "@page{size:A4;margin:15mm}body{width:175mm;margin:0;overflow-wrap:anywhere}h1{font:600 16pt system-ui}pre{white-space:pre-wrap}";
+    target.document.head.append(style);
+    for (let size = 12; size >= 8; size -= .5) {
+      body.style.font = `${size}pt/1.35 system-ui`;
+      if (target.document.body.offsetHeight < 986) break;
+    }
+  }
   target.focus();
   target.print();
   return true;

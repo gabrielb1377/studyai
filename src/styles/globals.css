@@ -480,3 +480,11 @@ html[data-typeface="reader"] :is(p,li,pre,textarea) { letter-spacing:.045em; wor
 
 .pdf-paper canvas { filter:var(--paper-filter,none); }
 .pdf-paper mark[data-current-hit] { outline:2px solid #7c3aed; background:#fbbf24; }
+
+.studio-form label { display: grid; align-content: start; gap: .35rem; font-size: .875rem; min-width: 0; }
+.studio-form :is(select,input:not([type=checkbox],[type=radio]),textarea) {
+  min-width: 0; max-width: 100%; width: 100%; min-height: 42px; padding: .5rem .625rem;
+  border: 1px solid var(--border); background: var(--card); color: var(--foreground); border-radius: var(--radius);
+}
+.studio-form textarea { min-height: 5rem; }
+::highlight(studyai-citation) { background-color: #ffe079; color: #1b2541; }
