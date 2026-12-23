@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect,useMemo,useRef,useState } from "react";
+import Link from "next/link";
+import { useProduct } from "@/features/product/ProductProvider";
+import { DeckCatalog } from "@/features/product/DeckCatalog";
+import { RewardOffer } from "@/features/product/Offers";
 import { ArrowUpRight, Gamepad2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocalPreference } from "@/features/preferences/local";
@@ -25,9 +29,13 @@ export function Arcade() {
   const {cards} = useFlashcards();
   const {summaries} = useSummaries();
   const {data,day} = useSeason();
+  const {plan,flags} = useProduct();
+  const [preview,setPreview] = useState(false);
   const [source,setSource] = useState("");
   const [custom,setCustom] = useState("");
   const [shared,setShared] = useState<StudyItem[]>([]);
+  const [rival,setRival] = useState<number>();
+  const [dailyBoss,setDailyBoss] = useState(false);
   const [mode,setMode] = useState<Mode>("blitz");
   const [energy,setEnergy] = useLocalPreference("arcade-energy",{day,lives:5});
   const lives = energy.day === day ? energy.lives : 5;
@@ -60,6 +68,8 @@ export function Arcade() {
     const params = new URLSearchParams(location.search);
     const code = params.get("desafio"), kind = params.get("modo");
     if (isMode(kind)) setMode(kind);
+    if (params.has("rival")) setRival(Math.max(0,Math.min(1000000,Number(params.get("rival")) || 0)));
+    if (params.has("diario")) setDailyBoss(true);
     if (params.has("visitante")) setSource("demo");
     if (!code) return;
     let active = true;
@@ -72,9 +82,12 @@ export function Arcade() {
     return () => {active = false;};
   },[]);
   const begin = (requested:Mode) => {
-    if (!lives) {setNotice("As vidas voltam amanhã.");return;}
+    setPreview(false);
+    if (requested === "boss" && !flags.arcade_boss) {setNotice("Desafio do chefe pausado.");return;}
+    if (requested === "boss" && plan === "free" && !demo) {setPreview(true);return;}
+    if (!lives && plan === "free") {setNotice("As vidas voltam amanhã.");return;}
     const chosen = requested === "daily" ? daily : requested;
-    const seed = requested === "daily" ? civilDay(new Date()) : source === "shared" ? "friends-"+pool[0]?.prompt : crypto.randomUUID();
+    const seed = rival !== undefined ? "duel" : requested === "daily" || dailyBoss ? civilDay(new Date()) : source === "shared" ? "friends-"+pool[0]?.prompt : crypto.randomUUID();
     let deck = [...new Map(pool.map(c => [c.prompt,c])).values()];
     if (chosen === "cloze") deck = deck.flatMap(c => c.prompt.includes("_____") ? [{...c,answer:c.answer.split(" — ")[0]}] :
       summaryItems(c.answer+" "+c.prompt).slice(0,1).map(v => ({...v,id:c.id})));
@@ -98,7 +111,7 @@ export function Arcade() {
     const current = {points,seconds,combo,plays:(previous?.plays ?? 0)+1,day};
     const best = previous && (previous.points > points || previous.points === points && previous.seconds < seconds) ? previous : current;
     setResult(current);saveScores({...scores,[key]:{...best,combo:Math.max(previous?.combo ?? 0,combo),plays:current.plays,day}});
-    if (!won) setEnergy({day,lives:Math.max(0,lives-1)});
+    if (!won && plan === "free") setEnergy({day,lives:Math.max(0,lives-1)});
     if (points > 0) void playAction({type:"award",reward:{kind:"minigame_round",key:game.id,subject:game.subject,boss:won && game.mode === "boss",right:combo}});
     window.dispatchEvent(new CustomEvent("studyai:game-finish",{detail:{mode:game.mode,points,seconds}}));
   };
@@ -125,6 +138,7 @@ export function Arcade() {
       <h2 className="text-lg font-semibold">Resultado · {result.points} pontos</h2>
       <p>{result.seconds} s · maior sequência {result.combo}</p>
       <p>{feedback}</p>
+      {rival !== undefined && <p>{result.points > rival ? "Você venceu" : result.points === rival ? "Empate" : "O fantasma venceu"} · rival {rival} pts</p>}
       <Button onClick={() => begin(game.mode)}>Jogar novamente</Button>
       <p role="status">{notice}</p>
     </div> : <>
@@ -159,7 +173,7 @@ export function Arcade() {
   return <main className="mx-auto grid max-w-6xl min-w-0 gap-5 [overflow-wrap:anywhere]">
     <header className="flex flex-wrap items-center justify-between gap-2">
       <div><h1 className="text-2xl font-semibold tracking-tight">Arcade</h1><p className="mt-1 text-sm text-muted-foreground">Uma rodada com o que você está estudando.</p></div>
-      <span className="text-sm font-medium">{lives} vidas · {data.coins} moedas</span>
+      <span className="text-sm font-medium">{plan === "free" ? lives+" vidas" : "Vidas livres"} · {data.coins} moedas</span>
     </header>
     <div className="studio-form grid min-w-0 items-end gap-3 sm:grid-cols-[1fr_auto]">
       <label>Conjunto de estudo<select value={source} onChange={e => {setSource(e.target.value);setNotice("");}}>
@@ -169,6 +183,7 @@ export function Arcade() {
       </select></label>
       <p className="py-2 text-sm">{subject} · {pool.length} itens</p>
     </div>
+    {(rival !== undefined || dailyBoss) && <Button onClick={() => begin(mode)}>{dailyBoss ? "Enfrentar chefe diário" : "Desafiar fantasma · "+rival+" pts"}</Button>}
     {source === "sandbox" || source === "shared" ? <div className="studio-form grid min-w-0 gap-3 rounded-xl bg-card p-4">
       {source === "sandbox" && <label>Um par por linha<textarea placeholder="Conceito | Definição" value={custom} onChange={e => setCustom(e.target.value)} maxLength={24000}/></label>}
       <label>Jogo do desafio<select value={mode} onChange={e => setMode(e.target.value as Mode)}>{Object.entries(modes).map(([key,value]) => <option key={key} value={key}>{value[0]}</option>)}</select></label>
@@ -176,6 +191,13 @@ export function Arcade() {
         {source === "sandbox" && pool.length >= 2 && <ShareButton key={mode+custom} challenge={mode} content={() => ({kind:"flashcards",title:modes[mode][0],items:pool.map(c => ({question:c.prompt,answer:c.answer,difficulty:"medium"}))})}/>}</div>
     </div> : null}
     {notice && <p role="status">{notice}</p>}
+    {preview && <aside className="grid gap-2 rounded-xl bg-card p-4">
+      <strong>Chefe da matéria · Pro</strong><p>Treine seus cartões em uma batalha por pontos. A cada três respostas certas, o dano dobra.</p>
+      <p>100 HP · 3 escudos · {pool[0]?.prompt}</p>
+      <div className="flex flex-wrap items-center gap-3"><Button onClick={() => {setSource("demo");setPreview(false);}}>Ver conjunto gratuito</Button><Link className="underline" href="/#planos">Conhecer planos</Link></div>
+    </aside>}
+    <RewardOffer claim={() => setEnergy({day,lives:lives+3})}/>
+    <DeckCatalog records={records} />
     <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {(Object.keys(modes) as Mode[]).map(k => {
         const record = scores[subject+"/"+(k === "daily" ? daily : k)];

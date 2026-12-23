@@ -10,6 +10,10 @@ import { dayNumber } from "./GamificationEngine";
 
 export function SeasonPanel() {
   const {data,level,streak,pass,missions,day,month} = useSeason();
+  const [track] = useLocalPreference("track","Faculdade");
+  const mission = track === "Programação/SQL" ? ["lab_activity","Concluir desafio SQL","/lab"] :
+    track === "Concurso" ? ["quiz_completed","Resolver um simulado","/provas"] :
+    track === "Idiomas" ? ["flashcard_review","Praticar cartões","/estudo"] : ["study_session","Concluir um Pomodoro","/estudo"];
   const [goal,saveGoal] = useLocalPreference("daily-minutes",25);
   const [reveal,setReveal] = useState(false);
   const [tier,setTier] = useState(1);
@@ -37,7 +41,8 @@ export function SeasonPanel() {
       <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Experiência no nível" aria-valuemin={0} aria-valuemax={level.needed} aria-valuenow={level.into}>
         <div className="h-full origin-left bg-primary motion-safe:transition-transform" style={{transform:`scaleX(${level.into/level.needed})`}} />
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">{[missions[0],missions[1],missions.at(-1)!].map(m => <div key={m.id} className="flex justify-between gap-2">
+      <div className="grid gap-2 sm:grid-cols-2"><a className="underline" href={mission[2]}>{track} · {mission[1]} {data.events.some(e => e.day === day && e.kind === mission[0]) && "✓"}</a>
+        {[missions[0],missions.at(-1)!].map(m => <div key={m.id} className="flex justify-between gap-2">
         <span>{m.period === "weekly" ? "Semana" : "Hoje"} · {m.title}</span><span>{m.claimed ? "✓" : m.progress+"/"+m.target}</span>
       </div>)}</div>
       <details><summary className="cursor-pointer py-1 font-medium">Árvore de habilidades e sala de troféus</summary>

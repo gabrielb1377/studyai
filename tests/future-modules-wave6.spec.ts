@@ -83,7 +83,7 @@ import {
 import { ipInSubnet, languageStats, parseCidr, splitSubnets, starCheck, subnetInfo, validateDomainRecord } from "../src/features/studio-suites/DomainStudios";
 import { validateExtensionManifest } from "../src/server/extensions/ExtensionManifestValidator";
 import { runInSandbox } from "../src/server/extensions/ExtensionSandboxRunner";
-import { applyStep, compileManifest, compileToolSource, emptyCreatorDraft, previewTool, quizFormat, validateCreatorDraft, SIMPLE_OPS, type CreatorDraft, type Step } from "../src/features/creator/CreatorStudio";
+import { applyStep, compileManifest, compileToolSource, emptyCreatorDraft, previewTool, quizFormat, validateCreatorDraft, SIMPLE_OPS, type Step } from "../src/features/creator/CreatorStudio";
 import { validateCreatorDocument } from "../src/features/creator/creatorDocument";
 import {
   bodyTags,
@@ -321,7 +321,8 @@ test.describe("Módulos futuros — migration 0016 e preservação de migrations
     const rb0016 = read("migrations/0016_future_modules_foundation.rollback.sql");
     const schema = read("src/server/database/schema.sql");
     expect(schema).toContain(read("migrations/0017_v14_sharing_checkins_byok.sql").trimEnd());
-    expect(schema.trimEnd().endsWith(read("migrations/0018_v15_access_indexes.sql").trimEnd())).toBe(true);
+    expect(schema).toContain(read("migrations/0018_v15_access_indexes.sql").trimEnd());
+    expect(schema.trimEnd().endsWith(read("migrations/0019_product_access.sql").trimEnd())).toBe(true);
     expect(schema).toContain(m0016.trimEnd());
     for (const table of ["gamification_events", "game_profiles", "module_documents"]) {
       expect(m0016).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);

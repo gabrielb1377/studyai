@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 
 import { ContinueStudying } from "./continue-studying";
+import { Offers } from "@/features/product/Offers";
 import { SeasonPanel } from "@/features/gamification/SeasonPanel";
 import { TodayActions, TodayIndicators } from "./TodayOverview";
 import { RecentTopics } from "./recent-topics";
@@ -51,6 +52,7 @@ export function StudyDashboard() {
       </div>
       <WorkspaceLauncher studies={records} />
       <AcademyLabOverview />
+      <Offers />
       <SmartLearningDashboard studies={records} flashcards={cards} quizzes={quizzes} />
       <RecentActivityPanel materials={materials} studies={records} />
       {experience.mode === "advanced" && <KnowledgeDashboard studies={records} />}
