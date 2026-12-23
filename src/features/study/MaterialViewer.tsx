@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { ToolSkeleton } from "@/components/ToolSkeleton";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, ChevronLeft, ChevronRight, Download, FileText, Headphones, ImageIcon, RefreshCw, ScanText, Video } from "lucide-react";
@@ -22,11 +23,7 @@ import { SelectionActions } from "./SelectionActions";
 
 const PdfMaterialViewer = dynamic(() => import("./PdfMaterialViewer"), {
   ssr: false,
-  loading: () => (
-    <div className="flex min-h-[360px] items-center justify-center rounded-xl border bg-muted/40 text-sm text-muted-foreground">
-      Preparando o leitor de PDF...
-    </div>
-  ),
+  loading: () => <ToolSkeleton label="Preparando o leitor de PDF..." />,
 });
 
 const materialIcons = {

@@ -10,15 +10,17 @@ import type { WorkspacePanel } from "../types";
 import { MaterialTab } from "@/features/study/MaterialTab";
 import { StudyStatistics } from "@/features/study/StudyStatistics";
 
-const loading = () => <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Carregando ferramenta…</p>;
+import { ToolSkeleton } from "@/components/ToolSkeleton";
+
+const loading = () => <ToolSkeleton />;
 const TutorWorkspace = dynamic(() => import("@/features/tutor/TutorWorkspace").then((module) => module.TutorWorkspace), { loading });
 const MentorWorkspace = dynamic(() => import("@/features/mentor/components/MentorWorkspace").then((module) => module.MentorWorkspace), { loading });
 const SummaryList = dynamic(() => import("@/features/summaries/SummaryList").then((module) => module.SummaryList), { loading });
 const FlashcardWorkspace = dynamic(() => import("@/features/flashcards/FlashcardWorkspace").then((module) => module.FlashcardWorkspace), { loading });
 const QuizWorkspace = dynamic(() => import("@/features/quiz/QuizWorkspace").then((module) => module.QuizWorkspace), { loading });
 const NotesWorkspace = dynamic(() => import("@/features/notes/NotesWorkspace").then((module) => module.NotesWorkspace), { loading });
-const KnowledgeMapView = dynamic(() => import("@/features/semantic/KnowledgeMapView").then((module) => module.KnowledgeMapView), { loading });
-const LabWorkspace = dynamic(() => import("@/features/lab/components/LabWorkspace").then((module) => module.LabWorkspace), { loading });
+const KnowledgeMapView = dynamic(() => import("@/features/semantic/KnowledgeMapView").then((module) => module.KnowledgeMapView), { loading, ssr: false });
+const LabWorkspace = dynamic(() => import("@/features/lab/components/LabWorkspace").then((module) => module.LabWorkspace), { loading, ssr: false });
 const ExtractionReviewPanel = dynamic(() => import("@/features/ocr/components/ExtractionReviewPanel").then((module) => module.ExtractionReviewPanel), { loading });
 const AIQualityPanel = dynamic(() => import("@/features/ai-quality/components/AIQualityPanel").then((module) => module.default), { loading });
 

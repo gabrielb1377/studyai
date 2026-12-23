@@ -3,7 +3,10 @@ import type { LabExecutionResult } from "../types";
 
 let runtime: Promise<SqlJsStatic> | undefined;
 function loadRuntime() {
-  runtime ??= import("sql.js").then((module) => module.default({ locateFile: () => "/vendor/sql-wasm.wasm" }));
+  runtime ??= import("sql.js").then((module) => module.default({ locateFile: () => "/vendor/sql-wasm.wasm" })).catch((error) => {
+    runtime = undefined; // Permite abrir o Lab após recuperar a rede.
+    throw error;
+  });
   return runtime;
 }
 

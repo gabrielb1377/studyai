@@ -1,25 +1,9 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRealStudy } from "./helpers/real-study";
-import { readIndexedDBStore } from "./helpers/indexed-db";
-import { STORAGE_DATABASE_VERSION } from "../src/lib/storage/StorageVersion";
+import { putRecords, readIndexedDBStore } from "./helpers/indexed-db";
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/v14-flows/${name}.png` });
-
-async function putRecords(page: Page, store: string, records: unknown[]) {
-  await page.evaluate(async ([name, version, values]) => new Promise<void>((resolve, reject) => {
-    const scope = localStorage.getItem("studyai:storage-scope") || "guest";
-    const request = indexedDB.open(scope === "guest" ? "studyai-db" : `studyai-db:${scope}`, version as number);
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const database = request.result;
-      const transaction = database.transaction(name as string, "readwrite");
-      for (const value of values as unknown[]) transaction.objectStore(name as string).put(value);
-      transaction.oncomplete = () => { database.close(); resolve(); };
-      transaction.onerror = () => reject(transaction.error);
-    };
-  }), [store, STORAGE_DATABASE_VERSION, records] as [string, number, unknown[]]);
-}
 
 /** PDF mínimo com uma linha de texto por página. */
 function pagedPdf(pages: number) {
