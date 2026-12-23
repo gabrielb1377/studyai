@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { highlightCitation } from "./citation";
 import { Page } from "react-pdf";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { preferenceKey } from "@/features/preferences/local";
+import { preferenceKey,useLocalPreference } from "@/features/preferences/local";
 
 type Props = {
   pdf: PDFDocumentProxy; page: number; onPage: (page: number) => void; materialId: string;
@@ -50,6 +50,8 @@ function Sheet({ index, active, props, width, onReady }: {
 export function ReaderPages(props: Props) {
   const { page, continuous, onPage, pdf, materialId, occurrence, query } = props;
   const root = useRef<HTMLDivElement>(null);
+  const [accessible] = useLocalPreference("reading-accessible",false);
+  const [guide,setGuide] = useState(42);
   const [width, setWidth] = useState(0);
   const fromScroll = useRef(0);
   const key = preferenceKey("reader-position:" + materialId);
@@ -110,9 +112,15 @@ export function ReaderPages(props: Props) {
     marks?.[occurrence]?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [query, occurrence, page, render]);
   const indices = continuous ? Array.from({ length: pdf.numPages }, (_, i) => i + 1) : [page];
-  return <div ref={root} role="region" aria-label="Páginas do material" className="relative grid max-h-[620px] min-w-0 content-start gap-3 overflow-auto overscroll-contain p-2"
+  return <div className="min-w-0">
+    {accessible && <label className="flex items-center gap-2 p-2 text-xs">Régua de leitura<input className="min-w-0 flex-1" type="range" min="0" max="93" value={guide} onChange={e => setGuide(+e.target.value)}/></label>}
+    <div className="relative isolate overflow-hidden">
+    <div ref={root} role="region" aria-label="Páginas do material" className="relative grid max-h-[620px] min-w-0 content-start gap-3 overflow-auto overscroll-contain p-2"
     style={{ gridTemplateColumns: "minmax(0, 1fr)", "--paper-filter": filters[props.comfort] } as React.CSSProperties}>
     {width > 0 && indices.map(index => <Sheet key={index} index={index} active={page === index} props={props}
       width={width} onReady={() => setRender(n => n + 1)} />)}
+    </div>
+    {accessible && <div aria-hidden="true" className="pdf-reading-guide z-20" style={{top:guide+"%"}}/>}
+    </div>
   </div>;
 }

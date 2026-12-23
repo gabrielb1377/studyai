@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { playAction,useSeason } from "@/features/gamification/localSeason";
+import { Ambient } from "./Ambient";
 import { Timer } from "lucide-react";
 import type { WorkspaceStudySession } from "../types";
 
@@ -51,8 +52,30 @@ export function PomodoroBar({ session, onPause }: { session?: WorkspaceStudySess
     return () => window.clearInterval(timer);
   }, [breakEndsAt]);
 
+  const pip = useRef<Window | null>(null);
+  const [fallback,setFallback] = useState(false);
+  const [floating,setFloating] = useState(false);
+  const pop = async () => {
+    if (pip.current && !pip.current.closed) {pip.current.close();return;}
+    if (fallback) {setFallback(false);setFloating(false);return;}
+    try {
+      const api = (window as Window & {documentPictureInPicture?:{requestWindow:(size:{width:number;height:number})=>Promise<Window>}}).documentPictureInPicture;
+      if (!api) throw Error();
+      const next = await api.requestWindow({width:280,height:124});
+      pip.current = next;next.document.title = "StudyAI · Pomodoro";
+      next.document.body.style.cssText = "margin:0;display:grid;place-items:center;min-height:100vh;background:#111827;color:white;font:600 24px system-ui";
+      next.addEventListener("pagehide",()=>{pip.current=null;setFloating(false);},{once:true});
+      setFloating(true);
+    } catch {setFallback(true);setFloating(true);}
+  };
+  useEffect(() => () => { pip.current?.close(); },[]);
   const rest = breakEndsAt ? Math.max(0, Math.ceil((breakEndsAt - now) / 1000)) : 0;
 
+  const remaining = rest > 0 ? "Pausa · "+clock(rest) : plan ? "Foco · "+clock(plan.focus - focusSeconds%plan.focus) : "";
+  useEffect(() => {
+    if (!plan) {pip.current?.close();setFallback(false);setFloating(false);}
+    else if (floating && pip.current) pip.current.document.body.textContent = remaining;
+  },[remaining,plan,floating]);
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <Timer className="size-3.5" aria-hidden="true" />
@@ -74,6 +97,11 @@ export function PomodoroBar({ session, onPause }: { session?: WorkspaceStudySess
           <option value="50/10">50 / 10</option>
         </select>
       </label>
+      {plan && <>
+        <Ambient />
+        <button className="min-h-10 px-2 underline" onClick={() => void pop()}>{floating ? "Fechar miniatura" : "Minijanela"}</button>
+        {fallback && <button className="fixed right-3 top-16 z-40 rounded-xl bg-card p-3 text-sm text-foreground shadow-md" onClick={() => void pop()} aria-label="Fechar cronômetro flutuante">{remaining} ×</button>}
+      </>}
       {preset === "50/10" && session && focusSeconds < 60 && data.xp >= 10 && !data.wagers.includes(wager) &&
         <button className="min-h-10 underline" onClick={() => void playAction({type:"stake",id:wager})}>Apostar 10 XP · receba 20 ao concluir</button>}
       {plan && (

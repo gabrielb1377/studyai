@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CalendarDays, Flame, Layers3, MessagesSquare, Target, Upload, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { QuickReview } from "@/features/learning/QuickReview";
 import { playAction } from "@/features/gamification/localSeason";
 import { civilDay } from "@/features/gamification/GamificationEngine";
 import { useLocalPreference } from "@/features/preferences/local";
@@ -92,6 +93,7 @@ export function TodayIndicators({ cards }: { cards: readonly Flashcard[] }) {
 export function TodayActions() {
   return (
     <nav aria-label="Ações rápidas" className="flex flex-wrap gap-2">
+      <QuickReview />
       <Button asChild variant="ghost" size="sm"><Link href="/importar"><Upload className="size-4" aria-hidden="true" />Importar PDF</Link></Button>
       <Button asChild variant="ghost" size="sm"><Link href="/tutor"><MessagesSquare className="size-4" aria-hidden="true" />Abrir Tutor</Link></Button>
       <Button asChild variant="ghost" size="sm"><Link href="/provas/studio"><CalendarDays className="size-4" aria-hidden="true" />Nova Prova</Link></Button>

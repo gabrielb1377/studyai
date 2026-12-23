@@ -1,3 +1,4 @@
+import {Shortcuts} from "@/features/help/Shortcuts";
 import { ProductProvider } from "@/features/product/ProductProvider";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
@@ -45,7 +46,7 @@ export default async function RootLayout({
     <html lang="pt-BR" className={inter.variable} suppressHydrationWarning>
       <body>
         <Providers nonce={nonce}>
-          <ProductProvider><AppShell>{children}</AppShell></ProductProvider>
+          <ProductProvider><Shortcuts/><AppShell>{children}</AppShell></ProductProvider>
         </Providers>
       </body>
     </html>

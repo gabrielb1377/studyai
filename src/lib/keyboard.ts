@@ -9,6 +9,7 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 export function isPlainShortcut(event: KeyboardEvent, options: { allowButtonFocus?: boolean } = {}): boolean {
   if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
   if (isEditableTarget(event.target)) return false;
+  if (typeof document !== "undefined" && document.querySelector("dialog[open]")) return false;
   if (typeof document !== "undefined" && document.querySelector("[role='dialog'], [aria-modal='true']")) return false;
   if (event.target instanceof HTMLElement && event.target.closest("[role='dialog'], [aria-modal='true']")) return false;
   if (!options.allowButtonFocus && event.target instanceof HTMLElement && event.target.closest("button, a, [role='button']")) return false;

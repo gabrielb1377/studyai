@@ -495,3 +495,12 @@ html[data-typeface="reader"] :is(p,li,pre,textarea) { letter-spacing:.045em; wor
   @keyframes season-open { from { opacity: 0; transform: translateY(8px) scale(.94); } }
   @keyframes season-fade { to { opacity: 0; transform: translateY(-16px); } }
 }
+
+html[data-reading-accessible] :is(p, li, textarea, article, h1, h2, h3, label, input) {
+  font-family: Verdana, Tahoma, sans-serif;
+  letter-spacing: .045em; word-spacing: .1em; line-height: 1.72;
+}
+.pdf-reading-guide {
+  position: absolute; left: 0; right: 0; height: 1.8rem; pointer-events: none;
+  box-shadow: 0 0 0 100vmax rgb(15 23 42 / .25); border-block: 1px solid rgb(79 70 229 / .7);
+}
