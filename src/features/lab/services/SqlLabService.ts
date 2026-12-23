@@ -37,6 +37,24 @@ export class SqlLabSession {
     }
   }
 
+  async importCsv(columns: string[], rows: string[][]) {
+    const db = this.database ??= new (await loadRuntime()).Database();
+    const table = "dados_" + Date.now();
+    if (!columns.length || columns.some(c => !/^[a-zA-Z0-9_]+$/.test(c))) throw Error("Coluna inválida.");
+    db.run("SAVEPOINT importar_csv");
+    try {
+      db.run(`CREATE TABLE ${table} (${columns.map(c => '"' + c + '" TEXT').join(",")})`);
+      const insert = db.prepare(`INSERT INTO ${table} VALUES(${columns.map(() => "?").join(",")})`);
+      try { for (const values of rows) insert.run(values); } finally { insert.free(); }
+      db.run("RELEASE importar_csv");
+      return table;
+    } catch (error) {
+      db.run("ROLLBACK TO importar_csv");
+      db.run("RELEASE importar_csv");
+      throw error;
+    }
+  }
+
   reset() { this.database?.close(); this.database = undefined; }
   dispose() { this.reset(); }
 }
