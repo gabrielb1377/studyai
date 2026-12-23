@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTheme } from "next-themes";
 import { Check, Copy, Download, Palette } from "lucide-react";
+import { useSeason } from "@/features/gamification/localSeason";
 import { useLocalPreference } from "@/features/preferences/local";
 import { Button } from "@/components/ui/button";
 import { downloadText } from "@/lib/study-export";
@@ -26,6 +27,7 @@ async function localImage(file: File) {
 }
 
 export function SkinBuilder() {
+  const {data,level} = useSeason();
   const { setTheme } = useTheme();
   const [saved, save] = useLocalPreference<Skin | null>("skin", null);
   const [image, saveImage] = useLocalPreference("skin-image", "");
@@ -60,7 +62,11 @@ export function SkinBuilder() {
   return <section className="skin-builder mt-6 grid min-w-0 gap-5 border-t pt-5" id="skins" aria-label="Skins">
     <h3 className="flex items-center gap-2 font-semibold"><Palette size={18} /> Skins</h3>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {presets.map(p => <button type="button" key={p.name} onClick={() => { setDraft(p); setNotice(""); }}
+      {presets.map(p => <button type="button" key={p.name} onClick={() => {
+        if (p.unlockAt && level.level < p.unlockAt && !data.medals.includes("Tema " + p.name)) {
+          setNotice(`Disponível no nível ${p.unlockAt} ou no passe mensal.`);return;
+        }
+        setDraft(p); setNotice(""); }}
         className="flex min-h-12 items-center gap-2 rounded-xl p-2 text-left text-xs font-medium focus-visible:outline-2"
         style={{ background: p.bg, color: p.primary }} aria-pressed={skin.name === p.name}>
         <span className="size-3 shrink-0 rounded-full bg-current" />{p.name}

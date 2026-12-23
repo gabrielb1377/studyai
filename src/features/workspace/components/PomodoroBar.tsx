@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { playAction,useSeason } from "@/features/gamification/localSeason";
 import { Timer } from "lucide-react";
 import type { WorkspaceStudySession } from "../types";
 
@@ -18,6 +19,8 @@ export function PomodoroBar({ session, onPause }: { session?: WorkspaceStudySess
   const [breakEndsAt, setBreakEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const blocks = useRef(0);
+  const {data} = useSeason();
+  const wager = "focus-" + session?.id;
   const running = session?.status === "active";
   const focusSeconds = session?.focusSeconds ?? 0;
   const plan = preset === "off" ? null : POMODORO_PRESETS[preset];
@@ -34,9 +37,13 @@ export function PomodoroBar({ session, onPause }: { session?: WorkspaceStudySess
     const done = Math.floor(focusSeconds / plan.focus);
     if (done <= blocks.current) return;
     blocks.current = done;
+    if (session) {
+      void playAction({type:"award",reward:{kind:"study_session",key:session.id + ":" + done*plan.focus,subject:session.subject ?? session.studyTitle,minutes:plan.focus/60}});
+      if (plan.focus >= 3000) void playAction({type:"win",id:wager});
+    }
     setBreakEndsAt(Date.now() + plan.rest * 1000);
     if (running) onPause();
-  }, [focusSeconds, onPause, plan, running]);
+  }, [focusSeconds, onPause, plan, running,session,wager]);
 
   useEffect(() => {
     if (!breakEndsAt) return;
@@ -67,6 +74,8 @@ export function PomodoroBar({ session, onPause }: { session?: WorkspaceStudySess
           <option value="50/10">50 / 10</option>
         </select>
       </label>
+      {preset === "50/10" && session && focusSeconds < 60 && data.xp >= 10 && !data.wagers.includes(wager) &&
+        <button className="min-h-10 underline" onClick={() => void playAction({type:"stake",id:wager})}>Apostar 10 XP · receba 20 ao concluir</button>}
       {plan && (
         <span role="status" className="tabular-nums">
           {rest > 0 ? `Pausa: ${clock(rest)}` : breakEndsAt && !running ? "Pausa concluída. Retome quando quiser." : `Faltam ${clock(plan.focus - (focusSeconds % plan.focus))} no bloco`}

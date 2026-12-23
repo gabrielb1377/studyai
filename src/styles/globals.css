@@ -488,3 +488,10 @@ html[data-typeface="reader"] :is(p,li,pre,textarea) { letter-spacing:.045em; wor
 }
 .studio-form textarea { min-height: 5rem; }
 ::highlight(studyai-citation) { background-color: #ffe079; color: #1b2541; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .season-reveal { animation: season-open 180ms ease-out; }
+  .season-burst { animation: season-open 170ms ease-out, season-fade 400ms 170ms forwards; }
+  @keyframes season-open { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+  @keyframes season-fade { to { opacity: 0; transform: translateY(-16px); } }
+}

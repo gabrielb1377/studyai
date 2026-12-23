@@ -115,6 +115,7 @@ export const ErrorNotebookStorage = {
   async markStatus(entryId: string, status: ErrorReviewStatus): Promise<ErrorNotebookEntry[]> {
     const operation = SessionOperationManager.start();
     try {
+      let resolved = false;
       const nowIso = new Date().toISOString();
       const record = await StorageManager.updateMetadata<ErrorNotebookRecord>(
         NOTEBOOK_KEY,
@@ -123,6 +124,7 @@ export const ErrorNotebookStorage = {
           const entries = sanitizeErrorNotebookList(current?.value);
           const updated = entries.map((entry) => {
             if (entry.id !== entryId) return entry;
+            resolved = entry.status !== "resolved" && status === "resolved";
             const incrementReview = status !== "pending" ? 1 : 0;
             return {
               ...entry,
@@ -139,6 +141,11 @@ export const ErrorNotebookStorage = {
         },
       );
       operation.assertCurrent();
+      if (resolved && typeof window !== "undefined") {
+        const entry = record.value.find(e => e.id === entryId);
+        void import("@/features/gamification/localSeason").then(({playAction}) => playAction({type:"award",
+          reward:{kind:"error_resolved",key:"fixed:"+entryId,subject:entry?.subject,right:1}})).catch(() => {});
+      }
       notifyUpdated();
       return record.value;
     } finally {

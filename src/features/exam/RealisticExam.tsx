@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { playAction,useSeason } from "@/features/gamification/localSeason";
 import { Button } from "@/components/ui/button";
 import { QuizService } from "@/features/quiz/QuizService";
 import { ErrorNotebookStorage } from "@/features/learning/errors/ErrorNotebookStorage";
@@ -17,6 +18,9 @@ function Critical({text}: {text:string}) {
 }
 
 export function RealisticExam({studies}: {studies:readonly StudyRecord[]}) {
+  const {data} = useSeason();
+  const [bet,setBet] = useState(false);
+  const wager = useRef("");
   const [bank,setBank] = useState<QuizQuestion[]>([]), [recent,setRecent] = useState(0);
   const [items,setItems] = useState<QuizQuestion[]>([]);
   const [date,setDate] = useState(""), [minutes,setMinutes] = useState(15);
@@ -38,6 +42,8 @@ export function RealisticExam({studies}: {studies:readonly StudyRecord[]}) {
   const begin = async (clone:boolean) => {
     const summaries = clone ? await SummaryStorage.load() ?? [] : [];
     const questions = clone ? bank.map((q,i) => variant(q,summaries.find(s => s.studyId === q.studyId)?.content ?? "",i)) : bank;
+    wager.current = "exam-" + crypto.randomUUID();
+    if (bet) await playAction({type:"stake",id:wager.current});
     setItems(questions);setPosition(0);setElapsed(0);setAnswers({});setFlagged([]);setNotice("");
     start.current = Date.now();finished.current = false;
     setStage("active");
@@ -49,6 +55,7 @@ export function RealisticExam({studies}: {studies:readonly StudyRecord[]}) {
   const finish = async () => {
     if (finished.current) return;
     finished.current = true; setStage("done");
+    if (bet) {void playAction({type:correct/items.length >= .8 ? "win":"lose",id:wager.current});setBet(false);}
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     try {
       for (const studyId of new Set(items.map(q => q.studyId))) {
@@ -82,6 +89,7 @@ export function RealisticExam({studies}: {studies:readonly StudyRecord[]}) {
         <label>Data da prova<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
       </div>
       {date && <p>{delta === undefined ? "Conclua um quiz para estimar o ritmo semanal." : `Com ${recent} questões por semana, você conclui ${Math.abs(delta)} dias ${delta >= 0 ? "antes" : "depois"} da prova.`}</p>}
+      {data.xp >= 10 && <label className="flex gap-2"><input type="checkbox" checked={bet} onChange={e => setBet(e.target.checked)} />Apostar 10 XP · receba 20 ao acertar 80% ou mais</label>}
       <div className="flex flex-wrap gap-2"><Button onClick={() => void begin(false)}>Iniciar simulado</Button><Button variant="outline" onClick={() => void begin(true)}>Clonar dificuldade</Button></div>
       <p className="text-xs text-muted-foreground">O clone usa resumos do mesmo estudo. Sem alternativas novas, troca a ordem das opções.</p>
     </div>}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { playAction } from "@/features/gamification/localSeason";
 import { Button } from "@/components/ui/button";
 import { useLocalPreference } from "@/features/preferences/local";
 import { compareGrid, datasets, explain, readCsv } from "../services/practice";
@@ -61,6 +62,9 @@ export function SqlTools({session,code,edit,result}: {session:SqlLabSession; cod
     window.addEventListener("studyai:sql-executed",remember);
     return () => window.removeEventListener("studyai:sql-executed",remember);
   },[history,saveHistory]);
+  useEffect(() => {
+    if (passed) void playAction({type:"award",reward:{key:"challenge:"+schema.label,kind:"lab_activity",subject:"SQL",right:1}});
+  },[passed,schema]);
   const prepare = async (i:number) => {
     const dataset = datasets[i];
     const execution = await session.execute(dataset.setup);

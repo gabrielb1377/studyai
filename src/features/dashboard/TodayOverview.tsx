@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CalendarDays, Flame, Layers3, MessagesSquare, Target, Upload, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { playAction } from "@/features/gamification/localSeason";
+import { civilDay } from "@/features/gamification/GamificationEngine";
 import { useLocalPreference } from "@/features/preferences/local";
 import { LearningCalculator } from "@/features/learning/LearningCalculator";
 import { LearningStorage } from "@/features/learning/LearningStorage";
@@ -59,6 +61,8 @@ export function TodayIndicators({ cards }: { cards: readonly Flashcard[] }) {
       new Date(s.endedAt ?? s.updatedAt).toDateString() === date.toDateString()).reduce((sum, s) => sum + s.focusSeconds, 0);
     return Math.floor(seconds / 60);
   });
+  const reached = days[6] >= target;
+  useEffect(() => { if (reached) void playAction({type:"goal",day:civilDay(new Date())}); },[reached]);
   const high = Math.max(1, target, ...days);
   const points = days.map((value, i) => `${4 + i * 39},${56 - value / high * 50}`).join(" ");
   return (
