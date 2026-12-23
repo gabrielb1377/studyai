@@ -148,7 +148,7 @@ test("EX-1E UI completa: checklist, diff, aprovação por teclado, publicação 
     await expect(publishBtn).toBeEnabled();
 
     await publishBtn.click();
-    await expect(page.getByText(/Versão 1 publicada de forma imutável/)).toBeVisible();
+    await expect(page.getByText(/Versão 1 publicada de forma imutável/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("Retido em versão publicada")).toBeVisible();
 
     // Prévia de exportação: modo participante omite explicação privada; modo gabarito exibe

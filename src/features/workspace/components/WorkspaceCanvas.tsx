@@ -125,13 +125,11 @@ export function WorkspaceCanvas({ study, materials, requestedMaterialId, request
 
   const update = useCallback((updater: (current: WorkspaceRuntimeState) => WorkspaceRuntimeState) => {
     const expected = activeSessionRef.current;
-    if (!expected) return;
-    setState((current) => {
-      if (!current) return current;
-      const next = WorkspaceManager.save(updater(current), expected);
-      stateRef.current = next;
-      return next;
-    });
+    const current = stateRef.current;
+    if (!expected || !current) return;
+    const next = WorkspaceManager.save(updater(current), expected);
+    stateRef.current = next;
+    setState(next);
   }, []);
 
   const openTool = useCallback((type: WorkspacePanelType, forceNew = false) => {
