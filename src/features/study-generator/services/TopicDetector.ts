@@ -2,19 +2,11 @@ import type { DocumentSection } from "@/features/extraction/ExtractionTypes";
 import type { StudyChapter, StudyChapterMarker } from "@/types/study-engine";
 import type { TopicDetection } from "../types";
 import { normalizeForDetection } from "./SubjectDetector";
+import { cleanFileTitle, isMeaningfulTitle, isNoiseTitle } from "./titleQuality";
 
 const MARKER_PATTERN = /^(OBJETIVOS?|INTRODU[CÇ][AÃ]O|UNIDADE(?:\s+(?:[IVXLCDM]+|\d+))?|CAP[IÍ]TULO(?:\s+(?:[IVXLCDM]+|\d+))?|SE[CÇ][AÃ]O(?:\s+(?:[IVXLCDM]+|\d+))?|ATIVIDADES?|EXERC[IÍ]CIOS?|CONCLUS[AÃ]O|REFER[EÊ]NCIAS?)\b\s*(?:[-–—:]\s*)?(.*)$/iu;
 const INLINE_MARKER_PATTERN = /\b(OBJETIVOS?|INTRODU[CÇ][AÃ]O|UNIDADE(?:\s+(?:[IVXLCDM]+|\d+))?|CAP[IÍ]TULO(?:\s+(?:[IVXLCDM]+|\d+))?|SE[CÇ][AÃ]O(?:\s+(?:[IVXLCDM]+|\d+))?|ATIVIDADES?|EXERC[IÍ]CIOS?|CONCLUS[AÃ]O|REFER[EÊ]NCIAS?)\b(?:\s*[-–—:]\s*([^\n.!?]{3,100}))?/giu;
 const GENERIC_TITLES = new Set(["arquivo", "documento", "material", "digitalizado", "scan", "sem titulo"]);
-
-function cleanFileTitle(fileName: string) {
-  return fileName.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function isMeaningfulTitle(value: string) {
-  const text = value.trim();
-  return text.length >= 6 && /\p{L}{3}/u.test(text) && !/^R\$\s*\d/iu.test(text);
-}
 
 function unique(values: readonly string[]) {
   const seen = new Set<string>();
@@ -108,7 +100,7 @@ export const TopicDetector = {
       .map((heading) => heading.replace(/[.!?]+$/, "").trim());
     const fileTitle = cleanFileTitle(fileName);
     const titleCandidate = meaningfulHeadings[0] || fileTitle;
-    const title = GENERIC_TITLES.has(normalizeForDetection(titleCandidate)) ? "Documento sem título" : titleCandidate;
+    const title = GENERIC_TITLES.has(normalizeForDetection(titleCandidate)) || isNoiseTitle(titleCandidate) ? "Documento sem título" : titleCandidate;
     const chapters = createChapters(text, sections);
     const structuralTopic = chapters.map(chapterTopic).find(Boolean);
     const headingTopic = meaningfulHeadings.find((heading) => normalizeForDetection(heading) !== normalizeForDetection(title));

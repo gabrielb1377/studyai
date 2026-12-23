@@ -612,7 +612,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 max-lg:sticky max-lg:bottom-16 max-lg:z-10 max-lg:bg-card max-lg:pb-2">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -974,7 +974,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
                       width={800}
                       height={600}
                       unoptimized
-                      className="max-h-56 w-full rounded border object-contain"
+                      className="max-h-56 w-full rounded border object-contain lg:max-h-[28rem]"
                     />
                   )}
 
@@ -1118,7 +1118,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
             </>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 max-lg:sticky max-lg:bottom-16 max-lg:z-10 max-lg:bg-card max-lg:pb-2">
             <Button type="button" size="sm" variant="outline" onClick={() => setStep(2)}>
               <ChevronLeft className="mr-1 size-4" aria-hidden="true" />
               Voltar ao material
@@ -1203,7 +1203,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 max-lg:sticky max-lg:bottom-16 max-lg:z-10 max-lg:bg-card max-lg:pb-2">
             <Button type="button" size="sm" variant="outline" onClick={() => setStep(4)}>
               <ChevronLeft className="mr-1 size-4" aria-hidden="true" />
               Voltar à revisão
@@ -1262,7 +1262,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 max-lg:sticky max-lg:bottom-16 max-lg:z-10 max-lg:bg-card max-lg:pb-2">
             <Button type="button" size="sm" variant="outline" disabled={persisting} onClick={() => setStep(5)}>
               <ChevronLeft className="mr-1 size-4" aria-hidden="true" />
               Voltar
@@ -1328,7 +1328,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
             ))}
           </ul>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 max-lg:sticky max-lg:bottom-16 max-lg:z-10 max-lg:bg-card max-lg:pb-2">
             <div className="flex flex-wrap gap-2">
               {(report.failed > 0 || report.cancelled > 0) && (
                 <Button type="button" size="sm" variant="outline" disabled={persisting} onClick={() => handleConfirmPersist(true)}>

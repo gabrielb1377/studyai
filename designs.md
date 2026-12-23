@@ -21,3 +21,26 @@ A partir de 768 px, trilho lateral persistente com ícones, grupos Estudar, Prat
 
 ## Interação e homologação
 Foco externo de 2 px, seleção por forma e contraste, toque de 44 px, feedback de cor em 120 ms. Respeitar movimento reduzido. Validar 390 × 844 e 1440 × 900, teclado, temas, estado vazio e preenchido. Preservar rotas, IDs, nomes acessíveis, contratos, preferências e dados locais.
+
+## Ordem das telas (V1.4)
+- Início: retomada compacta com barra de progresso real; três indicadores em linha (revisões de hoje, sequência, semana); últimos temas; ações rápidas discretas (Importar PDF, Abrir Tutor, Nova Prova); painéis de acompanhamento depois.
+- Biblioteca: busca e filtros em pílulas, ordem padrão por último acesso, puxar para atualizar no toque.
+- Estudo: barra de ferramentas fixa (Material, Resumos, Flashcards, Quiz primeiro) e recolhimento opcional da navegação em leitura longa.
+- Tutor: estado vazio com atalhos que só preenchem o campo; status do provedor no seletor; chips de página nas respostas com fontes.
+- Títulos nunca exibem fragmentos monetários ou de numeração; caem para o nome do arquivo.
+
+## Padrões de animação (V1.4)
+- Somente transform e opacity, de 150 a 200 ms com desaceleração na entrada.
+- Rota: fade com deslocamento curto. Cartões: escalonamento de 35 ms.
+- Indicador deslizante na barra lateral, na barra inferior e nas ferramentas do Estudo.
+- Flashcard: giro ao revelar e retorno tátil e textual ao avaliar.
+- Carregamento de sessão em esqueleto, sem dados da conta antes da confirmação.
+- Tudo desligado com movimento reduzido, do sistema ou da preferência do app.
+
+## Módulos novos (V1.4)
+- Caderno de erros com modo relâmpago; diagnóstico de lacunas na Semana de Prova.
+- Pomodoro 25/5 ou 50/10 sobre a sessão de estudo.
+- Áudio-resumo com a voz do navegador (gancho para TTS externo).
+- Menu de seleção no leitor: explicar, criar flashcard, grifar.
+- Exportações: Anki (CSV), Markdown e impressão.
+- Diagnóstico do sistema sob demanda em Configurações.

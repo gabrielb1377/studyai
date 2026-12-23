@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StudyRecord } from "@/types/study-engine";
+import { displayStudyTitle } from "@/features/study-generator/services/titleQuality";
 import type { Material } from "@/types/material";
 import { WorkspacePersistence, type StudyWorkspaceState } from "@/features/study/services/WorkspacePersistence";
 import { useEffect, useState } from "react";
@@ -21,7 +22,7 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
   const remainingMinutes = record ? Math.max(0, Math.ceil((record.readingTimeMinutes ?? 0) * (100 - record.progress) / 100)) : 0;
   return (
     <section
-      className="relative isolate flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl border bg-card p-5 sm:p-7"
+      className="relative isolate flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl border bg-card p-4 sm:p-6"
       aria-labelledby="continue-title"
     >
       <svg viewBox="0 0 240 200" fill="none" aria-hidden="true" className="pointer-events-none absolute -right-3 top-1/2 hidden w-[32%] max-w-64 -translate-y-1/2 sm:block">
@@ -46,8 +47,11 @@ export function ContinueStudying({ records, materials }: { records: readonly Stu
           id="continue-title"
           className="text-2xl font-semibold tracking-tight sm:text-3xl"
         >
-          {record.title}
+          {displayStudyTitle(record.title, lastMaterial?.name)}
         </h2>
+        <div role="progressbar" aria-label="Progresso do tema em andamento" aria-valuenow={record.progress} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-1.5 max-w-sm overflow-hidden rounded-full bg-muted">
+          <div className="h-full origin-left rounded-full bg-primary transition-transform" style={{ transform: `scaleX(${record.progress / 100})` }} />
+        </div>
         <dl className="mt-3 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
           <div><dt className="inline font-medium text-foreground">Último arquivo: </dt><dd className="inline">{lastMaterial?.name ?? "—"}</dd></div>
           <div><dt className="inline font-medium text-foreground">Última página: </dt><dd className="inline">{pdfState?.page ?? "—"}</dd></div>

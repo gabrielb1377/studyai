@@ -61,7 +61,8 @@ async function sync(page: Page) {
     window.addEventListener("studyai:cloud-sync", listener);
   }));
   await button.click();
-  await Promise.all([response, completed]);
+  const [pushed] = await Promise.all([response, completed]);
+  return pushed;
 }
 
 async function expectHistory(page:Page,recordId:string){await expect.poll(async()=>{const response=await page.request.get("/sync/history");const data=await response.json() as {history:Array<{recordId:string}>};return data.history.some((item)=>item.recordId===recordId);},{timeout:15_000}).toBe(true);}
@@ -163,9 +164,22 @@ test("conflito entre dois dispositivos oferece versão local, remota e mesclagem
     await register(firstPage, email);
     await note(firstPage, "shared-note", "Base"); await sync(firstPage);
     await login(secondPage, email); await sync(secondPage);
-    await note(firstPage, "shared-note", "Alteração do notebook"); await sync(firstPage);
+    const notes = await readIndexedDBStore<{ id: string; content: string }>(secondPage, "notes");
+    expect(notes.find((item) => item.id === "shared-note")?.content).toBe("Base");
+
+    // Sem rede, o celular não pode baixar a revisão do notebook antes de editar a mesma base.
+    await second.setOffline(true);
+    await note(firstPage, "shared-note", "Alteração do notebook");
+    await sync(firstPage);
     await note(secondPage, "shared-note", "Alteração do celular");
-    await sync(secondPage);
+    await second.setOffline(false);
+    const pushed = await sync(secondPage);
+    expect(pushed.ok()).toBe(true);
+    const { conflicts } = await pushed.json() as { conflicts: Array<{ recordId: string }> };
+    expect(conflicts.find((item) => item.recordId === "shared-note")).toMatchObject({
+      local: { data: { content: "Alteração do celular" } },
+      remote: { data: { content: "Alteração do notebook" } },
+    });
     await expect(secondPage.getByText("Conflitos", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(secondPage.getByRole("button", { name: "Usar esta versão" })).toBeVisible();
     await expect(secondPage.getByRole("button", { name: "Usar versão remota" })).toBeVisible();

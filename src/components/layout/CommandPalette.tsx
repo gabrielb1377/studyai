@@ -3,7 +3,8 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, BrainCircuit, CircleHelp, GraduationCap, LayoutTemplate, Search, Sparkles } from "lucide-react";
+import { BookOpen, BrainCircuit, CircleHelp, Database, GraduationCap, History, LayoutTemplate, Search, Sparkles, SunMoon, Upload } from "lucide-react";
+import { useTheme } from "next-themes";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { navigation, type NavigationItem } from "@/lib/navigation";
@@ -53,6 +54,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [workspaceSearch, setWorkspaceSearch] = useState<{ generation: number; query: string; results: GlobalSearchResult[]; failed?: boolean }>();
   const preferences = useExperiencePreferences();
+  const { theme, setTheme } = useTheme();
   const auth = useAuth();
   const scope = SessionOperationManager.current();
   const generation = !auth.isLoading && !scope.suspended ? scope.generation : null;
@@ -133,6 +135,16 @@ export function CommandPalette() {
     }
   }
 
+  const nextTheme = theme === "light" ? "dark" : theme === "dark" ? "amoled" : "light";
+  const quickActions = [
+    { label: "Continuar último estudo", href: "/estudo", icon: BookOpen },
+    { label: "Importar PDF", href: "/importar", icon: Upload },
+    { label: "Abrir SQL Lab", href: "/lab", icon: Database },
+    { label: "Ir para revisão pendente", href: "/aprendizagem", icon: History },
+  ].filter((action) => matches(action.label));
+  const themeLabel = `Alternar tema (${{ light: "Claro", dark: "Escuro", amoled: "AMOLED" }[nextTheme]})`;
+  const showTheme = matches(themeLabel);
+
   function openHelp(id?: string) {
     nextHelp.current = { id };
     changeOpen(false);
@@ -181,6 +193,17 @@ export function CommandPalette() {
         <DialogDescription>Páginas, temas, decks, provas, materiais e skills desta sessão.</DialogDescription>
         <Input ref={input} aria-label="Pesquisar páginas" placeholder="Ex.: Professor, revisão ou nome do material" value={query} onChange={(event) => setQuery(event.target.value)} />
         <div ref={list} className="max-h-[min(52dvh,28rem)] min-w-0 overflow-y-auto pr-1">
+          {(quickActions.length > 0 || showTheme) && <p className={sectionClass}>Atalhos</p>}
+          {quickActions.map(({ label, href, icon: Icon }) => (
+            <Link key={label} data-command-item href={href} onNavigate={() => changeOpen(false)} className={itemClass}>
+              <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="text-sm font-medium">{label}</span>
+            </Link>
+          ))}
+          {showTheme && (
+            <button data-command-item type="button" onClick={() => { setTheme(nextTheme); changeOpen(false); }} className={itemClass}>
+              <SunMoon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="text-sm font-medium">{themeLabel}</span>
+            </button>
+          )}
           {results.length > 0 && <p className={sectionClass}>{term ? "Páginas e ferramentas" : "Ações rápidas"}</p>}
           {results.map(({ href, label, description, icon: Icon }) => (
             <Fragment key={href}>
@@ -227,7 +250,7 @@ export function CommandPalette() {
           ))}
           {isSearching && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Pesquisando no workspace…</p>}
           {snapshot?.failed && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Não foi possível pesquisar materiais. Páginas e ferramentas continuam disponíveis.</p>}
-          {!isSearching && !snapshot?.failed && results.length + workspaceResults.length + guides.length + skillMatches.length + entityItems.filter((item) => filterCommands([item], query, 1).length > 0).length === 0 && (
+          {!isSearching && !snapshot?.failed && quickActions.length + Number(showTheme) + results.length + workspaceResults.length + guides.length + skillMatches.length + entityItems.filter((item) => filterCommands([item], query, 1).length > 0).length === 0 && (
             <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Nenhum resultado. Tente outro termo ou pesquise por “Biblioteca”.</p>
           )}
         </div>

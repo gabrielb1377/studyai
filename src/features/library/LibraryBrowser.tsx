@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, FolderInput, Grid2X2, List, Rows3, Search, SlidersHorizontal, Star, Tags, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionChangedError, SessionOperationManager } from "@/features/account/SessionOperationManager";
 import { currentDatabaseGeneration } from "@/lib/storage/Database";
@@ -131,6 +132,13 @@ function LibraryContent() {
 
   if (error) return <LibraryErrorState onRetry={() => void refresh({ clear: true })} />;
 
+  // Ordem padrão: último acesso ao tema; sem acesso registrado, data de atualização.
+  const orderedMaterials = (() => {
+    if (smartFilter !== "none") return results;
+    const accessed = new Map(studies.map((study) => [study.studyId, study.lastAccessedAt]));
+    const key = (material: (typeof results)[number]) => accessed.get(material.studyId ?? "") ?? material.updatedAt;
+    return [...results].sort((left, right) => key(right).localeCompare(key(left)));
+  })();
   const activeFilterCount = Number(filter !== "all") + Number(Boolean(activeDiscipline)) + Number(smartFilter !== "none");
   const hasFilters = activeFilterCount > 0;
 
@@ -286,6 +294,7 @@ function LibraryContent() {
 
   return (
     <div className="space-y-4">
+      <PullToRefresh onRefresh={refresh} />
       <div className="grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div role="search" aria-label="Pesquisa de materiais" className="relative w-full max-w-2xl">
           <Search
@@ -358,7 +367,7 @@ function LibraryContent() {
             variant={filter === item.value ? "secondary" : "ghost"}
             aria-pressed={filter === item.value}
             onClick={() => setFilter(item.value)}
-            className="h-11 px-4"
+            className="h-11 rounded-full px-4"
           >
             {item.value === "favorites" && (
               <Star className="size-4" aria-hidden="true" />
@@ -424,7 +433,7 @@ function LibraryContent() {
             view === "list" && "space-y-3",
             view === "compact" && "grid grid-cols-1 gap-2 lg:grid-cols-2",
           )}>
-            {results.map((material) => (
+            {orderedMaterials.map((material) => (
               <MaterialCard
                 key={material.id}
                 material={material}

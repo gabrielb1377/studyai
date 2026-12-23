@@ -34,22 +34,24 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useExperiencePreferences } from "@/features/preferences/ExperiencePreferences";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import type { StudyStatus } from "@/types/study-engine";
+import { PomodoroBar } from "./PomodoroBar";
 import { computeSessionTimings } from "../services/SessionTracker";
 import type { WorkspaceLayout, WorkspacePanelType, WorkspaceStudySession } from "../types";
 
 const tools: Array<{ type: WorkspacePanelType; label: string; icon: typeof BookOpen }> = [
   { type: "material", label: "Material", icon: BookOpen },
+  { type: "summaries", label: "Resumos", icon: FileText },
+  { type: "flashcards", label: "Flashcards", icon: BrainCircuit },
+  { type: "quiz", label: "Quiz", icon: ClipboardCheck },
   { type: "tutor", label: "IA", icon: Bot },
   { type: "mentor", label: "Mentor", icon: GraduationCap },
   { type: "knowledge", label: "Mapa", icon: Network },
-  { type: "flashcards", label: "Flashcards", icon: BrainCircuit },
-  { type: "quiz", label: "Quiz", icon: ClipboardCheck },
   { type: "notes", label: "Notas", icon: NotebookPen },
   { type: "review", label: "Revisão", icon: ScanText },
   { type: "ai-quality", label: "IA Quality", icon: SearchCheck },
   { type: "lab", label: "Lab", icon: FlaskConical },
-  { type: "summaries", label: "Resumos", icon: FileText },
   { type: "dashboard", label: "Dashboard", icon: Gauge },
 ];
 
@@ -122,6 +124,7 @@ export function WorkspaceToolbar({
   const [layoutName, setLayoutName] = useState("");
   const [goalDraft, setGoalDraft] = useState(session?.goalLabel ?? "");
   const experience = useExperiencePreferences();
+  const indicator = useSlidingIndicator<HTMLDivElement>("[aria-selected='true']", activeTool);
   const visibleTools =
     experience.mode === "advanced"
       ? tools
@@ -134,7 +137,7 @@ export function WorkspaceToolbar({
   }, [session?.id, session?.goalLabel]);
 
   return (
-    <div className="sticky top-16 z-10 space-y-3 rounded-2xl border bg-card/88 p-3 shadow-[var(--shadow-card)] backdrop-blur-xl lg:static">
+    <div className="sticky top-16 z-10 space-y-3 rounded-2xl border bg-card/88 p-3 shadow-[var(--shadow-card)] backdrop-blur-xl">
       {pendingRecovery.length > 0 ? (
         <section
           aria-label="Recuperação de sessão anterior"
@@ -407,7 +410,10 @@ export function WorkspaceToolbar({
         </div>
       )}
 
-      <div role="tablist" aria-label="Ferramentas do Workspace" className="premium-scroll flex snap-x gap-1 overflow-x-auto pb-1">
+      <PomodoroBar session={session} onPause={onPauseSession} />
+
+      <div ref={indicator.ref} role="tablist" aria-label="Ferramentas do Workspace" className="premium-scroll relative flex snap-x gap-1 overflow-x-auto pb-1">
+        <span aria-hidden="true" className="sliding-indicator rounded-lg bg-primary" style={indicator.style} />
         {visibleTools
           .filter((tool) => tool.type !== "dashboard")
           .map(({ type, label, icon: Icon }) => (
@@ -418,13 +424,13 @@ export function WorkspaceToolbar({
               data-state={activeTool === type ? "active" : "inactive"}
               aria-selected={activeTool === type}
               onClick={() => onOpenTool(type)}
-              className={`flex h-9 shrink-0 snap-start items-center gap-2 rounded-lg px-3 text-xs font-medium transition-[background-color,color,transform] ${
+              className={`relative flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-lg px-2 text-xs font-medium sm:gap-2 sm:px-3 transition-[background-color,color,transform] ${
                 activeTool === type
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "text-primary-foreground"
                   : "text-muted-foreground hover:bg-accent hover:text-foreground"
               }`}
             >
-              <Icon className="size-3.5" />
+              <Icon className="hidden size-3.5 sm:block" />
               {label === "Mapa" ? "Mapa de Conhecimento" : label}
             </button>
           ))}

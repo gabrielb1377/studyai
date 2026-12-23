@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
+import { ExamGapSummary } from "@/features/exam/ExamGapSummary";
 import { ExamWorkspace } from "@/features/exam/ExamWorkspace";
 import { useStudyEngine } from "@/features/study/hooks/useStudyEngine";
 
@@ -27,6 +28,7 @@ export function ProvasClient({ requestedExamId }: { requestedExamId?: string }) 
           Os estudos não puderam ser carregados agora. Seus vínculos existentes foram preservados.
         </p>
       ) : null}
+      <ExamGapSummary key={`gaps-${session.generation}`} studies={studies} />
       <ExamWorkspace key={session.generation} studies={studies} sessionOwner={sessionOwner} requestedExamId={requestedExamId} />
     </div>
   );
