@@ -2,7 +2,7 @@ import type { Flashcard } from "@/types/flashcard";
 
 /** Neutraliza fórmulas de planilha e escapa aspas. */
 function csvCell(value: string) {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = /^(?:[\s\u0000-\u001f\u200b]*[=+\-@]|[\t\r\n])/u.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
@@ -11,9 +11,17 @@ export function flashcardsToAnkiCsv(cards: readonly Flashcard[]) {
   return cards.map((card) => `${csvCell(card.question)},${csvCell(card.answer)}`).join("\r\n");
 }
 
+/** Mantém listas, títulos, código e ênfase, sem HTML ativo ou destinos de link arbitrários. */
+export function markdownText(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/\[/g, "&#91;").replace(/\]/g, "&#93;");
+}
+
 /** Markdown com front matter simples para o Obsidian. */
 export function summaryToMarkdown(title: string, content: string, updatedAt: string) {
-  return `---\ntitle: ${JSON.stringify(title)}\nupdated: ${updatedAt.slice(0, 10)}\nsource: StudyAI\n---\n\n# ${title}\n\n${content.trim()}\n`;
+  const name = markdownText(title.replace(/[\r\n\u2028\u2029]+/g, " "));
+  const date = updatedAt.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? "null";
+  return `---\ntitle: ${JSON.stringify(name)}\nupdated: ${date}\nsource: StudyAI\n---\n\n# ${name}\n\n${markdownText(content.trim())}\n`;
 }
 
 /** Janela só com o texto, para imprimir ou salvar em PDF sem a interface do app. */

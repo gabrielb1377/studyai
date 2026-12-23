@@ -320,7 +320,8 @@ test.describe("Módulos futuros — migration 0016 e preservação de migrations
     const m0016 = read("migrations/0016_future_modules_foundation.sql");
     const rb0016 = read("migrations/0016_future_modules_foundation.rollback.sql");
     const schema = read("src/server/database/schema.sql");
-    expect(schema.trimEnd().endsWith(read("migrations/0017_v14_sharing_checkins_byok.sql").trimEnd())).toBe(true);
+    expect(schema).toContain(read("migrations/0017_v14_sharing_checkins_byok.sql").trimEnd());
+    expect(schema.trimEnd().endsWith(read("migrations/0018_v15_access_indexes.sql").trimEnd())).toBe(true);
     expect(schema).toContain(m0016.trimEnd());
     for (const table of ["gamification_events", "game_profiles", "module_documents"]) {
       expect(m0016).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);
