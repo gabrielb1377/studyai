@@ -128,7 +128,7 @@ test("deploy online possui runbook, migração e produção sem dependência imp
   expect(migration).toContain("ROLLBACK");
   expect(railway).toContain('healthcheckPath = "/api/health"');
   expect(dockerfile).toMatch(/^HEALTHCHECK .*\/api\/health\/live/m);
-  expect(dockerfile).toMatch(/^CMD \["node", "server\.js"\]/m);
+  expect(dockerfile).toMatch(/^CMD \["sh", "-c", "node scripts\/db-migrate\.mjs && exec node server\.js"\]/m);
   expect(middleware).toContain('process.env.NODE_ENV==="development"');
   expect(ollama).toContain('process.env.NODE_ENV === "production"');
 });
