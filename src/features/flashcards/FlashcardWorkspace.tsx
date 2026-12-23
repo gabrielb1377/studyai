@@ -1,5 +1,7 @@
 "use client";
 
+import { AudioDeck } from "./AudioDeck";
+import { SummaryStorage } from "@/features/summaries/services/SummaryStorage";
 import { Rewrite } from "@/features/study/ReviewTools";
 
 import { useEffect, useRef, useState } from "react";
@@ -32,6 +34,21 @@ export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
   },[cards]);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const [rated, setRated] = useState<"errei" | "dificil" | "acertei" | "facil" | null>(null);
+  const [exporting,setExporting] = useState(false);
+  const [packageError,setPackageError] = useState("");
+  const exportPackage = async (anki:boolean) => {
+    setExporting(true);setPackageError("");
+    try {
+      const tools = await import("./packages");
+      const data = anki ? await tools.ankiPackage(study.title,cards) : await tools.obsidianPack(study.title,cards,
+        (await SummaryStorage.load() ?? []).filter(s => s.studyId === study.studyId));
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([new Uint8Array(data)],{type:"application/zip"}));
+      link.download = "StudyAI" + (anki ? ".apkg" : "-Obsidian.zip");
+      link.click();setTimeout(() => URL.revokeObjectURL(link.href),2000);
+    } catch {setPackageError("Falha ao gerar pacote local. Confira o espaço e tente novamente.");}
+    finally {setExporting(false);}
+  };
   const canGenerate = hasStructuredStudyContent(study);
 
   useEffect(() => {
@@ -78,6 +95,12 @@ export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
   return (
     <section aria-labelledby="flashcard-workspace-title" className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 id="flashcard-workspace-title" className="text-lg font-semibold tracking-tight">Flashcards</h2><p className="mt-1 text-sm text-muted-foreground">{cards.length} cartões · {reviewedCount} revisões registradas</p></div>{cards.length > 0 && <Button type="button" variant="ghost" onClick={() => downloadText(`${study.title} - anki.csv`, flashcardsToAnkiCsv(cards), "text/csv")}>Exportar para Anki (CSV)</Button>}{cards.length > 0 && <ShareButton content={() => ({ kind: "flashcards", title: study.title, items: cards })} />}<Button type="button" variant="outline" onClick={() => { void generate(study); }} disabled={isGenerating || !canGenerate}><Plus className="size-4" />{isGenerating ? "Criando..." : "Criar flashcards"}</Button></div>
+      <AudioDeck studyId={study.studyId} cards={cards} />
+      <div className="flex flex-wrap gap-2">
+        {!!cards.length && <Button disabled={exporting} variant="outline" size="sm" onClick={() => void exportPackage(true)}>Anki .apkg</Button>}
+        <Button disabled={exporting} variant="outline" size="sm" onClick={() => void exportPackage(false)}>Pacote Obsidian</Button>
+        {packageError && <p role="alert">{packageError}</p>}
+      </div>
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       {!currentCard ? <Card className="items-center gap-3 border-0 bg-transparent p-5 text-center shadow-none"><EmptyPages /><h3 className="font-semibold">Seu primeiro deck começa aqui</h3><p className="max-w-md text-sm text-muted-foreground">Crie cartões para revisar os conceitos de {study.title}.</p></Card> : <><div className={rated ? "rated-feedback" : undefined}
         onTouchStart={(event) => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}

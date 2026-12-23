@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadingNotes } from "./ReadingNotes";
 import { citation } from "./citation";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -426,6 +427,7 @@ export default function PdfMaterialViewer({ material, studyId, compact = false }
           <Button variant="ghost" size="sm" onClick={() => setClip(undefined)}>Descartar</Button></div>
         </div>}
       </div>
+      {pdfDocument && <ReadingNotes pdf={pdfDocument} material={material.id} studyId={studyId} page={pageNumber} title={material.name} go={goToPage} />}
       <Document
         file={material.source}
         loading={<p className="flex min-h-[360px] items-center justify-center text-sm text-muted-foreground">Carregando PDF...</p>}
