@@ -94,6 +94,8 @@ export function SelectionActions({ studyId, materialId, children }: { studyId: s
           <Button type="button" size="sm" variant="ghost" data-reader-action="Explicar" onClick={() => { sendReaderDraft(studyId, `Explique de forma mais simples este trecho:\n\n"${selection.text}"`); finish("Trecho enviado ao campo do Tutor."); }}>Explicar mais simples</Button>
           <Button type="button" size="sm" variant="ghost" data-reader-action="Flashcard" onClick={() => void createCard(selection.text).catch(() => finish("Não foi possível criar o flashcard."))}>Criar flashcard</Button>
           <Button type="button" size="sm" variant="ghost" data-reader-action="Grifar" onClick={() => {
+            const request = new CustomEvent("studyai:pdf-mark", { detail: { materialId, text: selection.text }, cancelable: true });
+            if (!window.dispatchEvent(request)) { finish("Trecho grifado neste dispositivo."); return; }
             const next = [...new Set([...highlights, selection.text.split("\n")[0]])].slice(-100);
             localStorage.setItem(storageKey(materialId), JSON.stringify(next));
             setHighlights(next);

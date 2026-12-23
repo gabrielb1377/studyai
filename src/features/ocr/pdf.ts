@@ -1,3 +1,4 @@
+import { pdfMetadataTitle } from "../study-generator/services/titleQuality";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { assertPdfPageCount, OCR_LIMITS, renderScaleFor } from "./limits";
 
@@ -133,7 +134,7 @@ export async function inspectPdf(
       });
       page.cleanup();
     }
-    return { numPages: documentProxy.numPages, pages, title: info?.Title?.trim() || undefined };
+    return { numPages: documentProxy.numPages, pages, title: pdfMetadataTitle(info?.Title) };
   } finally {
     await documentProxy.destroy();
   }

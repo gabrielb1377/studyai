@@ -477,3 +477,6 @@ html[data-typeface="reader"] :is(p,li,pre,textarea) { letter-spacing:.045em; wor
   .card-reveal { backface-visibility:hidden; transform-style:preserve-3d; }
   .lecture-dock { transition:transform 180ms var(--ease-out),opacity 180ms var(--ease-out); }
 }
+
+.pdf-paper canvas { filter:var(--paper-filter,none); }
+.pdf-paper mark[data-current-hit] { outline:2px solid #7c3aed; background:#fbbf24; }
