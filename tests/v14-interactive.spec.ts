@@ -64,10 +64,12 @@ test("Pomodoro: início, pausa, retomada, ciclo completo e troca de aba", async 
   await page.getByLabel("Pomodoro").selectOption("25/5");
   await expect(timer).toHaveText(/Faltam (25:00|24:\d\d) no bloco/);
   await page.getByRole("button", { name: "Pausar sessão" }).click();
+  await expect(page.getByRole("button", { name: "Continuar sessão" })).toBeVisible();
   const paused = await timer.textContent();
   await page.clock.fastForward("02:00");
   await expect(timer).toHaveText(paused!);
   await page.getByRole("button", { name: "Continuar sessão" }).click();
+  await expect(page.getByRole("button", { name: "Pausar sessão" })).toBeVisible();
   await page.clock.fastForward("25:00");
   await expect(timer).toHaveText(/Pausa: 0[45]:\d\d/);
   await expect(page.getByRole("button", { name: "Continuar sessão" })).toBeVisible();
@@ -79,7 +81,11 @@ test("Pomodoro: início, pausa, retomada, ciclo completo e troca de aba", async 
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
     document.dispatchEvent(new Event("visibilitychange"));
+    // O checkpoint de saída pode começar antes que a pausa termine de gravar.
+    window.dispatchEvent(new Event("pagehide"));
   });
+  await expect(page.getByRole("button", { name: "Continuar sessão" })).toBeVisible();
+  await page.reload();
   await expect(page.getByRole("button", { name: "Continuar sessão" })).toBeVisible();
 });
 

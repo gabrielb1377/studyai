@@ -317,15 +317,30 @@ export const SessionTracker = {
     tools: readonly WorkspacePanelType[],
   ): Promise<WorkspaceStudySession> {
     if (session.status === "completed" || session.status === "cancelled") return session;
-    const nowMs = Date.now();
-    const timestamp = new Date(nowMs).toISOString();
-    return persist({
-      ...session,
-      ...withSyncedDisplayTimings(session, nowMs),
-      fileIds: [...new Set([...session.fileIds, ...fileIds])],
-      tools: [...new Set([...session.tools, ...tools])],
-      updatedAt: timestamp,
-    });
+    // A pausa do Pomodoro e o checkpoint de saída podem ocorrer no mesmo instante.
+    // Leia e grave na mesma transação para não reativar uma sessão já pausada ou encerrada.
+    const key = `${WORKSPACE_SESSION_PREFIX}${session.id}`;
+    const updated = await StorageManager.transaction(["metadata"], async (storage) => {
+      const record = await storage.get<SessionRecord>("metadata", key);
+      const latest = sanitizeStudySession(record?.value);
+      if (!latest || latest.id !== session.id || latest.userId !== session.userId || latest.studyId !== session.studyId) {
+        return session;
+      }
+      if (latest.status === "completed" || latest.status === "cancelled") return latest;
+
+      const nowMs = Date.now();
+      const value = {
+        ...latest,
+        ...withSyncedDisplayTimings(latest, nowMs),
+        fileIds: [...new Set([...latest.fileIds, ...fileIds])],
+        tools: [...new Set([...latest.tools, ...tools])],
+        updatedAt: new Date(nowMs).toISOString(),
+      };
+      await storage.put("metadata", { key, value, updatedAt: value.updatedAt } satisfies SessionRecord);
+      return value;
+    }, { notify: false });
+    emitSessionsUpdated(updated.id);
+    return updated;
   },
 
   async setChapter(session: WorkspaceStudySession, chapter?: string): Promise<WorkspaceStudySession> {

@@ -199,11 +199,12 @@ export const StorageManager = {
   async transaction<T>(
     stores: readonly StorageStoreName[],
     operation: (storage: StorageTransaction) => Promise<T>,
+    options: { notify?: boolean } = {},
   ) {
     assertGeneration(await readyForOperation());
     try {
       const result = await IndexedDB.transaction(stores, "readwrite", operation);
-      stores.forEach(emit);
+      if (options.notify !== false) stores.forEach(emit);
       return result;
     } catch (error) {
       handleWriteError(error);

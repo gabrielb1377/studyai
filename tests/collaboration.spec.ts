@@ -31,6 +31,27 @@ async function member(browser: Browser, label: string, name: string) {
   return { context, page };
 }
 
+// O next dev compila cada API no primeiro acesso. OPTIONS aquece os módulos
+// em série sem criar convites ou dados, fora dos 60 s do cenário entre contas.
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(120_000);
+  const room = "/api/collaboration/rooms/warmup";
+  for (const route of [
+    room,
+    `${room}/checkins`,
+    `${room}/presence`,
+    "/api/collaboration/invites",
+    "/api/collaboration/join",
+    `${room}/resources`,
+    `${room}/comments`,
+    `${room}/resources/warmup/revisions`,
+    `${room}/progress`,
+  ]) {
+    const response = await request.fetch(route, { method: "OPTIONS" });
+    await expect(response, `Aquecimento de ${route}`).toBeOK();
+  }
+});
+
 test("sala, convite, papéis, presença e colaboração funcionam entre contas", async ({ page, browser }) => {
   test.setTimeout(60_000);
   await register(page, "owner", "Professora Ada");
