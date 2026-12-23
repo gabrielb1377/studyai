@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLayoutStore } from "@/hooks/use-layout-store";
+import { HelpCenter } from "@/features/help/HelpCenter";
 import { CommandPalette } from "./CommandPalette";
 import { ThemeToggle } from "./theme-toggle";
 import { useAuth } from "@/features/account/AuthProvider";
@@ -32,10 +33,11 @@ export function Header() {
         <Menu />
       </Button>
       <CommandPalette />
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center gap-0.5 sm:gap-1.5">
         <span className="mr-3 hidden truncate text-xs font-medium text-muted-foreground md:block">{session ? "Sessão ativa" : "Neste dispositivo"}</span>
+        <HelpCenter />
         <ThemeToggle />
-        <div className="mx-1 h-5 w-px bg-border" />
+        <div className="mx-1 hidden h-5 w-px bg-border sm:block" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

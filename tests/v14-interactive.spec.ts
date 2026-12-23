@@ -148,6 +148,11 @@ test("Chip de página no Tutor abre o PDF na página citada", async ({ page }) =
   await chips.getByRole("button", { name: "pág. 3" }).click();
   await expect(page).toHaveURL(/pagina=3/);
   await expect(page.getByLabel("Página atual do PDF")).toHaveText("Página 3 de 3", { timeout: 30_000 });
+  await expect(page.locator('[data-sheet="3"] .textLayer')).toContainText("Pagina 3");
+  await expect.poll(() => page.evaluate(() => {
+    const highlight = CSS.highlights.get("studyai-citation");
+    return highlight && Array.from(highlight)[0]?.toString();
+  }), { timeout: 8000 }).toBe("Pagina 3");
   await shot(page, "tutor-chip-pdf");
 });
 

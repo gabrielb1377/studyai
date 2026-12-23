@@ -103,7 +103,11 @@ export function FlashcardWorkspace({ study }: { study: StudyRecord }) {
       </div>
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       {!currentCard ? <Card className="items-center gap-3 border-0 bg-transparent p-5 text-center shadow-none"><EmptyPages /><h3 className="font-semibold">Seu primeiro deck começa aqui</h3><p className="max-w-md text-sm text-muted-foreground">Crie cartões para revisar os conceitos de {study.title}.</p></Card> : <><div className={rated ? "rated-feedback" : undefined}
-        onTouchStart={(event) => { swipeStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
+        style={{ touchAction: "pan-y pinch-zoom" }}
+        onTouchCancel={() => { swipeStart.current = null; }}
+        onTouchStart={(event) => {
+          swipeStart.current = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+        }}
         onTouchEnd={(event) => {
           const start = swipeStart.current;
           swipeStart.current = null;

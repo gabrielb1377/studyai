@@ -75,9 +75,9 @@ export function SkinBuilder() {
     <div className="grid min-w-0 grid-cols-2 gap-3">
       <label>Cor primária<input type="color" value={skin.primary} onChange={e => change({ primary: e.target.value })} /></label>
       <label>Fundo<input type="color" value={skin.bg} onChange={e => change({ bg: e.target.value })} /></label>
-      <label>Cantos<select value={skin.radius} onChange={e => change({ radius: Number(e.target.value) as Skin["radius"] })}>
+      <label className="col-span-2 min-[390px]:col-span-1">Cantos<select value={skin.radius} onChange={e => change({ radius: Number(e.target.value) as Skin["radius"] })}>
         <option value={4}>Reto</option><option value={12}>Padrão</option><option value={20}>Arredondado</option></select></label>
-      <label>Densidade<select value={skin.dense ? "compact" : "normal"} onChange={e => change({ dense: e.target.value === "compact" })}>
+      <label className="col-span-2 min-[390px]:col-span-1">Densidade<select value={skin.dense ? "compact" : "normal"} onChange={e => change({ dense: e.target.value === "compact" })}>
         <option value="normal">Confortável</option><option value="compact">Compacta</option></select></label>
       <label className="col-span-2">Fonte<select value={skin.font} onChange={e => change({ font: e.target.value as Skin["font"] })}>
         <option value="sans">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option><option value="reader">Amigável para dislexia</option></select></label>

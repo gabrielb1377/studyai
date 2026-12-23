@@ -70,9 +70,9 @@ export function HelpCenter() {
     <>
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogTrigger asChild>
-          <Button type="button" size="sm" className="help-trigger min-h-11 min-w-11 fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 rounded-full shadow-lg sm:right-5 md:bottom-5" aria-label="Abrir Central de Ajuda">
+          <Button type="button" size="sm" variant="ghost" className="help-trigger min-h-11 min-w-11 rounded-full px-2" aria-label="Abrir Central de Ajuda">
             <CircleHelp aria-hidden="true" />
-            <span className="hidden sm:inline">Ajuda</span>
+            <span className="hidden lg:inline">Ajuda</span>
           </Button>
         </DialogTrigger>
         <DialogContent

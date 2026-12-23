@@ -200,7 +200,7 @@ export function MaterialViewer({
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => router.push(`/estudo?tema=${encodeURIComponent(studyId)}&arquivo=${encodeURIComponent(material.id)}&aba=revisao`)}>
               <ScanText aria-hidden="true" />
               Revisar extração

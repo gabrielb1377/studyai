@@ -891,7 +891,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" type="button" disabled={!answerKey.trim()} onClick={() => {
                       const {next,issues,matched} = matchKey(answerKey,candidates);
-                      setCandidates(next);setKeyReport(`${matched} sugestões para conferir. ${issues.join(" · ")}`);
+                      setCandidates(next);setKeyReport(`${matched} ${matched === 1 ? "sugestão" : "sugestões"} para conferir. ${issues.join(" · ")}`);
                     }}>Cruzar gabarito</Button>
                     <Button size="sm" variant="outline" type="button" onClick={() => {
                       const keep = candidates.filter(c => !c.selected || !c.duplicates.some(d => d.matchType === "exact_fingerprint" &&

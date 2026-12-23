@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { highlightCitation } from "./citation";
 import { Page } from "react-pdf";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -61,11 +61,12 @@ export function ReaderPages(props: Props) {
   });
   const restored = useRef(false);
   const [render, setRender] = useState(0);
+  // react-pdf reconstrói a camada de texto quando o callback muda de identidade.
+  const refresh = useCallback(() => setRender(n => n + 1), []);
   useEffect(() => {
-    const refresh = () => setRender(n => n + 1);
     window.addEventListener("studyai:citation",refresh);
     return () => window.removeEventListener("studyai:citation",refresh);
-  }, []);
+  }, [refresh]);
   useEffect(() => {
     if (root.current && render) return highlightCitation(root.current,materialId,page);
   }, [materialId,page,render]);
@@ -118,7 +119,7 @@ export function ReaderPages(props: Props) {
     <div ref={root} role="region" aria-label="Páginas do material" className="relative grid max-h-[620px] min-w-0 content-start gap-3 overflow-auto overscroll-contain p-2"
     style={{ gridTemplateColumns: "minmax(0, 1fr)", "--paper-filter": filters[props.comfort] } as React.CSSProperties}>
     {width > 0 && indices.map(index => <Sheet key={index} index={index} active={page === index} props={props}
-      width={width} onReady={() => setRender(n => n + 1)} />)}
+      width={width} onReady={refresh} />)}
     </div>
     {accessible && <div aria-hidden="true" className="pdf-reading-guide z-20" style={{top:guide+"%"}}/>}
     </div>
