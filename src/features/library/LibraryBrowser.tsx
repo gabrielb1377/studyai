@@ -27,6 +27,7 @@ import { useFlashcards } from "@/features/flashcards/useFlashcards";
 import { useQuiz } from "@/features/quiz/useQuiz";
 import { isProcessingImportedMaterial, recoverInterruptedImports } from "@/features/import/material-import-recovery";
 import { useSummaries } from "@/features/summaries/hooks/useSummaries";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 
 export type LibraryView = "grid" | "list" | "compact";
 type SmartFilter = "none" | "most-studied" | "least-studied" | "never-reviewed" | "today" | "recent" | "ocr" | "pending-review" | "transcription" | "no-summary" | "no-quiz" | "no-flashcards";
@@ -75,6 +76,7 @@ function LibraryContent() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MaterialFilter>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const pillIndicator = useSlidingIndicator<HTMLDivElement>("[aria-pressed='true']", `${filter}:${filtersOpen}`);
   const [discipline, setDiscipline] = useState("");
   const disciplines = useMemo(() => {
     const options = new Map<string, string>();
@@ -361,18 +363,20 @@ function LibraryContent() {
         </div>
       )}
       <div
+        ref={pillIndicator.ref}
         id="library-filters"
         role="group"
         aria-label="Filtrar materiais"
-        className={cn("flex-wrap gap-2 md:flex", filtersOpen ? "flex" : "hidden")}
+        className={cn("relative flex-wrap gap-2 md:flex", filtersOpen ? "flex" : "hidden")}
       >
+        <span aria-hidden="true" className="sliding-indicator rounded-full bg-secondary" style={pillIndicator.style} />
         {materialFilters.map((item) => (
           <Button
             key={item.value}
-            variant={filter === item.value ? "secondary" : "ghost"}
+            variant="ghost"
             aria-pressed={filter === item.value}
             onClick={() => setFilter(item.value)}
-            className="h-11 rounded-full px-4"
+            className={cn("relative z-10 h-11 rounded-full px-4", filter === item.value && "text-secondary-foreground font-semibold")}
           >
             {item.value === "favorites" && (
               <Star className="size-4" aria-hidden="true" />
@@ -433,7 +437,7 @@ function LibraryContent() {
           <LibraryNoResults query={query.trim()} onClear={clearFilters} />
         ) : (
           <div className={cn(
-            "content-fade",
+            "stagger content-fade",
             view === "grid" && "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3",
             view === "list" && "space-y-3",
             view === "compact" && "grid grid-cols-1 gap-2 lg:grid-cols-2",

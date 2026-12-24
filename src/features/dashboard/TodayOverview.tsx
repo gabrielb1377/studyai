@@ -11,6 +11,7 @@ import { useLocalPreference } from "@/features/preferences/local";
 import { LearningCalculator } from "@/features/learning/LearningCalculator";
 import { LearningStorage } from "@/features/learning/LearningStorage";
 import { useWeeklyGoals } from "@/features/planning/hooks/useWeeklyGoals";
+import { useCountUp } from "@/hooks/useCountUp";
 import type { Flashcard } from "@/types/flashcard";
 
 export function countDueToday(cards: readonly Flashcard[], now = new Date()) {
@@ -64,27 +65,32 @@ export function TodayIndicators({ cards }: { cards: readonly Flashcard[] }) {
   });
   const reached = days[6] >= target;
   useEffect(() => { if (reached) void playAction({type:"goal",day:civilDay(new Date())}); },[reached]);
+  const dueToday = countDueToday(cards);
+  const focusCount = useCountUp(days[6]);
+  const dueCount = useCountUp(dueToday);
+  const streakCount = useCountUp(streak);
+  const weekCount = useCountUp(goal ? Math.round(progress.percent) : progress.completedMinutes);
   const high = Math.max(1, target, ...days);
   const points = days.map((value, i) => `${4 + i * 39},${56 - value / high * 50}`).join(" ");
   return (
     <section aria-label="Indicadores de hoje" className="grid min-w-0 content-stretch gap-3">
-      <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl bg-card p-5">
+      <div className={`flex min-w-0 flex-col justify-between gap-3 rounded-2xl bg-card p-5 transition-shadow duration-300 ${reached ? "ring-1 ring-primary/30" : ""}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-medium">Foco de hoje</h2>
-          <p className="text-sm tabular-nums text-muted-foreground"><strong className="text-2xl font-semibold text-foreground">{days[6]}</strong> / {target} min</p>
+          <p className="text-sm tabular-nums text-muted-foreground"><strong className="text-2xl font-semibold text-foreground">{focusCount}</strong> / {target} min</p>
         </div>
         <svg role="img" aria-label={`Minutos de foco dos últimos sete dias: ${days.join(", ")}`} viewBox="0 0 242 62" preserveAspectRatio="none" className="h-16 w-full overflow-visible text-primary">
           <path d={`M4 56 L${points.replaceAll(" ", " L")} L238 56Z`} fill="currentColor" opacity=".08"/>
           <path d={`M4 ${56 - target / high * 50}h234`} stroke="currentColor" strokeDasharray="3 4" opacity=".38" />
-          <polyline points={points} stroke="currentColor" vectorEffect="non-scaling-stroke" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <polyline points={points} className="sparkline-draw" stroke="currentColor" vectorEffect="non-scaling-stroke" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
           {days.map((v, i) => <circle key={i} cx={4+i*39} cy={56-v/high*50} r={i === 6 ? 3 : 1.8} fill="currentColor"><title>{v} minutos</title></circle>)}
         </svg>
-        <div className="flex justify-between text-xs text-muted-foreground"><span>Últimos 7 dias</span><span>{days[6] >= target ? "Meta alcançada" : `Faltam ${target-days[6]} min`}</span></div>
+        <div className="flex justify-between text-xs text-muted-foreground"><span>Últimos 7 dias</span><span className={reached ? "season-reveal font-medium text-primary" : undefined}>{reached ? "Meta alcançada" : `Faltam ${target-days[6]} min`}</span></div>
       </div>
       <div className="stagger grid grid-cols-3 gap-2 sm:gap-3">
-      <Indicator icon={Layers3} label="Revisões hoje" value={String(countDueToday(cards))} href="/aprendizagem" hint="Cartões vencendo até o fim do dia" />
-      <Indicator icon={Flame} label="Sequência" value={`${streak} ${streak === 1 ? "dia" : "dias"}`} href="/aprendizagem" hint="Dias seguidos com atividade" />
-      <Indicator icon={Target} label="Semana" value={goal ? `${Math.round(progress.percent)}%` : `${progress.completedMinutes} min`} href="/planejamento" hint={goal ? "Da sua meta semanal" : "Sem meta definida"} />
+      <Indicator icon={Layers3} label="Revisões hoje" value={String(dueCount)} href="/aprendizagem" hint="Cartões vencendo até o fim do dia" />
+      <Indicator icon={Flame} label="Sequência" value={`${streakCount} ${streak === 1 ? "dia" : "dias"}`} href="/aprendizagem" hint="Dias seguidos com atividade" />
+      <Indicator icon={Target} label="Semana" value={goal ? `${weekCount}%` : `${weekCount} min`} href="/planejamento" hint={goal ? "Da sua meta semanal" : "Sem meta definida"} />
       </div>
     </section>
   );

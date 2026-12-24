@@ -5,6 +5,7 @@ import { Bird } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocalPreference } from "@/features/preferences/local";
 import { playAction,useSeason } from "./localSeason";
+import { useCountUp } from "@/hooks/useCountUp";
 import { prizes,stickers } from "./season";
 import { dayNumber } from "./GamificationEngine";
 
@@ -18,6 +19,8 @@ export function SeasonPanel() {
   const [reveal,setReveal] = useState(false);
   const [tier,setTier] = useState(1);
   const [burst,setBurst] = useState(false);
+  const xpCount = useCountUp(data.xp);
+  const coinsCount = useCountUp(data.coins);
   const last = stickers[data.album.at(-1) ?? -1];
   useEffect(() => {
     if (!data.effects) return;
@@ -28,7 +31,7 @@ export function SeasonPanel() {
   },[data.effects]);
   const canOpen = streak >= 3 && data.goals.includes(day) && (!data.chest || dayNumber(day)-dayNumber(data.chest)>=3);
   return <details className="relative min-w-0 rounded-2xl bg-card p-4 text-sm">
-    <summary className="cursor-pointer font-medium">Missões e troféus · Nível {level.level} · {data.xp} XP · {data.coins} moedas</summary>
+    <summary className="cursor-pointer font-medium tabular-nums">Missões e troféus · Nível {level.level} · {xpCount} XP · {coinsCount} moedas</summary>
     {burst && <span aria-hidden className="season-burst pointer-events-none absolute right-6 top-2 text-xl text-primary">✧ · ✦ · ✧</span>}
     <div className="mt-4 grid min-w-0 gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -39,7 +42,7 @@ export function SeasonPanel() {
         </select></label>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Experiência no nível" aria-valuemin={0} aria-valuemax={level.needed} aria-valuenow={level.into}>
-        <div className="h-full origin-left bg-primary motion-safe:transition-transform" style={{transform:`scaleX(${level.into/level.needed})`}} />
+        <div className="h-full origin-left bg-primary motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out" style={{transform:`scaleX(${level.into/level.needed})`}} />
       </div>
       <div className="grid gap-2 sm:grid-cols-2"><a className="underline" href={mission[2]}>{track} · {mission[1]} {data.events.some(e => e.day === day && e.kind === mission[0]) && "✓"}</a>
         {[missions[0],missions.at(-1)!].map(m => <div key={m.id} className="flex justify-between gap-2">

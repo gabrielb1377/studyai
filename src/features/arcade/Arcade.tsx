@@ -48,6 +48,7 @@ export function Arcade() {
   const [used,setUsed] = useState<string[]>([]);
   const [hint,setHint] = useState("");
   const [feedback,setFeedback] = useState("");
+  const [pulse,setPulse] = useState<""|"hit"|"miss">("");
   const ended = useRef(false),touch = useRef(0);
   const daily = shuffled((["blitz","boss","sudden","swipe","detective"] as Mode[]),makeRandom(day))[0];
   const local = useMemo(() => {
@@ -99,7 +100,7 @@ export function Arcade() {
       const round = chosen === "memory" || chosen === "steps" || chosen === "hunt" ? buildRound(chosen,deck,seed) : undefined;
       const cross = chosen === "cross" ? crossing(deck) : undefined;
       if (chosen === "cross" && !cross) throw Error();
-      ended.current = false;setUsed([]);setHint("");setFeedback("");setNotice("");setResult(undefined);setElapsed(0);setState(initial);
+      ended.current = false;setUsed([]);setHint("");setFeedback("");setPulse("");setNotice("");setResult(undefined);setElapsed(0);setState(initial);
       setGame({id:crypto.randomUUID(),start:Date.now(),seed,mode:chosen,subject,deck,round,cross});
     } catch {setNotice("Este conjunto não tem etapas ou termos suficientes para o modo escolhido. Experimente a demonstração.");}
   };
@@ -127,14 +128,16 @@ export function Arcade() {
     if (!game || !question || ended.current) return;
     const right = question.correct === i;
     setFeedback(right ? "Acertou!" : "Resposta · "+question.explanation);
+    setPulse(right ? "hit" : "miss");
+    window.setTimeout(() => setPulse(""), 280);
     const next = answer(state,game.mode,right);
     setState(next);setHint("");
     if (next.ended) finish(next.points,next.best,game.mode === "boss" ? !next.health : game.mode === "sudden" || game.mode === "million" ? right : next.correct >= 5);
   };
-  if (game && question) return <section className="mx-auto max-w-2xl space-y-4 rounded-2xl bg-card p-4 [overflow-wrap:anywhere] sm:p-6">
+  if (game && question) return <section className={`mx-auto max-w-2xl space-y-4 rounded-2xl bg-card p-4 [overflow-wrap:anywhere] sm:p-6 ${pulse === "hit" ? "arcade-hit" : pulse === "miss" ? "arcade-shake" : ""}`}>
     <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold">{modes[game.mode][0]}</h1>
       <Button variant="ghost" onClick={() => {setGame(undefined);setResult(undefined);}}>{result ? "Voltar ao Arcade" : "Encerrar"}</Button></div>
-    {result ? <div className="space-y-4">
+    {result ? <div className="season-reveal space-y-4">
       <h2 className="text-lg font-semibold">Resultado · {result.points} pontos</h2>
       <p>{result.seconds} s · maior sequência {result.combo}</p>
       <p>{feedback}</p>
@@ -142,7 +145,10 @@ export function Arcade() {
       <Button onClick={() => begin(game.mode)}>Jogar novamente</Button>
       <p role="status">{notice}</p>
     </div> : <>
-      <p className="text-sm tabular-nums">{timed ? Math.max(0,60-elapsed) : elapsed} s · {state.points} pts · combo {state.combo} · ×{Math.min(4,1+Math.floor(state.combo/3))}</p>
+      <p className="flex flex-wrap items-center gap-2 text-sm tabular-nums">
+        <span>{timed ? Math.max(0,60-elapsed) : elapsed} s · {state.points} pts · combo {state.combo}</span>
+        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${state.combo >= 3 ? "arcade-combo-pulse bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>×{Math.min(4,1+Math.floor(state.combo/3))}</span>
+      </p>
       {game.mode === "boss" && <div><label>Chefe · {state.health} HP<progress value={state.health} max={100} className="block w-full accent-primary" /></label>Escudo {state.lives}/3 · crítico a cada 3 acertos</div>}
       {game.mode === "million" && <div className="flex flex-wrap items-center gap-2"><strong>Degrau {state.step+1}/12</strong>
         {["Eliminar 2","Dica","Pular"].map(v => <Button size="sm" variant="outline" disabled={used.includes(v) || v === "Eliminar 2" && question.options.length < 4} key={v} onClick={() => {
@@ -162,7 +168,7 @@ export function Arcade() {
         }}>
           <h2 className="whitespace-pre-wrap py-4 text-lg font-medium">{question.prompt}</h2>
           {question.options.map((opt,i) => hint === "eliminate" && question.options.map((_,j)=>j).filter(j => j !== question.correct).slice(0,2).includes(i) ? null :
-            <button key={state.step+"-"+i} className="block min-h-12 w-full rounded-xl bg-muted p-3 text-left motion-safe:transition-colors hover:bg-primary/15" onClick={() => choose(i)}>{opt}</button>)}
+            <button key={state.step+"-"+i} className="block min-h-12 w-full rounded-xl bg-muted p-3 text-left motion-safe:transition-[background-color,transform] motion-safe:duration-150 hover:bg-primary/15 motion-safe:active:scale-[0.97]" onClick={() => choose(i)}>{opt}</button>)}
           {game.mode === "cloze" && <Button variant="ghost" disabled={!!hint || !data.coins} onClick={async () => {if (await playAction({type:"hint"})) setHint("Começa com "+question.explanation.slice(0,2));}}>Dica · 1 moeda</Button>}
           {hint !== "eliminate" && <p>{hint}</p>}
           <p role="status" className="text-sm text-muted-foreground">{feedback}</p>
@@ -198,10 +204,10 @@ export function Arcade() {
     </aside>}
     <RewardOffer claim={() => setEnergy({day,lives:lives+3})}/>
     <DeckCatalog records={records} />
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="stagger grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {(Object.keys(modes) as Mode[]).map(k => {
         const record = scores[subject+"/"+(k === "daily" ? daily : k)];
-        return <button key={k} onClick={() => begin(k)} className="group min-w-0 rounded-2xl bg-card p-4 text-left shadow-sm motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
+        return <button key={k} onClick={() => begin(k)} className="surface-hover group min-w-0 rounded-2xl bg-card p-4 text-left shadow-sm">
           <span className="flex items-center justify-between gap-2 font-semibold"><span>{modes[k][0]}</span>{k === "daily" ? <Gamepad2 className="size-5 text-primary" /> : <ArrowUpRight className="size-4 text-muted-foreground group-hover:text-primary"/>}</span>
           <span className="mt-2 block text-sm text-muted-foreground">{modes[k][1]}</span>
           {record && <span className="mt-3 block text-xs text-primary">Recorde · {record.points} pts · {record.seconds} s · série {record.combo}</span>}

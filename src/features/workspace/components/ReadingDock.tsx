@@ -42,11 +42,11 @@ export function ReadingDock({ open }: { open: (name: WorkspacePanelType) => void
     else if (name === "Explicar") open("tutor");
     else setHint("Selecione um trecho do material para grifar.");
   };
-  return <div ref={dock} className="lecture-dock sticky top-[4.25rem] z-20 mx-auto w-fit max-w-full rounded-2xl p-1">
+  return <div ref={dock} className="lecture-dock content-fade sticky top-[4.25rem] z-20 mx-auto w-fit max-w-full rounded-2xl p-1">
     <div className="grid grid-cols-6" role="group" aria-label="Atalhos de leitura">
       {items.map(([name, Icon]) => <button type="button" key={name} title={name} aria-label={name === "Pomodoro" ? "Ajustar ciclos de foco" : name + " no leitor"}
         onPointerDown={e => e.preventDefault()} onClick={() => choose(name)}
-        className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium hover:bg-accent min-[360px]:min-w-11 sm:px-3">
+        className="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium transition-[background-color,transform] duration-150 hover:bg-accent motion-safe:active:scale-[0.97] min-[360px]:min-w-11 sm:px-3">
         <Icon className="size-[17px] shrink-0 text-primary" aria-hidden="true" /><span className="hidden lg:inline">{name}</span>
       </button>)}
     </div>

@@ -7,6 +7,7 @@ import { useSeason } from "@/features/gamification/localSeason";
 import { useLocalPreference } from "@/features/preferences/local";
 import { Button } from "@/components/ui/button";
 import { downloadText } from "@/lib/study-export";
+import { triggerThemeTransition } from "@/lib/theme-transition";
 import { defaultSkin, palette, parseSkin, presets, type Skin } from "./skin";
 
 async function localImage(file: File) {
@@ -43,6 +44,7 @@ export function SkinBuilder() {
     try {
       const colors = palette(next);
       if (!colors.valid) throw Error("Ajuste o contraste antes de aplicar.");
+      triggerThemeTransition();
       saveImage(photo ?? image);
       save(parseSkin(next));
       setDraft(undefined);

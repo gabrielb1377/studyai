@@ -78,7 +78,7 @@ export function PomodoroBar({ session, onPause }: { session?: WorkspaceStudySess
   },[remaining,plan,floating]);
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <Timer className="size-3.5" aria-hidden="true" />
+      <Timer className={running && plan ? "pomodoro-pulse size-3.5 text-primary" : "size-3.5"} aria-hidden="true" />
       <label className="flex items-center gap-2">
         Pomodoro
         <select
