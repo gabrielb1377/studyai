@@ -177,7 +177,10 @@ export function prepareTutorSkill(body: ChatInput, requestSignal: AbortSignal) {
         signal: attemptSignal,
         requireCompleteStream: true,
         skipResponseCache: true,
-        onSettlement: attempt.reportSettlement,
+        onSettlement: async (value: Parameters<typeof attempt.reportSettlement>[0]) => {
+          attempt.reportSettlement(value);
+          if (!shared && ai.credentialOrigin === "byok") await ai.onSettlement?.(value);
+        },
         fallbackPolicy: "consent" as const,
       };
       const maxCharacters = Math.min(32_768, attempt.maxOutputTokens * 16);

@@ -424,7 +424,7 @@ test.describe("RH-2B — R-08A Cotas de IA e validação pré-consumo em /api/la
 
     const quotaMiddlewareMod = loadModule("src/server/ai/QuotaMiddleware.ts", {
       "next/server": { NextResponse: FakeNextResponse },
-      "./ByokUsageService": { ByokUsageService: { record: async () => undefined } },
+      "./ByokUsageService": { ByokUsageService: { guard: async () => undefined, record: async () => undefined } },
       "./QuotaService": {
         QuotaService: {
           getQuotaInfo: async () => ({
@@ -534,7 +534,7 @@ test.describe("RH-2B — R-08B Ausência de RetrievalPipeline/IndexedDB no servi
       "src/server/ai/QuotaMiddleware.ts",
       {
         "next/server": { NextResponse: FakeNextResponse },
-        "./ByokUsageService": { ByokUsageService: { record: async () => undefined } },
+        "./ByokUsageService": { ByokUsageService: { guard: async () => undefined, record: async () => undefined } },
         "./QuotaService": {
           QuotaService: {
             getQuotaInfo: async () => ({ daily: { used: 0, limit: 500, remaining: 500, resetAt: "" }, minute: { used: 0, limit: 20, remaining: 20, resetAt: "" }, sharedKeysUsed: true }),

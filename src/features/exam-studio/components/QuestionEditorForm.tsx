@@ -1,5 +1,7 @@
 "use client";
 
+import { QuestionCrop } from "./QuestionCrop";
+
 import dynamic from "next/dynamic";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, CheckCircle2, Eye, Pencil, Plus, Trash2, Upload } from "lucide-react";
@@ -93,6 +95,7 @@ function RubricEditor({
 }
 
 export function QuestionEditorForm({
+  pdfSource,
   ownerId,
   initialValue,
   isEditing,
@@ -103,6 +106,7 @@ export function QuestionEditorForm({
   onSave,
 }: {
   ownerId: string;
+  pdfSource?: {file: File;page:number};
   initialValue?: QuestionInput;
   isEditing?: boolean;
   archived?: boolean;
@@ -145,7 +149,9 @@ export function QuestionEditorForm({
   const handleAssetUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (file) await upload(file,assetKind);
+  };
+  const upload = async (file: File, kind: AssetRef["kind"]) => {
     if (!assetAlt.trim()) {
       setAssetError("Informe o texto alternativo/descrição do anexo antes de enviar.");
       return;
@@ -160,7 +166,7 @@ export function QuestionEditorForm({
     setUploadingAsset(true);
     setAssetError(null);
     try {
-      const ref = await ExamStudioClient.uploadAsset(file, assetKind, assetAlt, op);
+      const ref = await ExamStudioClient.uploadAsset(file, kind, assetAlt, op);
       setDraft((prev) => ({ ...prev, assets: [...prev.assets, ref] }));
       setAssetAlt("");
     } catch (cause) {
@@ -898,6 +904,7 @@ export function QuestionEditorForm({
             <input type="file" className="sr-only" disabled={uploadingAsset} onChange={(e) => { void handleAssetUpload(e); }} />
           </label>
         </div>
+        {pdfSource && <QuestionCrop key={pdfSource.page} source={pdfSource} disabled={uploadingAsset} attach={file => void upload(file,"image")} />}
         {assetError && <p role="alert" className="text-xs text-destructive">{assetError}</p>}
         {draft.assets.length > 0 && (
           <div className="space-y-2">

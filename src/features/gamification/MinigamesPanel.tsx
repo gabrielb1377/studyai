@@ -156,7 +156,7 @@ export function MinigamesPanel({ game }: { game: GamificationApi }) {
   );
 }
 
-function RoundView({ round, onFinish, disabled }: { round: MinigameRound; onFinish: (submission: Submission) => void; disabled: boolean }) {
+export function RoundView({ round, onFinish, disabled }: { round: MinigameRound; onFinish: (submission: Submission) => void; disabled: boolean }) {
   switch (round.game) {
     case "match":
       return <MatchView round={round} onFinish={onFinish} disabled={disabled} />;

@@ -1,5 +1,7 @@
 "use client";
 
+import { preferenceKey } from "@/features/preferences/local";
+
 import { FileText, Headphones, ImageIcon, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,8 +33,16 @@ export function MaterialTab({ studyId, materials, selectedMaterialId, onMaterial
     return <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum material disponível.</p>;
   }
 
+  const sql = selectedMaterial.textContent?.match(/\b(?:select|create\s+table|insert\s+into|with)\b[^\0;]{1,8000}(?:;|$)/i)?.[0];
   return (
     <section aria-labelledby="materials-title" className={compact ? "space-y-3" : "space-y-5"}>
+      {sql && <details className="min-w-0 text-sm"><summary className="cursor-pointer">Bloco SQL</summary>
+        <pre className="my-2 max-h-40 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{sql}</pre>
+        <Button onClick={() => {
+          sessionStorage.setItem(preferenceKey("lab-selection"),JSON.stringify({code:sql,title:selectedMaterial.name.slice(0,80),studyId}));
+          window.location.assign("/lab?materialSql=1");
+        }}>Abrir no Lab</Button>
+      </details>}
       <div className={compact ? "sr-only" : undefined}>
         <h2 id="materials-title" className="text-lg font-semibold tracking-tight">Visualizador de materiais</h2>
         <p className="mt-1 text-sm text-muted-foreground">Abra cada arquivo no visualizador correspondente.</p>

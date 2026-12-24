@@ -1,5 +1,7 @@
 "use client";
 
+import { savePreference } from "@/features/preferences/local";
+import { triggerThemeTransition } from "@/lib/theme-transition";
 import { Moon, MoonStar, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
@@ -12,7 +14,9 @@ import {
 export function ThemeToggle() {
   const { theme, resolvedTheme, setTheme } = useTheme();
   const cycleTheme = () => {
-    setTheme(theme === "amoled" || resolvedTheme === "dark" ? "light" : "dark");
+    triggerThemeTransition();
+    savePreference("skin", undefined);
+    setTheme(theme === "amoled" ? "light" : resolvedTheme === "dark" ? "amoled" : "dark");
   };
   return (
     <Tooltip>

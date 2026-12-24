@@ -30,6 +30,7 @@ import { difficulties, examStyles, type Difficulty, type ExamStyle } from "../co
 import type { QuestionInput } from "../authoring";
 import { ExamStudioClient } from "../ExamStudioClient";
 import { difficultyLabels, examStyleLabels, questionKindLabels } from "../labels";
+import { matchKey } from "../import/externalKey";
 import { QuestionEditorForm } from "./QuestionEditorForm";
 import type {
   CandidateQuestion,
@@ -151,6 +152,9 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
   }, [step]);
   const [sourceKind, setSourceKind] = useState<ImportSourceKind>("paste");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [answerKey,setAnswerKey] = useState("");
+  const [keyReport,setKeyReport] = useState("");
+  const [board,setBoard] = useState("");
   const [pastedText, setPastedText] = useState("");
   const [defaults, setDefaults] = useState<ImportBatchDefaults>(DEFAULT_IMPORT_BATCH_DEFAULTS);
   const [progress, setProgress] = useState<ImportProgress>({
@@ -423,6 +427,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
                 topics: defaults.topic.trim() ? [defaults.topic.trim()] : c.draft.topics,
                 difficulty: defaults.difficulty,
                 style: defaults.style,
+                tags: board.trim() ? [...c.draft.tags.filter(tag => !tag.startsWith("Banca · ")), "Banca · " + board.trim()] : c.draft.tags,
               },
             }
           : c,
@@ -504,6 +509,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
     setPastedText("");
     setDocument(null);
     setCandidates([]);
+    setBoard(""); setAnswerKey(""); setKeyReport("");
     setReport(null);
     setErrorMessage(null);
     setStatusNotice(null);
@@ -863,6 +869,10 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
                 ))}
               </select>
             </div>
+            <label className="grid min-w-0 gap-1 text-xs">Banca<input className="h-8 min-w-0 rounded border bg-background px-2" value={board} maxLength={35} onChange={e => setBoard(e.target.value)} /></label>
+            <select aria-label="Estilo do lote" className="h-8 max-w-full rounded border bg-background px-2 text-xs" value={defaults.style} onChange={e => setDefaults({...defaults,style:e.target.value as ExamStyle})}>
+              {examStyles.map(s => <option key={s} value={s}>{examStyleLabels[s]}</option>)}
+            </select>
             <Button type="button" size="xs" variant="secondary" onClick={handleBatchMetadataApply}>
               Aplicar às selecionadas
             </Button>
@@ -874,6 +884,28 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
             </div>
           ) : (
             <>
+              <details className="rounded-xl bg-muted/40 p-3 text-sm">
+                <summary className="cursor-pointer font-medium">Conferir gabarito separado e duplicatas</summary>
+                <div className="studio-form mt-2 grid gap-2">
+                  <label>Gabarito em texto ou tabela<textarea value={answerKey} maxLength={24000} onChange={e => setAnswerKey(e.target.value)} placeholder="1-A, 2-C, 3-B" /></label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" type="button" disabled={!answerKey.trim()} onClick={() => {
+                      const {next,issues,matched} = matchKey(answerKey,candidates);
+                      setCandidates(next);setKeyReport(`${matched} ${matched === 1 ? "sugestão" : "sugestões"} para conferir. ${issues.join(" · ")}`);
+                    }}>Cruzar gabarito</Button>
+                    <Button size="sm" variant="outline" type="button" onClick={() => {
+                      const keep = candidates.filter(c => !c.selected || !c.duplicates.some(d => d.matchType === "exact_fingerprint" &&
+                        (d.scope === "account" || candidates.findIndex(k => k.fingerprint === c.fingerprint) < candidates.indexOf(c))));
+                      const removed = candidates.length - keep.length;
+                      if (!removed) {setKeyReport("Nenhuma duplicata exata selecionada.");return;}
+                      if (!window.confirm(`Retirar ${removed} duplicatas selecionadas deste lote?`)) return;
+                      setActiveIndex(0);setEditingCandidateId(null);void recheckDuplicates(keep);
+                      setKeyReport(`${removed} duplicatas removidas do lote.`);
+                    }}>Retirar duplicatas exatas</Button>
+                  </div>
+                  <p role="status">{keyReport}</p>
+                </div>
+              </details>
               {/* Navegação por página e questão + toggle mobile */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-y py-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1089,6 +1121,7 @@ export function ExamImportWorkspace({ ownerId }: { ownerId: string }) {
 
                       {editingCandidateId === activeCandidate.tempId ? (
                         <QuestionEditorForm
+                          pdfSource={selectedFile?.type === "application/pdf" ? {file:selectedFile,page:activeSourcePage?.page ?? 1} : undefined}
                           key={activeCandidate.tempId}
                           ownerId={ownerId}
                           initialValue={activeCandidate.draft}

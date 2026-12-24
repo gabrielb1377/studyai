@@ -1,11 +1,12 @@
-import { pdfjs } from "react-pdf";
+import { pdfMetadataTitle } from "../study-generator/services/titleQuality";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { assertPdfPageCount, OCR_LIMITS, renderScaleFor } from "./limits";
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url,
-).toString();
+async function pdfRuntime() {
+  const { pdfjs } = await import("react-pdf");
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+  return pdfjs;
+}
 
 export type PageInspection = {
   page: number;
@@ -48,7 +49,7 @@ function multiply(left: readonly number[], right: readonly number[]) {
 async function imageCoverage(page: PDFPageProxy) {
   try {
     const operatorList = await page.getOperatorList();
-    const ops = pdfjs.OPS as unknown as Record<string, number> | undefined;
+    const ops = (await pdfRuntime()).OPS as unknown as Record<string, number> | undefined;
     if (!ops) return { hasImages: false, ratio: 0 };
     const [x0, y0, x1, y1] = page.view as number[];
     const pageArea = Math.max(1, Math.abs((x1 - x0) * (y1 - y0)));
@@ -78,6 +79,7 @@ async function imageCoverage(page: PDFPageProxy) {
 }
 
 async function getDocument(file: File) {
+  const pdfjs = await pdfRuntime();
   const loading = pdfjs.getDocument({ data: await file.arrayBuffer() });
   try {
     return await loading.promise;
@@ -132,7 +134,7 @@ export async function inspectPdf(
       });
       page.cleanup();
     }
-    return { numPages: documentProxy.numPages, pages, title: info?.Title?.trim() || undefined };
+    return { numPages: documentProxy.numPages, pages, title: pdfMetadataTitle(info?.Title) };
   } finally {
     await documentProxy.destroy();
   }

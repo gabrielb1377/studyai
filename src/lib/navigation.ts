@@ -60,6 +60,12 @@ export const navigation = [
     description: "Pratique código, SQL e diagramas",
   },
   {
+    href: "/arcade",
+    label: "Arcade",
+    icon: Gamepad2,
+    description: "Jogos com seus cartões e resumos",
+  },
+  {
     href: "/modulos",
     label: "Módulos",
     icon: Gamepad2,
@@ -115,7 +121,7 @@ export const navigation = [
 
 export const navigationGroups = [
   { label: "Estudar", routes: ["/", "/biblioteca", "/estudo", "/academy", "/importar"] },
-  { label: "Praticar e acompanhar", routes: ["/provas", "/lab", "/planejamento", "/aprendizagem", "/modulos"] },
+  { label: "Praticar e acompanhar", routes: ["/provas", "/lab", "/arcade", "/planejamento", "/aprendizagem", "/modulos"] },
   { label: "Assistência e colaboração", routes: ["/tutor", "/salas"] },
   { label: "Preferências e dados", routes: ["/configuracoes", "/conta", "/organizar", "/storage"] },
 ];

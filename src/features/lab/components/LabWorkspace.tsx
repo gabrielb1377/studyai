@@ -1,5 +1,8 @@
 "use client";
 
+import { RegexTester, SqlTools } from "./PracticeTools";
+import { preferenceKey } from "@/features/preferences/local";
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, FlaskConical, Play, RotateCcw, Search, Sparkles, Trash2 } from "lucide-react";
@@ -48,11 +51,23 @@ export function LabWorkspace({
     }
   }, [projects, requestedProjectId, setActiveId]);
 
+  useEffect(() => {
+    if (lab.isLoading || imported.current || !new URLSearchParams(location.search).has("materialSql")) return;
+    const key = preferenceKey("lab-selection");
+    const serialized = sessionStorage.getItem(key);
+    if (!serialized) return;
+    imported.current = true;
+    const {studyId,code,title} = JSON.parse(serialized);
+    sessionStorage.removeItem(key);
+    void lab.create({title,language:"sql",studyId,exercise:{starterCode:code}});
+  },[lab]);
+
   if (lab.isLoading) return <Skeleton className="h-96 rounded-2xl" />;
 
   if (!lab.active) {
     return (
       <div className="border-t py-6">
+        <RegexTester />
         <div>
           <h2 className="type-section-title">Comece uma prática</h2>
           <p className="mt-2 max-w-md type-supporting">
@@ -178,6 +193,8 @@ export function LabWorkspace({
         ) : null}
       </div>
 
+      {project.language === "sql" && <SqlTools key={"sql-" + project.id} session={lab.sql()} code={currentCode} edit={lab.updateCode} result={project.lastResult} />}
+      <RegexTester />
       <div className={`grid gap-4 ${compact ? "xl:grid-cols-1" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_18rem]"}`}>
         <LabEditor
           language={project.language}

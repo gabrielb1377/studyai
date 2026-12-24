@@ -34,7 +34,7 @@ export type FeedbackReason = keyof typeof feedbackReasons;
 export type FeedbackAssistant = "tutor" | "professor";
 export type FeedbackRating = "positive" | "negative";
 
-const contextPaths = new Set(["/", "/aprendizagem", "/academy", "/academy/studio", "/biblioteca", "/configuracoes", "/conta", "/estudo", "/estudo/revisao", "/feedback", "/importar", "/lab", "/organizar", "/planejamento", "/provas", "/salas", "/storage", "/tutor"]);
+const contextPaths = new Set(["/", "/arcade", "/provas/studio/importar", "/aprendizagem", "/academy", "/academy/studio", "/biblioteca", "/configuracoes", "/conta", "/estudo", "/estudo/revisao", "/feedback", "/importar", "/lab", "/organizar", "/planejamento", "/provas", "/salas", "/storage", "/tutor"]);
 
 export function feedbackContextPath(value: string) {
   return contextPaths.has(value) ? value : "";

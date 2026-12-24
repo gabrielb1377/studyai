@@ -26,12 +26,12 @@ export function RoomCheckins({ snapshot, currentUserId, busy, onCheckin, onGoal 
         <Button type="button" size="sm" disabled={busy || done} onClick={onCheckin}>{done ? "Check-in de hoje feito" : "Fazer check-in"}</Button>
       </div>
       <ul className="space-y-1">
-        {snapshot.members.map((member) => {
+        {[...snapshot.members].sort((a,b) => snapshot.checkins.filter(i => i.userId===b.userId).length - snapshot.checkins.filter(i => i.userId===a.userId).length).map((member,rank) => {
           const days = snapshot.checkins.filter((item) => item.userId === member.userId).length;
           const online = snapshot.presence.some((item) => item.userId === member.userId);
           return (
             <li key={member.userId} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">{member.name}{online ? " · ativo agora" : ""}</span>
+              <span className="min-w-0 flex-1 truncate">{rank+1} · {member.name}{online ? " · ativo agora" : ""}</span>
               <span className="text-xs text-muted-foreground">{days} de {goal}{days >= goal ? " · meta cumprida" : ""}</span>
             </li>
           );

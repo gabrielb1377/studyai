@@ -3,6 +3,7 @@ import type { StudyAnalysis } from "../types";
 import { KeywordExtractor } from "./KeywordExtractor";
 import { ReadingTimeCalculator, wordsFrom } from "./ReadingTimeCalculator";
 import { SubjectDetector, normalizeForDetection } from "./SubjectDetector";
+import { pdfMetadataTitle } from "./titleQuality";
 import { TopicDetector } from "./TopicDetector";
 
 function detectLanguage(text: string) {
@@ -48,6 +49,11 @@ export const StudyAnalyzer = {
   }): StudyAnalysis {
     const analyzedAt = new Date().toISOString();
     const structure = TopicDetector.detect(fileName, text, sections);
+    const internal = /\.pdf$/i.test(fileName) ? pdfMetadataTitle(metadata.title) : undefined;
+    if (internal) {
+      structure.title = internal;
+      structure.topic = internal;
+    }
     const reading = ReadingTimeCalculator.calculate(text);
     const subject = SubjectDetector.detect(
       `${fileName} ${structure.title} ${structure.topic} ${text.slice(0, 8_000)}`,
