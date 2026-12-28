@@ -1,3 +1,4 @@
+import { SessionChangedError, SessionOperationManager } from "@/features/account/SessionOperationManager";
 import { ContentStorage } from "@/features/extraction/ContentStorage";
 import { ChunkStorage } from "@/features/retrieval/ChunkStorage";
 import { EmbeddingStorage } from "@/features/retrieval/EmbeddingStorage";
@@ -12,6 +13,31 @@ import { MaterialService } from "@/services/material-service";
 import type { Material } from "@/types/material";
 import type { ExtractionMetadata } from "@/features/extraction/ExtractionTypes";
 import { KnowledgeStorage } from "@/features/semantic/KnowledgeStorage";
+import { currentDatabaseGeneration, currentDatabaseName } from "@/lib/storage/Database";
+
+export type ExpectedOrganizationSession = {
+  readonly userId: string;
+  readonly generation: number;
+};
+
+function assertSessionAndDatabase(
+  expected: ExpectedOrganizationSession | undefined,
+  dbGeneration: number,
+  dbName: string,
+) {
+  const current = SessionOperationManager.current();
+  if (current.suspended) {
+    throw new SessionChangedError("A sessão foi suspensa durante a operação.");
+  }
+  if (expected) {
+    if (!current.userId || current.userId !== expected.userId || current.generation !== expected.generation) {
+      throw new SessionChangedError("A conta mudou durante a operação. A exclusão foi interrompida.");
+    }
+  }
+  if (currentDatabaseGeneration() !== dbGeneration || currentDatabaseName() !== dbName) {
+    throw new SessionChangedError("O escopo de armazenamento mudou durante a operação.");
+  }
+}
 
 export type MaterialDestination = {
   course: string;
@@ -188,18 +214,38 @@ export const OrganizationService = {
     return updated;
   },
 
-  async remove(materialId: string) {
-    const material = await MaterialService.findById(materialId);
-    if (!material) return false;
+  async remove(materialId: string, expected?: ExpectedOrganizationSession) {
+    const dbGeneration = currentDatabaseGeneration();
+    const dbName = currentDatabaseName();
+    assertSessionAndDatabase(expected, dbGeneration, dbName);
+    const operation = expected ? SessionOperationManager.start(expected.userId) : SessionOperationManager.start();
+    const assertCurrent = () => {
+      operation.assertCurrent();
+      assertSessionAndDatabase(expected, dbGeneration, dbName);
+    };
+    try {
+      const material = await MaterialService.findById(materialId);
+      assertCurrent();
+      if (!material) return false;
 
-    await ContentStorage.removeByFileId(material.fileId);
-    await ChunkStorage.removeByFileId(material.fileId);
-    await KnowledgeStorage.removeByFileId(material.fileId);
-    await synchronizeEmbeddings();
-    MaterialRuntimeStore.remove(material.id);
-    await CloudFileService.remove(material.id).catch(() => false);
-    await MaterialService.remove(material.id);
-    await StudyEngine.save(StudyEngine.removeMaterial(await StudyEngine.load(), material.studyId, material.id));
-    return true;
+      await ContentStorage.removeByFileId(material.fileId);
+      assertCurrent();
+      await ChunkStorage.removeByFileId(material.fileId);
+      assertCurrent();
+      await KnowledgeStorage.removeByFileId(material.fileId);
+      assertCurrent();
+      await synchronizeEmbeddings();
+      assertCurrent();
+      MaterialRuntimeStore.remove(material.id);
+      await CloudFileService.remove(material.id, operation).catch(() => false);
+      assertCurrent();
+      await MaterialService.remove(material.id);
+      assertCurrent();
+      await StudyEngine.save(StudyEngine.removeMaterial(await StudyEngine.load(), material.studyId, material.id));
+      assertCurrent();
+      return true;
+    } finally {
+      operation.release();
+    }
   },
 };

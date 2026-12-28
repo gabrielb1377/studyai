@@ -23,6 +23,7 @@ type MemoryState = {
   activity: CollaborationActivity[];
   revisions: Map<string, CollaborativeResource[]>;
   progress: Map<string, CollaborationProgress>;
+  checkins?: Set<string>;
 };
 
 const globalState = globalThis as typeof globalThis & { __studyAiCollaboration?: MemoryState };
@@ -35,7 +36,7 @@ const presenceKey = (roomId: string, userId: string) => `${roomId}:${userId}`;
 const now = () => new Date().toISOString();
 
 function roomFromRow(row: Record<string, unknown>): StudyRoom {
-  return { id: String(row.id), name: String(row.name), description: String(row.description ?? ""), kind: row.kind === "classroom" ? "classroom" : "study", ownerId: String(row.owner_id), createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
+  return { id: String(row.id), name: String(row.name), description: String(row.description ?? ""), kind: row.kind === "classroom" ? "classroom" : "study", ownerId: String(row.owner_id), weeklyGoal: Number(row.weekly_goal ?? 3), createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
 }
 
 function memberFromRow(row: Record<string, unknown>): RoomMember {
@@ -45,7 +46,7 @@ function memberFromRow(row: Record<string, unknown>): RoomMember {
 export const CollaborationDatabase = {
   async createRoom(ownerId: string, name: string, description: string, kind: StudyRoom["kind"]) {
     const timestamp = now();
-    const room = { id: randomUUID(), name, description, kind, ownerId, createdAt: timestamp, updatedAt: timestamp } satisfies StudyRoom;
+    const room = { id: randomUUID(), name, description, kind, ownerId, weeklyGoal: 3, createdAt: timestamp, updatedAt: timestamp } satisfies StudyRoom;
     if (!hasPostgres()) {
       const user = await import("@/server/cloud/CloudDatabase").then(({ CloudDatabase }) => CloudDatabase.userById(ownerId));
       const profile = await import("@/server/cloud/CloudDatabase").then(({ CloudDatabase }) => CloudDatabase.profile(ownerId));
@@ -70,11 +71,20 @@ export const CollaborationDatabase = {
     const result = await query<Record<string, unknown>>("SELECT * FROM study_rooms WHERE id=$1", [roomId]);
     return result.rows[0] ? roomFromRow(result.rows[0]) : undefined;
   },
-  async updateRoom(roomId: string, changes: { name?: string; description?: string; ownerId?: string }) {
+  async updateRoom(roomId: string, changes: { name?: string; description?: string; ownerId?: string; weeklyGoal?: number }) {
     const current = await this.room(roomId); if (!current) return;
-    const next = { ...current, name: changes.name ?? current.name, description: changes.description ?? current.description, ownerId: changes.ownerId ?? current.ownerId, updatedAt: now() };
+    const next = { ...current, name: changes.name ?? current.name, description: changes.description ?? current.description, ownerId: changes.ownerId ?? current.ownerId, weeklyGoal: changes.weeklyGoal ?? current.weeklyGoal, updatedAt: now() };
     if (!hasPostgres()) { memory.rooms.set(roomId, next); return next; }
-    await query("UPDATE study_rooms SET name=$2,description=$3,owner_id=$4,updated_at=$5 WHERE id=$1", [roomId,next.name,next.description,next.ownerId,next.updatedAt]); return next;
+    await query("UPDATE study_rooms SET name=$2,description=$3,owner_id=$4,updated_at=$5,weekly_goal=$6 WHERE id=$1", [roomId,next.name,next.description,next.ownerId,next.updatedAt,next.weeklyGoal]); return next;
+  },
+  async addCheckin(roomId: string, userId: string, day: string) {
+    if (!hasPostgres()) { (memory.checkins ??= new Set()).add(`${roomId}:${userId}:${day}`); return; }
+    await query("INSERT INTO room_checkins (room_id,user_id,day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [roomId, userId, day]);
+  },
+  async checkins(roomId: string, since: string) {
+    if (!hasPostgres()) return [...(memory.checkins ?? [])].map((key) => key.split(":")).filter(([room, , day]) => room === roomId && day >= since).map(([, userId, day]) => ({ userId, day }));
+    const result = await query<Record<string, unknown>>("SELECT user_id, day::text AS day FROM room_checkins WHERE room_id=$1 AND day >= $2::date", [roomId, since]);
+    return result.rows.map((row) => ({ userId: String(row.user_id), day: String(row.day) }));
   },
   async deleteRoom(roomId: string) {
     if (!hasPostgres()) {
@@ -155,13 +165,52 @@ export const CollaborationDatabase = {
       else await query("INSERT INTO room_resources (id,room_id,type,record_id,title,data,version,created_by,updated_by,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$9)", [resource.id, resource.roomId, resource.type, resource.recordId ?? null, resource.title, JSON.stringify(resource.data), resource.createdBy, resource.updatedBy, timestamp]);
       return resource;
     }
-    const current = (await this.resources(input.roomId)).find((item) => item.id === input.id);
-    if (!current) throw new Error("RESOURCE_NOT_FOUND");
-    if (input.expectedVersion !== undefined && current.version !== input.expectedVersion) throw new Error("VERSION_CONFLICT");
-    const next = { ...current, title: input.title, data: input.data, updatedBy: input.updatedBy, version: current.version + 1, updatedAt: timestamp };
-    if (!hasPostgres()) { const history = memory.revisions.get(current.id) ?? []; history.push(current); memory.revisions.set(current.id, history.slice(-50)); memory.resources.set(current.id, next); }
-    else await transaction(async (client) => { await client.query("INSERT INTO collaboration_revisions (id,resource_id,version,data,edited_by,created_at) VALUES ($1,$2,$3,$4,$5,$6)", [randomUUID(), current.id, current.version, JSON.stringify({ title: current.title, data: current.data }), input.updatedBy, timestamp]); await client.query("UPDATE room_resources SET title=$3,data=$4,version=version+1,updated_by=$5,updated_at=$6 WHERE id=$1 AND room_id=$2", [current.id, input.roomId, input.title, JSON.stringify(input.data), input.updatedBy, timestamp]); });
-    return next;
+    if (!hasPostgres()) {
+      const current = (await this.resources(input.roomId)).find((item) => item.id === input.id);
+      if (!current) throw new Error("RESOURCE_NOT_FOUND");
+      if (input.expectedVersion !== undefined && current.version !== input.expectedVersion) throw new Error("VERSION_CONFLICT");
+      const next = { ...current, title: input.title, data: input.data, updatedBy: input.updatedBy, version: current.version + 1, updatedAt: timestamp };
+      const history = memory.revisions.get(current.id) ?? [];
+      history.push(current);
+      memory.revisions.set(current.id, history.slice(-50));
+      memory.resources.set(current.id, next);
+      return next;
+    }
+    return transaction(async (client) => {
+      const locked = await client.query<Record<string, unknown>>(
+        "SELECT * FROM room_resources WHERE id=$1 AND room_id=$2 FOR UPDATE",
+        [input.id, input.roomId],
+      );
+      const row = locked.rows[0];
+      if (!row) throw new Error("RESOURCE_NOT_FOUND");
+      const currentVersion = Number(row.version);
+      if (input.expectedVersion !== undefined && currentVersion !== input.expectedVersion) {
+        throw new Error("VERSION_CONFLICT");
+      }
+      await client.query(
+        "INSERT INTO collaboration_revisions (id,resource_id,version,data,edited_by,created_at) VALUES ($1,$2,$3,$4,$5,$6)",
+        [randomUUID(), String(row.id), currentVersion, JSON.stringify({ title: String(row.title), data: row.data }), input.updatedBy, timestamp],
+      );
+      const updated = await client.query<Record<string, unknown>>(
+        "UPDATE room_resources SET title=$3,data=$4,version=version+1,updated_by=$5,updated_at=$6 WHERE id=$1 AND room_id=$2 AND version=$7 RETURNING *",
+        [String(row.id), input.roomId, input.title, JSON.stringify(input.data), input.updatedBy, timestamp, currentVersion],
+      );
+      const nextRow = updated.rows[0];
+      if (!nextRow) throw new Error("VERSION_CONFLICT");
+      return {
+        id: String(nextRow.id),
+        roomId: input.roomId,
+        type: String(nextRow.type),
+        recordId: nextRow.record_id ? String(nextRow.record_id) : undefined,
+        title: String(nextRow.title),
+        data: nextRow.data,
+        version: Number(nextRow.version),
+        createdBy: String(nextRow.created_by),
+        updatedBy: String(nextRow.updated_by),
+        createdAt: new Date(String(nextRow.created_at)).toISOString(),
+        updatedAt: new Date(String(nextRow.updated_at)).toISOString(),
+      } as CollaborativeResource;
+    });
   },
   async removeResource(roomId: string, id: string) {
     if (!hasPostgres()) {

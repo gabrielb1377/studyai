@@ -3,31 +3,30 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ImportMaterialButton } from "./ImportMaterialButton";
 
 export function LibraryEmptyState() {
   return (
     <EmptyState
       icon={Library}
       title="Você ainda não possui materiais."
-      description="Este será o lugar para reunir os materiais dos seus estudos. Comece selecionando o primeiro material."
-    >
-      <ImportMaterialButton label="Importar primeiro material" />
-    </EmptyState>
+      description="Use Importar Material para adicionar o primeiro arquivo aos seus estudos."
+    />
   );
 }
 
-export function LibraryNoResults({ onClear }: { onClear: () => void }) {
+export function LibraryNoResults({ query, onClear }: { query: string; onClear: () => void }) {
   return (
+    <div className="[overflow-wrap:anywhere]">
     <EmptyState
       icon={SearchX}
       title="Nenhum material encontrado"
-      description="Tente outro termo ou remova os filtros para ver todos os materiais."
+      description={query ? `Sem resultados para “${query}”. Tente outro termo ou remova os filtros.` : "Remova os filtros para voltar a ver os materiais."}
     >
       <Button variant="outline" onClick={onClear}>
         Limpar pesquisa e filtros
       </Button>
     </EmptyState>
+    </div>
   );
 }
 

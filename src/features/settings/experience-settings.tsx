@@ -55,7 +55,9 @@ export function ExperienceSettings() {
           <span><span className="font-medium">Compartilhar métricas anônimas</span><span className="mt-1 block text-xs text-muted-foreground">Envia somente desempenho e erros técnicos, sem conteúdo, arquivos ou perguntas.</span></span>
           <input type="checkbox" className="size-4 accent-primary" checked={preferences.telemetryConsent} onChange={(event) => ExperiencePreferencesService.update({ telemetryConsent: event.target.checked })} />
         </label>
-        <Button type="button" size="sm" variant="outline" onClick={() => ExperiencePreferencesService.resetGuides()}><RotateCcw />Rever tour e dicas</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => {
+          window.dispatchEvent(new Event("studyai:open-onboarding"));
+        }}><RotateCcw aria-hidden="true" />Rever tour e dicas</Button>
       </CardContent>
     </Card>
   );

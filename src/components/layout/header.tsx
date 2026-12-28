@@ -12,7 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLayoutStore } from "@/hooks/use-layout-store";
-import { SearchDialog } from "./search-dialog";
+import { HelpCenter } from "@/features/help/HelpCenter";
+import { CommandPalette } from "./CommandPalette";
 import { ThemeToggle } from "./theme-toggle";
 import { useAuth } from "@/features/account/AuthProvider";
 
@@ -20,21 +21,23 @@ export function Header() {
   const setMenuOpen = useLayoutStore((state) => state.setMenuOpen);
   const { session, logout } = useAuth();
   return (
-    <header className="app-header sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-background/78 px-3 backdrop-blur-2xl sm:h-[68px] sm:px-6 lg:px-8">
+    <header className="app-header sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-sidebar px-3 sm:h-16 sm:px-6 lg:px-8">
       <Button
         id="navigation-toggle"
         variant="ghost"
         size="icon"
         className="size-11 lg:hidden"
         aria-label="Abrir menu"
-        onClick={() => setMenuOpen(true)}
+        onClick={(event) => setMenuOpen(true, event.currentTarget.id)}
       >
         <Menu />
       </Button>
-      <SearchDialog />
-      <div className="ml-auto flex items-center gap-1.5">
+      <CommandPalette />
+      <div className="ml-auto flex items-center gap-0.5 sm:gap-1.5">
+        <span className="mr-3 hidden truncate text-xs font-medium text-muted-foreground md:block">{session ? "Sessão ativa" : "Neste dispositivo"}</span>
+        <HelpCenter />
         <ThemeToggle />
-        <div className="mx-1 h-5 w-px bg-border" />
+        <div className="mx-1 hidden h-5 w-px bg-border sm:block" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

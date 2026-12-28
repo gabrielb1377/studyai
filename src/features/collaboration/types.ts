@@ -17,9 +17,13 @@ export type StudyRoom = {
   description: string;
   kind: "study" | "classroom";
   ownerId: string;
+  /** Dias de check-in por semana que a sala busca. */
+  weeklyGoal: number;
   createdAt: string;
   updatedAt: string;
 };
+
+export type RoomCheckin = { userId: string; day: string };
 
 export type RoomMember = {
   roomId: string;
@@ -111,4 +115,6 @@ export type StudyRoomSnapshot = {
   presence: RoomPresence[];
   activity: CollaborationActivity[];
   progress: CollaborationProgress[];
+  /** Check-ins da semana atual (segunda a domingo, UTC). */
+  checkins: RoomCheckin[];
 };

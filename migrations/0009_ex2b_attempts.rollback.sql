@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS exam_studio_attempt_operations;
+DROP TABLE IF EXISTS exam_studio_application_attempts;
+DROP INDEX IF EXISTS exam_studio_participants_id_app_user_unique;
+DROP INDEX IF EXISTS exam_studio_applications_id_version_unique;

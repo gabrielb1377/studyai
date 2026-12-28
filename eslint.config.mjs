@@ -6,6 +6,7 @@ const config = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     ignores: [
+      ".claude/**",
       ".next/**",
       "node_modules/**",
       "next-env.d.ts",
