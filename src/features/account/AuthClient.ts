@@ -42,7 +42,13 @@ async function request<T>(url: string, init?: SessionRequestInit) {
 
 export const AuthClient = {
   deviceId,
-  session: () => request<AccountSession>("/auth/session"),
+  session() {
+    // A sessão local explícita deve abrir mesmo quando a sondagem anônima fica sem resposta.
+    // Um cookie de sessão ou de CSRF preserva a restauração normal da conta.
+    const localOnly = !hasSessionMarker() && !csrf() && localStorage.getItem("studyai:offline-session") === "active";
+    const signal = localOnly && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(3000) : undefined;
+    return request<AccountSession>("/auth/session", { signal });
+  },
   async restoreSession() { try { return await this.session(); } catch { if (!hasSessionMarker()) return null; try { await request("/auth/refresh", { method: "POST" }); return await this.session(); } catch { return null; } } },
   login: (email: string, password: string, rememberDevice = true) => request("/auth/login", { method: "POST", body: JSON.stringify({ email, password, rememberDevice, deviceId: deviceId(), deviceName: deviceName() }) }),
   register: (name: string, email: string, password: string) => request<{ verificationToken?: string; emailSent?: boolean; emailWarning?: string }>("/auth/register", { method: "POST", body: JSON.stringify({ name, email, password, deviceId: deviceId(), deviceName: deviceName() }) }),

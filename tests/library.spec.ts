@@ -21,8 +21,10 @@ test("biblioteca inicia vazia e recebe um material importado pelo usuário", asy
   const help = page.getByRole("button", { name: "Abrir Central de Ajuda" });
   await expect(help).toBeVisible();
   await expect.poll(async () => {
-    const [material, trigger] = await Promise.all([card.boundingBox(), help.boundingBox()]);
-    return !!material && !!trigger && material.y + material.height <= trigger.y;
+    const [material, trigger, tabs] = await Promise.all([
+      card.boundingBox(), help.boundingBox(), page.getByRole("navigation", { name: "Navegação rápida" }).boundingBox(),
+    ]);
+    return !!material && !!trigger && !!tabs && trigger.y + trigger.height <= material.y && material.y + material.height <= tabs.y;
   }).toBe(true);
 });
 

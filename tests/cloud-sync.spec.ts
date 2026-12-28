@@ -61,7 +61,8 @@ async function sync(page: Page) {
     window.addEventListener("studyai:cloud-sync", listener);
   }));
   await button.click();
-  await Promise.all([response, completed]);
+  const [pushed] = await Promise.all([response, completed]);
+  return pushed;
 }
 
 async function expectHistory(page:Page,recordId:string){await expect.poll(async()=>{const response=await page.request.get("/sync/history");const data=await response.json() as {history:Array<{recordId:string}>};return data.history.some((item)=>item.recordId===recordId);},{timeout:15_000}).toBe(true);}
@@ -163,13 +164,35 @@ test("conflito entre dois dispositivos oferece versão local, remota e mesclagem
     await register(firstPage, email);
     await note(firstPage, "shared-note", "Base"); await sync(firstPage);
     await login(secondPage, email); await sync(secondPage);
-    await note(firstPage, "shared-note", "Alteração do notebook"); await sync(firstPage);
+    const notes = await readIndexedDBStore<{ id: string; content: string }>(secondPage, "notes");
+    expect(notes.find((item) => item.id === "shared-note")?.content).toBe("Base");
+
+    // Sem rede, o celular não pode baixar a revisão do notebook antes de editar a mesma base.
+    await second.setOffline(true);
+    await note(firstPage, "shared-note", "Alteração do notebook");
+    await sync(firstPage);
     await note(secondPage, "shared-note", "Alteração do celular");
-    await sync(secondPage);
+    await second.setOffline(false);
+    const pushed = await sync(secondPage);
+    expect(pushed.ok()).toBe(true);
+    const { conflicts } = await pushed.json() as { conflicts: Array<{ recordId: string }> };
+    expect(conflicts.find((item) => item.recordId === "shared-note")).toMatchObject({
+      local: { data: { content: "Alteração do celular" } },
+      remote: { data: { content: "Alteração do notebook" } },
+    });
     await expect(secondPage.getByText("Conflitos", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(secondPage.getByRole("button", { name: "Usar esta versão" })).toBeVisible();
     await expect(secondPage.getByRole("button", { name: "Usar versão remota" })).toBeVisible();
     await expect(secondPage.getByRole("button", { name: "Mesclar" })).toBeVisible();
+    await secondPage.getByRole("button", { name: "Usar esta versão" }).click();
+    await expect(secondPage.getByText("Conflitos", { exact: true })).toHaveCount(0);
+    await expect.poll(async () => {
+      const rows = await readIndexedDBStore<{ key: string; manifest?: Record<string, { version: number }> }>(secondPage, "metadata");
+      return rows.find(row => row.key === "cloud-sync:v1")?.manifest?.["notes:shared-note"]?.version;
+    }, { timeout: 15_000 }).toBe(3);
+    await sync(firstPage);
+    const resolved = await readIndexedDBStore<{ id: string; content: string }>(firstPage, "notes");
+    expect(resolved.find(item => item.id === "shared-note")?.content).toBe("Alteração do celular");
   } finally { await first.close(); await second.close(); }
 });
 

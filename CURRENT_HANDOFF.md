@@ -1,4 +1,46 @@
-## Estado atual — Validação de Chave Gemini (`AQ.*` / `AIza*`) no Salvamento BYOK (`v1.3-development`, 11/12/2026)
+## Estado atual — StudyAI V1.5 · 23/12/2026
+
+Usar apenas `C:\Users\GABRIEL2\studyai-v14`. O SSD D está com falhas físicas e de NTFS. Manter temporários, cache do npm e Playwright em C e usar Edge instalado em C. Conferir `git status -sb` e `git log -n 15 --oneline` ao retomar. Branch `feat/v1.5-mega-upgrade` criada a partir de `5b045b5`, com commits apenas locais. Nenhum push, PR, merge ou deploy nesta tarefa.
+
+### Etapas no Git
+
+- `0bcf879` · Segurança de links e exportações, contagem BYOK, índices 0018 e smoke.
+- `31e7980` · Carregamento sob demanda e fila de revisão offline.
+- `8c450f8` · Dashboard, dock de leitura, temas e editor de skins.
+- `f2b6365` · Metadados, leitor de PDF, marcadores, busca, mapa de calor e recortes.
+- `f3a61fc` · Pack do capítulo, tutoria Feynman e socrática, mapa e folha A4.
+- `9105e4d` · Revisão de prova em lote, simulado e laboratório SQL.
+- `27b81f6` · Voz, ditado, Anki, Obsidian, glossário e revisão de páginas.
+- `85b6b32` · Temporada, metas, economia, habilidades e colecionáveis.
+- `a5a7373` · Arcade com 12 modos, desafios e recordes.
+- `b406fda` · Salas, planos, flags, perfil inicial, administração e migration 0019.
+- `81857ee` · Indicadores de estudo, atalhos, acessibilidade, áudio e portabilidade.
+- `HEAD` do fechamento · `test(v1.5): build, focused e2e, visual shots and final handoff`. Inclui os ajustes de boot local, destaque de citação, gestos e layout observados no QA. Consultar `git log -n 12 --oneline` para resolver o hash do próprio fechamento.
+
+### Evidência local
+
+- 45 casos focados distintos aprovados na etapa 12, contabilizando cada cenário uma vez após as correções. Playwright no Edge, `--workers=1 --retries=0`. Não houve suíte completa nem chamadas pagas. A revisão offline foi gravada localmente e sincronizada uma única vez após reconexão.
+- Cobertura de Pomodoro, grifos, chip com destaque exato, áudio, diagnóstico, gestos, login e modo local com consulta de sessão travada, leitor, pack, Anki, Obsidian, atividade mensal, skins, Arcade, economia, oferta simulada, SQL, simulado, Biblioteca, Ajuda e salas. No PostgreSQL 18 descartável, passaram os 3 casos de importação do Exam Studio, responsividade, gabarito separado, acesso administrativo, trial e flags.
+- `git diff --check`, typecheck e lint aprovados. Lint completo com 0 erros e 41 avisos em arquivos fora do diff. Um único build com 81/81 páginas. Smoke do standalone em loopback com PostgreSQL 18 e S3 simulado, incluindo reaplicação de 0018 e 0019 após rollback, schema, login, sessão, Dashboard, Lab, cabeçalhos e rejeição do PDF inválido. Zero arquivos gravados no banco. A sequência do Dockerfile foi simulada no Windows, sem Docker ou Render.
+- 63 imagens em `test-results/v15-shots`, sete telas nos três temas e nas três dimensões. Nenhum overflow horizontal da página ou colisão de controles detectado nos cenários medidos. Depois do build, a inspeção revelou texto cortado em Densidade a 320 px. Apenas o layout de dois seletores mudou no código de produção depois desse build. A matriz completa foi refeita no servidor de desenvolvimento com medição da largura das opções. Recompilar na CI antes de publicar.
+
+### Limites e configuração
+
+- O pack e o comparador usam extração local. A quantidade de cartões e questões depende de material suficiente. Sites e YouTube pedem texto ou transcrição. As variantes de simulado reaproveitam o banco do aluno. A citação precisa de texto extraível e suporte à API de destaque do navegador.
+- Narração Gemini opcional requer chave própria do usuário. A voz do sistema é o fallback. Validamos respostas simuladas e a estrutura SQLite do pacote Anki. Falta homologar com provedor pago e importar em um cliente Anki real. Microfone e janela flutuante dependem do navegador.
+- Temporada, inventário, skins e recordes são locais por conta. O chefe cooperativo acompanha o progresso com consulta a cada 8 s. Bingo é individual e duelo é assíncrono. A vitrine usa decks locais. A portabilidade JSON tem teto de 50 MB, lista originais indisponíveis, exclui credenciais e restaura dados locais. O extrato de conta é informativo e não restaura permissões ou cobrança.
+- `STUDYAI_ADMIN_USER_IDS` define os administradores por ID. Flags `STUDYAI_FLAG_*` com prioridade para o banco. A 0019 acrescenta `product_flags`, `product_access` e `product_activity`. Métricas agregadas incluem atividade e tokens por plano. Conversão histórica e receita dependem da integração de cobrança.
+- Stripe, Mercado Pago, Pix, anúncio recompensado e patrocínio são demonstrações sem transações. `pro_billing`, `rewarded_ads` e `sponsorship` vêm desligadas. Antes de vender benefícios, integrar gateway, validação de eventos e autorização no servidor. Não usar pontuação local para conceder valor financeiro.
+- **Render antes de publicar** — em Settings → Deploy, limpar o override manual de Docker Command e confirmar `DATABASE_URL`. O CMD é `node scripts/db-migrate.mjs && exec node server.js`. Verificar `AUTH_SECRET`, origem HTTPS, proxy confiável e S3. Preservar 0017. Os rollbacks, em especial o da 0019 que apaga as tabelas novas, são somente para ambiente descartável ou recuperação planejada.
+- Após deploy autorizado, definir `SMOKE_EMAIL` e `SMOKE_PASSWORD` de uma conta de teste no ambiente e executar `node scripts/smoke-deploy.mjs --base-url https://seu-host`. Não incluir segredos no Git, no PR ou nas capturas.
+
+### Próxima etapa para revisão no GitHub
+
+1. Conferir `git status -sb`, `git log --oneline 5b045b5..HEAD` e `git diff --check 5b045b5 HEAD` no clone seguro. Antes de publicar, atualizar as referências remotas e reconfirmar a base com `git branch -r --contains 5b045b5`.
+2. Após autorização, executar `git push -u origin feat/v1.5-mega-upgrade`. No GitHub, escolher **Pull requests → New pull request**. Usar como base `feat/v1.4-full-upgrade` enquanto for a única branch que contém `5b045b5`. Selecionar `feat/v1.5-mega-upgrade` em *compare*. Se a V1.4 já tiver sido integrada, escolher a branch de integração que a contém.
+3. Conferir o diff, descrever as migrations 0018 e 0019, anexar evidências sem dados pessoais, listar as simulações e solicitar revisão. Aguardar CI, em especial PostgreSQL, e aprovação para merge. Deploy requer uma decisão separada.
+
+## Histórico — Validação de Chave Gemini (`AQ.*` / `AIza*`) no Salvamento BYOK (`v1.3-development`, 11/12/2026)
 
 - **Diagnóstico (`POST /api/account/api-keys` vs. `POST /api/account/api-keys/test`)**:
   - O endpoint `/test` enviava a chave diretamente em `x-goog-api-key` para o `GeminiProvider.inspect()`, aceitando chaves novas do Google AI Studio com prefixo `AQ.*`, enquanto `validateKey()` em `src/server/ai/ApiKeyService.ts` rejeitava qualquer chave Gemini que não começasse com `AIza` (`400` `"Chave do Gemini inválida."`).

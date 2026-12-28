@@ -95,6 +95,7 @@ export function BetaFeedbackDialog({ kind, onOpenChange }: Props) {
           suggestion: fields.suggestion,
           action: fields.action,
           description: fields.description,
+          device: includeDiagnostics ? (document.documentElement.classList.contains("amoled") ? "AMOLED" : document.documentElement.classList.contains("dark") ? "Escuro" : "Claro") : undefined,
           screen: includeDiagnostics ? feedbackContextPath(window.location.pathname) : undefined,
           contactEmail: allowContact ? fields.contactEmail : undefined,
         }),
@@ -127,7 +128,7 @@ export function BetaFeedbackDialog({ kind, onOpenChange }: Props) {
             {!issue && <TextArea label="O que faltou?" value={fields.missing} onChange={update("missing")} placeholder="Conte o que você esperava encontrar." />}
             <TextArea label={issue ? "Descreva o problema" : "Comentário principal"} value={fields.description} onChange={update("description")} placeholder={issue ? "O que ocorreu, o que você esperava e se conseguiu repetir." : "Sugestão, impressão ou detalhe importante."} required />
             {!issue && <TextArea label="Sugestão" value={fields.suggestion} onChange={update("suggestion")} placeholder="Como poderíamos melhorar?" />}
-            {issue && <label className="flex items-start gap-3 rounded-xl border p-3 text-sm"><input type="checkbox" checked={includeDiagnostics} onChange={(event) => setIncludeDiagnostics(event.target.checked)} className="mt-0.5 size-4" /><span><span className="font-medium">Incluir diagnóstico seguro</span><span className="mt-1 block text-xs text-muted-foreground">Compartilha a tela atual quando reconhecida. Conteúdo de estudo, arquivos e credenciais nunca são incluídos.</span></span></label>}
+            {issue && <label className="flex items-start gap-3 rounded-xl border p-3 text-sm"><input type="checkbox" checked={includeDiagnostics} onChange={(event) => setIncludeDiagnostics(event.target.checked)} className="mt-0.5 size-4" /><span><span className="font-medium">Incluir diagnóstico seguro</span><span className="mt-1 block text-xs text-muted-foreground">Inclui versão, commit disponível, tema e rota reconhecida, sem parâmetros. Conteúdo de estudo, arquivos e credenciais nunca são incluídos.</span></span></label>}
             <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={allowContact} onChange={(event) => setAllowContact(event.target.checked)} className="size-4" />Autorizo contato sobre este relato.</label>
             {allowContact && <Input type="email" value={fields.contactEmail} onChange={(event) => update("contactEmail")(event.target.value)} placeholder="seu@email.com" aria-label="Email para contato" />}
             {message && <p role="alert" className="text-sm text-destructive">{message}</p>}

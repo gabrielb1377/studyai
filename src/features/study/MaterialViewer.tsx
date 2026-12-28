@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { ToolSkeleton } from "@/components/ToolSkeleton";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, ChevronLeft, ChevronRight, Download, FileText, Headphones, ImageIcon, RefreshCw, ScanText, Video } from "lucide-react";
@@ -18,14 +19,11 @@ import { MaterialRuntimeStore } from "@/services/material-runtime-store";
 import { MaterialService } from "@/services/material-service";
 import { CloudFileService } from "@/features/sync/CloudFileService";
 import { MediaTranscriptPanel } from "./MediaTranscriptPanel";
+import { SelectionActions } from "./SelectionActions";
 
 const PdfMaterialViewer = dynamic(() => import("./PdfMaterialViewer"), {
   ssr: false,
-  loading: () => (
-    <div className="flex min-h-[360px] items-center justify-center rounded-xl border bg-muted/40 text-sm text-muted-foreground">
-      Preparando o leitor de PDF...
-    </div>
-  ),
+  loading: () => <ToolSkeleton label="Preparando o leitor de PDF..." />,
 });
 
 const materialIcons = {
@@ -202,7 +200,7 @@ export function MaterialViewer({
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => router.push(`/estudo?tema=${encodeURIComponent(studyId)}&arquivo=${encodeURIComponent(material.id)}&aba=revisao`)}>
               <ScanText aria-hidden="true" />
               Revisar extração
@@ -232,8 +230,8 @@ export function MaterialViewer({
               <Button type="button" size="sm" variant={pdfView === "text" ? "secondary" : "ghost"} role="tab" aria-selected={pdfView === "text"} onClick={() => setPdfView("text")}>Texto</Button>
               <Button type="button" size="sm" variant={pdfView === "pdf" ? "secondary" : "ghost"} role="tab" aria-selected={pdfView === "pdf"} onClick={() => setPdfView("pdf")}>PDF</Button>
             </div>
-            {pdfView === "text" && <pre className="max-h-[620px] overflow-auto whitespace-pre-wrap rounded-xl border bg-secondary/30 p-5 text-sm leading-7 text-foreground sm:p-7">{material.textContent || "Nenhum texto foi extraído deste PDF."}</pre>}
-            {pdfView === "pdf" && source && <PdfMaterialViewer key={material.id} material={{ ...material, source }} studyId={studyId} compact={compact} />}
+            {pdfView === "text" && <SelectionActions studyId={studyId} materialId={material.id}><pre className="max-h-[620px] overflow-auto whitespace-pre-wrap rounded-xl border bg-secondary/30 p-5 text-sm leading-7 text-foreground sm:p-7">{material.textContent || "Nenhum texto foi extraído deste PDF."}</pre></SelectionActions>}
+            {pdfView === "pdf" && source && <SelectionActions studyId={studyId} materialId={material.id}><PdfMaterialViewer key={material.id} material={{ ...material, source }} studyId={studyId} compact={compact} /></SelectionActions>}
             {pdfView === "pdf" && !source && (
               <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
                 <p>{isRestoring ? "Procurando o PDF neste dispositivo…" : missingBinaryMessage}</p>
@@ -335,9 +333,9 @@ export function MaterialViewer({
                 aparece abaixo e o original pode ser baixado ou aberto no PowerPoint.
               </p>
             ) : null}
-            <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-xl border bg-secondary/30 p-5 text-sm leading-7 text-foreground sm:p-7">
+            <SelectionActions studyId={studyId} materialId={material.id}><pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-xl border bg-secondary/30 p-5 text-sm leading-7 text-foreground sm:p-7">
               {material.textContent || "Nenhum texto foi extraído deste material."}
-            </pre>
+            </pre></SelectionActions>
           </div>
         )}
         {material.type === "image" && source && (

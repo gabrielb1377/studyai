@@ -29,3 +29,18 @@ export async function readIndexedDBStore<T>(page: Page, storeName: string): Prom
     };
   }), [storeName, STORAGE_DATABASE_VERSION] as [string, number]);
 }
+
+export async function putRecords(page: Page, store: string, records: unknown[]) {
+  await page.evaluate(async ([name, version, values]) => new Promise<void>((resolve, reject) => {
+    const scope = localStorage.getItem("studyai:storage-scope") || "guest";
+    const request = indexedDB.open(scope === "guest" ? "studyai-db" : `studyai-db:${scope}`, version as number);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction(name as string, "readwrite");
+      for (const value of values as unknown[]) transaction.objectStore(name as string).put(value);
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }), [store, STORAGE_DATABASE_VERSION, records] as [string, number, unknown[]]);
+}

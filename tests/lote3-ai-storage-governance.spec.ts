@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
+import type { AIManagerRequest } from "../src/features/ai/AIProvider";
 
 const testRequire = createRequire(__filename);
 
@@ -259,8 +260,16 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
     let handlerCalled = 0;
     let capturedReq: Record<string, unknown> | undefined;
 
+    let limited = false;
+    const byokUsage = loadModule("src/server/ai/ByokUsageService.ts", {
+      "@/features/ai/AIProvider": aiProviderMod,
+      "@/server/security/RateLimit": { rateLimitStrict: async (key: string) => ({ allowed: !limited && key === "byok:request:u-email-test" }) },
+      "@/server/security/RateLimitHttp": { rateLimitRejection: () => new Response(null, { status: 429 }) },
+      "@/server/database/Postgres": { hasPostgres: () => false },
+    }) as typeof import("../src/server/ai/ByokUsageService");
     const middleware = loadModule("src/server/ai/QuotaMiddleware.ts", {
       "next/server": { NextResponse: FakeNextResponse },
+      "./ByokUsageService": byokUsage,
       "./QuotaService": {
         estimateReservationTokens: () => ({ inputEstimate: 100, outputEstimate: 500, reserveTokens: 600 }),
         QuotaService: {
@@ -341,6 +350,9 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
     const byokRes = await middleware.withAIQuota(byokReq, async (_req, aiReq) => {
       handlerCalled += 1;
       capturedReq = aiReq;
+      const settle = aiReq.onSettlement as NonNullable<AIManagerRequest["onSettlement"]>;
+      await settle({ provider: "gemini", outcome: "completed", usage: { inputTokens: 12, outputTokens: 3 } });
+      await settle({ provider: "gemini", outcome: "cached" });
       return FakeNextResponse.json({ ok: true });
     }, { history: [], message: "Olá com BYOK" });
     expect(byokRes.status).toBe(200);
@@ -349,6 +361,16 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
     expect(capturedReq?.strictByok).toBe(true);
     expect(capturedReq?.credentialOrigin).toBe("byok");
     expect(capturedReq?.emailVerified).toBe(false);
+    const usage = await byokUsage.ByokUsageService.monthly("u-email-test");
+    expect(usage.providers).toEqual([{ provider: "gemini", requests: 1, tokens: 15 }]);
+    expect((await byokUsage.ByokUsageService.monthly("other")).providers).toEqual([]);
+
+    await byokUsage.ByokUsageService.record("u-email-test", { provider: "gemini", outcome: "completed", usage: { totalTokens: Infinity } });
+    expect((await byokUsage.ByokUsageService.monthly("u-email-test")).providers[0].tokens).toBe(15);
+    limited = true;
+    const denied = await middleware.withAIQuota(byokReq.clone(), async () => { throw new Error("não iniciar provedor"); }, { history: [], message: "Limite" });
+    expect(denied.status).toBe(429);
+    limited = false;
 
     // 3) Usuário verificado sem BYOK -> consome cota compartilhada e libera chamada
     userByok = {};
@@ -368,6 +390,7 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
     expect(capturedReq?.credentialOrigin).toBe("shared");
     expect(capturedReq?.strictByok).toBe(false);
     expect(capturedReq?.emailVerified).toBe(true);
+    expect((await byokUsage.ByokUsageService.monthly("u-email-test")).providers).toEqual([{ provider: "gemini", requests: 2, tokens: 15 }]);
   });
 
   test("PUT /api/files/[id] ignora Content-Length forjado baixo e valida cota pelo tamanho real do payload", async () => {

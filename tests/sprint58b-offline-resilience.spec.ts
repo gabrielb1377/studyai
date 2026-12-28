@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createTextPdf } from "./helpers/pdf-file";
-import { readIndexedDBStore } from "./helpers/indexed-db";
+import { putRecords, readIndexedDBStore } from "./helpers/indexed-db";
+import type { SyncMetadata } from "../src/features/sync/types";
+import type { Flashcard } from "../src/types/flashcard";
 import { createRealStudy } from "./helpers/real-study";
 
 const password = "StudyAI2026secure";
@@ -353,4 +355,51 @@ test.describe("Sprint 58B — Recursos offline e resiliência", () => {
     );
     expect(leaked).toBe(false);
   });
+});
+
+test("V1.5 revisa flashcard do material em cache e entrega uma única revisão ao reconectar", async ({ page, context }) => {
+  test.setTimeout(150_000);
+  await register(page, uniqueEmail("v15-offline"));
+  await ensureControlledByServiceWorker(page);
+  const studyId = await createRealStudy(page, "Filas circulares preservam a ordem dos pedidos no atendimento.");
+  const id = "offline-" + studyId;
+  const now = new Date().toISOString();
+  await putRecords(page, "flashcards", [{ id, studyId, question: "Como organiza?", answer: "Por ordem de chegada.",
+    difficulty: "medium", createdAt: now, updatedAt: now, correctAnswers: 0, wrongAnswers: 0 }]);
+  const metadata = async () => (await readIndexedDBStore<SyncMetadata>(page, "metadata")).find((entry) => entry.key === "cloud-sync:v1");
+  const key = "flashcards:" + id;
+  const conflicts = async () => (await metadata())?.conflicts.map(({ entity, local, remote }) =>
+    [entity, local.operation, local.baseVersion, remote.version, local.deviceId === remote.deviceId]);
+  await page.goto(`/estudo?tema=${studyId}`);
+  const tabs = page.getByRole("tablist", { name: "Ferramentas do Workspace" });
+  const open = (name: string) => tabs.getByRole("tab", { name }).click();
+  await expect(page.getByText(/Filas circulares preservam/).first()).toBeVisible();
+  await open("Flashcards");
+  await expect(page.getByRole("button", { name: /Mostrar resposta/ })).toBeVisible();
+  await expect.poll(async () => (await metadata())?.manifest[key]?.version, { timeout: 30_000 }).toBe(1);
+  expect(await conflicts()).toEqual([]);
+  await context.setOffline(true);
+  try {
+    await open("Material");
+    await expect(page.getByRole("tabpanel", { name: "Material" }).getByText(/Filas circulares preservam/)).toBeVisible();
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+    await open("Flashcards");
+    await page.getByRole("button", { name: /Mostrar resposta/ }).click();
+    await page.getByRole("button", { name: /Acertei/ }).click();
+    await expect.poll(async () => (await readIndexedDBStore<Flashcard>(page, "flashcards")).find(c => c.id === id)?.correctAnswers).toBe(1);
+    await expect.poll(async () => {
+      const meta = await metadata();
+      return meta?.state.status === "offline" && meta.queue.filter(m => m.recordId === id && m.baseVersion === 1).length;
+    }, { timeout: 15_000 }).toBe(1);
+  } finally { await context.setOffline(false); }
+  await expect.poll(async () => {
+    const meta = await metadata();
+    return [meta?.manifest[key]?.version, meta?.queue.some(m => m.recordId === id)];
+  }, { timeout: 30_000 }).toEqual([2, false]);
+  expect(await conflicts()).toEqual([]);
+  const { user } = await (await page.request.get("/auth/session")).json();
+  const response = await page.request.get("/sync?since=0", { headers: { "x-studyai-session-user": user.id } });
+  expect(response.ok()).toBeTruthy();
+  const { changes } = await response.json() as { changes: Array<{ recordId: string; version: number; data: Flashcard }> };
+  expect(changes.filter(item => item.recordId === id && item.data.correctAnswers === 1)).toMatchObject([{ version: 2 }]);
 });

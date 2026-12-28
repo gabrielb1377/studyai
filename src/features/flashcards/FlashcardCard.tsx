@@ -27,7 +27,7 @@ export function FlashcardCard({
   card: Flashcard;
   isAnswerVisible: boolean;
   onShowAnswer: () => void;
-  onReview: (rating: "errei" | "dificil" | "acertei") => void;
+  onReview: (rating: "errei" | "dificil" | "acertei" | "facil") => void;
 }) {
   return (
     <Card className="min-h-70 justify-between gap-6 p-6 shadow-none sm:p-8">
@@ -35,7 +35,11 @@ export function FlashcardCard({
         <Badge variant={ReviewScheduler.state(card) === "forgotten" ? "destructive" : "secondary"}>{difficultyLabels[ReviewScheduler.state(card)]}</Badge>
         <span className="text-right text-xs text-muted-foreground">{reviewTime(card)}<br />Intervalo: {card.reviewIntervalDays ?? 0} dias</span>
       </div>
-      <div className="flex-1">
+      <div key={`${card.id}:${isAnswerVisible}`} className={isAnswerVisible ? "card-reveal flex-1" : "flex-1"}>
+        {card.image && /^data:image\/(png|webp|jpeg);base64,/.test(card.image) && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="mb-4 max-h-72 w-full rounded-xl object-contain" src={card.image} alt={`Recorte da página ${card.sourcePage ?? ""}`} />
+        )}
         <p className="text-xl font-semibold leading-relaxed tracking-tight">
           {isAnswerVisible ? card.answer : card.question}
         </p>
@@ -53,6 +57,9 @@ export function FlashcardCard({
           </Button>
           <Button type="button" onClick={() => onReview("acertei")}>
             Acertei (3)
+          </Button>
+          <Button type="button" variant="outline" onClick={() => onReview("facil")}>
+            Fácil (4)
           </Button>
         </div>
       ) : (

@@ -270,8 +270,12 @@ test.describe("QU-3 — Acessibilidade Verificável (Q-04 e Q-06)", () => {
     await page.goto("/");
     await expect(page.locator("main")).toBeVisible();
 
-    // Tab inicial alcança o skip link com foco visível
+    // Tab inicial alcança o skip link com foco visível (pulando eventual portal de dev tools do Next.js)
     await page.keyboard.press("Tab");
+    const isNextDevPortal = await page.evaluate(() => Boolean(document.activeElement?.closest("nextjs-portal")));
+    if (isNextDevPortal) {
+      await page.keyboard.press("Tab");
+    }
     const firstFocused = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
       if (!el) return null;

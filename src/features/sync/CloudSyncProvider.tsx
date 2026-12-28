@@ -24,7 +24,7 @@ export function CloudSyncProvider() {
     };
     window.addEventListener(STORAGE_UPDATED_EVENT, schedule); window.addEventListener("studyai:workspace-updated", schedule); window.addEventListener("online", online); window.addEventListener("offline", schedule);
     window.addEventListener("studyai:cloud-sync", syncState);
-    void CloudSyncManager.syncNow({ userId: session.user.id }).catch(() => undefined); const interval = window.setInterval(online, 60_000);
+    void CloudSyncManager.syncNow({ userId: session.user.id }).catch(() => undefined); const interval = window.setInterval(() => { if (navigator.onLine) online(); }, 60_000);
     return () => { window.clearTimeout(timer); window.clearInterval(interval); window.removeEventListener(STORAGE_UPDATED_EVENT, schedule); window.removeEventListener("studyai:workspace-updated", schedule); window.removeEventListener("online", online); window.removeEventListener("offline", schedule); window.removeEventListener("studyai:cloud-sync", syncState); };
   }, [session]);
   return null;

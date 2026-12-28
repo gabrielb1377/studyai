@@ -142,6 +142,11 @@ export const LearningService = {
       };
       result = withActivity(profile, activity);
       await LearningStorage.save(result);
+      if (typeof window !== "undefined" && (activity.type === "flashcard" || activity.type === "quiz")) {
+        const kind = activity.type === "flashcard" ? "flashcard_review" : "quiz_completed";
+        void import("@/features/gamification/localSeason").then(({playAction}) =>
+          playAction({type:"award",reward:{kind,key:activity.id,subject:study.subject,right:activity.correctAnswers,wrong:activity.wrongAnswers}})).catch(() => {});
+      }
     });
     await writeQueue;
     return result ?? LearningStorage.load();

@@ -53,7 +53,7 @@ export const FlashcardService = {
     }));
   },
 
-  review(cards: readonly Flashcard[], cardId: string, rating: "errei" | "dificil" | "acertei" | boolean, now = new Date().toISOString()) {
+  review(cards: readonly Flashcard[], cardId: string, rating: "errei" | "dificil" | "acertei" | "facil" | boolean, now = new Date().toISOString()) {
     return cards.map((card) => card.id === cardId
       ? {
         ...card,

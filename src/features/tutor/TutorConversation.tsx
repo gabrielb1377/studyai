@@ -6,6 +6,14 @@ import type { TutorMessage as TutorMessageType } from "@/types/tutor";
 import { useVoice } from "@/features/voice/hooks/useVoice";
 import { prepareNarrationText } from "@/features/teacher/services/TeacherNarrationService";
 
+import { SourcePageChips } from "./SourcePageChips";
+
+const suggestions = [
+  { label: "Resumir último material", prompt: "Resuma o material selecionado em tópicos, usando apenas o conteúdo dele." },
+  { label: "Criar 5 flashcards", prompt: "Crie 5 flashcards (pergunta e resposta) sobre o material selecionado." },
+  { label: "Gerar questão estilo prova", prompt: "Gere uma questão objetiva estilo prova sobre o material selecionado, com gabarito comentado." },
+];
+
 export function TutorConversation({
   messages,
   isLoading,
@@ -14,6 +22,7 @@ export function TutorConversation({
   studyId,
   userScope,
   onResponseAction,
+  onSuggest,
 }: {
   messages: readonly TutorMessageType[];
   isLoading: boolean;
@@ -22,6 +31,8 @@ export function TutorConversation({
   studyId?: string;
   userScope?: string;
   onResponseAction?: (action: "continue" | "regenerate" | "explain", response: string) => void;
+  /** Preenche o campo de pergunta; nada é enviado sem confirmação. */
+  onSuggest?: (prompt: string) => void;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
   const lastContent = messages.at(-1)?.content;
@@ -86,6 +97,13 @@ export function TutorConversation({
           <div>
             <p className="font-medium">Conversa vazia</p>
             <p className="mt-2 max-w-sm text-sm text-muted-foreground">Envie uma pergunta. Quando houver um estudo aberto, o {assistantLabel} usará apenas o contexto real recuperado.</p>
+            {onSuggest && (
+              <div role="group" aria-label="Atalhos do Tutor" className="stagger mt-4 flex flex-wrap justify-center gap-2">
+                {suggestions.map((item) => (
+                  <button key={item.label} type="button" onClick={() => onSuggest(item.prompt)} className="min-h-11 rounded-full border bg-card px-4 text-sm hover:bg-accent">{item.label}</button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -108,6 +126,7 @@ export function TutorConversation({
                 onStop: () => { void handleStop(); },
               }}
             />
+            {message.sources && message.sources.length > 0 && <SourcePageChips sources={message.sources} />}
             {message.sources && (message.sources.length > 0
               ? <details className="mt-2 break-words text-sm">
                 <summary className="cursor-pointer">Fontes recuperadas ({message.sources.length})</summary>

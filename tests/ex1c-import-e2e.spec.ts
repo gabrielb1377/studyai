@@ -231,6 +231,11 @@ test.describe("EX-1C.6 — Homologação Chromium + PostgreSQL descartável + ro
     await page.getByRole("button", { name: /Extrair e segmentar questões/i }).click();
     await expect(page.getByRole("heading", { name: /4\. Revisar questões candidatas/i })).toBeVisible({ timeout: 15_000 });
 
+    await page.getByText("Conferir gabarito separado e duplicatas").click();
+    await page.getByLabel("Gabarito em texto ou tabela").fill("1-B");
+    await page.getByRole("button", { name: "Cruzar gabarito" }).click();
+    await expect(page.getByText(/1 sugestão para conferir/)).toBeVisible();
+
     const viewports = [
       { width: 320, height: 700 },
       { width: 360, height: 740 },

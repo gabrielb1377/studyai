@@ -47,6 +47,7 @@ export function useLab(options: { studyId?: string } = {}) {
 
   const active = projects.find((project) => project.id === activeId);
 
+  useEffect(() => { sqlRef.current.reset(); },[activeId]);
   const selectProject = useCallback((id: string | undefined) => {
     setActiveId(id);
     startedRef.current = Date.now();
@@ -144,6 +145,7 @@ export function useLab(options: { studyId?: string } = {}) {
       try {
         const code = active.files[active.language] ?? "";
         const result = active.language === "sql" ? await sqlRef.current.execute(code) : await SafeExecutionService.run(active.language, code);
+        if (active.language === "sql") window.dispatchEvent(new CustomEvent("studyai:sql-executed",{detail:code}));
         const practicedSeconds = Math.max(1, Math.round((Date.now() - startedRef.current) / 1_000));
         const saved = await LabService.recordExecution(active, result, practicedSeconds);
         setProjects((current) => current.map((project) => project.id === saved.id ? saved : project));
@@ -199,5 +201,5 @@ export function useLab(options: { studyId?: string } = {}) {
     if (activeId === project.id) selectProject(projects.find((item) => item.id !== project.id)?.id);
   }, [activeId, projects, selectProject]);
 
-  return { projects, studies, active, activeId, isLoading, isRunning, isReviewing, error, isReviewRateLimited, reviewCooldownSeconds, setActiveId: selectProject, create, openAcademy, update, updateCode, changeLanguage, resetCode, toggleStep, run, review, complete, remove };
+  return { sql: () => sqlRef.current, projects, studies, active, activeId, isLoading, isRunning, isReviewing, error, isReviewRateLimited, reviewCooldownSeconds, setActiveId: selectProject, create, openAcademy, update, updateCode, changeLanguage, resetCode, toggleStep, run, review, complete, remove };
 }

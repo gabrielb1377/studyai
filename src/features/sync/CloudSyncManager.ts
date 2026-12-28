@@ -7,7 +7,7 @@ import { MaterialRuntimeStore } from "@/services/material-runtime-store";
 import type { Material } from "@/types/material";
 import { CloudFileService } from "./CloudFileService";
 import { applySyncPreferences, syncPreferences } from "./SyncPreferences";
-import type { ClientCloudRecord, ClientConflict, ClientSyncEntity, SyncMetadata } from "./types";
+import type { ClientCloudRecord, ClientConflict, ClientMutation, ClientSyncEntity, SyncMetadata } from "./types";
 
 const KEY = "cloud-sync:v1";
 const stores = ["documents", "contents", "chunks", "embeddings", "studies", "notes", "summaries", "flashcards", "quizzes", "transcriptions", "ocr", "knowledge", "academy", "lab", "metadata", "studio-documents"] as const satisfies readonly StorageStoreName[];
@@ -39,7 +39,9 @@ async function scan(meta: SyncMetadata, operation: SessionOperation) {
     }
   }
   const preferences = localPreferences(); const preferenceHash = await digest(preferences); found.set("workspace:preferences", { entity: "workspace", recordId: "preferences", data: preferences, hash: preferenceHash });
-  const queue = new Map(meta.queue.map((item) => [`${item.entity}:${item.recordId}`, item])); const deviceId = AuthClient.deviceId();
+  // Reconstruir a fila elimina edições desfeitas e itens criados e apagados offline.
+  const queue = new Map<string, ClientMutation>();
+  const deviceId = AuthClient.deviceId();
   for (const [key, record] of found) { const known = meta.manifest[key]; if (known?.hash === record.hash) continue; queue.set(key, { ...record, operation: "upsert", baseVersion: known?.version ?? 0, updatedAt: new Date().toISOString(), deviceId }); }
   for (const [key, known] of Object.entries(meta.manifest)) { if (found.has(key)) continue; const separator = key.indexOf(":"); const entity = key.slice(0, separator) as ClientSyncEntity; const recordId = key.slice(separator + 1); queue.set(key, { entity, recordId, operation: "delete", baseVersion: known.version, updatedAt: new Date().toISOString(), hash: await digest({ deleted: key }), deviceId }); }
   return { ...meta, queue: [...queue.values()] };
@@ -98,9 +100,28 @@ export const CloudSyncManager = {
     }
     const runCycle = async () => {
       let meta = await loadMeta(operation);
-      if (!navigator.onLine) return saveMeta({ ...meta, state: { ...meta.state, status: "offline" } }, { operation });
       try {
-        meta = await scan(meta, operation); operation.assertCurrent(); meta = await saveMeta({ ...meta, state: { ...meta.state, status: "syncing", lastError: undefined } }, { operation });
+        // Uma navegação pode interromper a resposta de um POST já aceito.
+        // Só avançamos a base se dispositivo, versão e hash enviados coincidirem.
+        if (navigator.onLine && meta.inFlight && Object.keys(meta.inFlight).length) {
+          const { changes } = await AuthClient.request<{ changes: ClientCloudRecord[] }>(`/sync?since=${meta.state.cursor}`, { operation });
+          operation.assertCurrent();
+          for (const record of changes) {
+            const key = `${record.entity}:${record.recordId}`;
+            const sent = meta.inFlight[key];
+            if (record.deviceId !== AuthClient.deviceId() || sent?.version !== record.version || sent.hash !== record.hash) continue;
+            if (record.operation === "delete") delete meta.manifest[key];
+            else meta.manifest[key] = sent;
+          }
+          delete meta.inFlight;
+        }
+        meta = await scan(meta, operation);
+        operation.assertCurrent();
+        if (!navigator.onLine) return saveMeta({ ...meta, state: { ...meta.state, status: "offline" } }, { operation });
+        meta.inFlight = Object.fromEntries(meta.queue.map(item => [
+          `${item.entity}:${item.recordId}`, { hash: item.hash, version: item.baseVersion + 1 },
+        ]));
+        meta = await saveMeta({ ...meta, state: { ...meta.state, status: "syncing", lastError: undefined } }, { operation });
         if (meta.queue.length || handshakeRequested) {
           handshakeRequested = false;
           const pushed = await AuthClient.request<{ accepted: ClientCloudRecord[]; conflicts: ClientConflict[] }>("/sync", { method: "POST", body: JSON.stringify({ mutations: meta.queue }), operation });
@@ -108,6 +129,8 @@ export const CloudSyncManager = {
           const conflictKeys = new Set(pushed.conflicts.map((item) => `${item.entity}:${item.recordId}`));
           for (const item of pushed.accepted) { const key=`${item.entity}:${item.recordId}`; if(item.operation==="delete") delete meta.manifest[key]; else meta.manifest[key] = { hash: item.hash, version: item.version }; }
           meta.queue = meta.queue.filter((item) => conflictKeys.has(`${item.entity}:${item.recordId}`)); meta.conflicts = pushed.conflicts;
+          delete meta.inFlight;
+          meta = await saveMeta(meta, { notify: false, operation });
         }
         const pulled = await AuthClient.request<{ changes: ClientCloudRecord[]; cursor: number }>(`/sync?since=${meta.state.cursor}`, { operation });
         operation.assertCurrent();
@@ -131,6 +154,7 @@ export const CloudSyncManager = {
       do {
         rerunRequested = false;
         result = await runCycle();
+        if (result.state.status === "offline" && rerunRequested && navigator.onLine) continue;
         if (result.state.status === "offline" || result.state.status === "error") return result;
         if (rerunRequested) continue;
         result = await saveMeta({ ...result, state: { ...result.state, status: "idle" } }, { notify: false, operation });
@@ -141,5 +165,28 @@ export const CloudSyncManager = {
     running = { userId: operation.userId, generation: operation.generation, promise };
     return promise;
   },
-  async resolve(conflict: ClientConflict, choice: "local" | "remote" | "merge", userId?: string) { const operation = SessionOperationManager.start(userId); try { const meta = await loadMeta(operation); if (choice === "remote") { await apply(conflict.remote, operation, meta); meta.manifest[`${conflict.entity}:${conflict.recordId}`] = { hash: conflict.remote.hash, version: conflict.remote.version }; meta.queue = meta.queue.filter((item) => `${item.entity}:${item.recordId}` !== `${conflict.entity}:${conflict.recordId}`); } else { meta.queue = meta.queue.map((item) => { if (`${item.entity}:${item.recordId}` !== `${conflict.entity}:${conflict.recordId}`) return item; const data = choice === "merge" && typeof conflict.remote.data === "object" && conflict.remote.data && typeof item.data === "object" && item.data ? { ...conflict.remote.data, ...item.data } : item.data; return { ...item, data, baseVersion: conflict.remote.version }; }); } operation.assertCurrent(); meta.conflicts = meta.conflicts.filter((item) => item.id !== conflict.id); await saveMeta(meta, { operation }); } finally { operation.release(); } return this.syncNow({ userId }); },
+  async resolve(conflict: ClientConflict, choice: "local" | "remote" | "merge", userId?: string) {
+    const operation = SessionOperationManager.start(userId);
+    try {
+      const meta = await loadMeta(operation);
+      const current = meta.conflicts.find((item) => item.id === conflict.id);
+      if (!current) throw new Error("Este conflito já mudou. Atualize a lista e tente novamente.");
+      const { remote, local } = current;
+      const key = `${current.entity}:${current.recordId}`;
+      if (choice === "remote") await apply(remote, operation, meta);
+      else if (choice === "merge" && remote.operation === "upsert" && local.operation === "upsert"
+        && remote.data && typeof remote.data === "object" && local.data && typeof local.data === "object") {
+        await apply({ ...remote, data: { ...remote.data, ...local.data } }, operation, meta);
+      }
+      // A escolha local deve partir da versão remota. A próxima varredura recalcula
+      // o hash da mesclagem e conserva a nova base, inclusive sem conexão.
+      operation.assertCurrent();
+      if (remote.operation === "delete" && choice === "remote") delete meta.manifest[key];
+      else meta.manifest[key] = { hash: remote.hash, version: remote.version };
+      meta.queue = meta.queue.filter((item) => `${item.entity}:${item.recordId}` !== key);
+      meta.conflicts = meta.conflicts.filter((item) => item.id !== current.id);
+      await saveMeta(meta, { operation });
+    } finally { operation.release(); }
+    return this.syncNow({ userId });
+  },
 };

@@ -10,6 +10,7 @@ import type { StudyRecord } from "@/types/study-engine";
 import type { Flashcard } from "@/types/flashcard";
 import { QuizService } from "./QuizService";
 import { QuizQuestion } from "./QuizQuestion";
+import { ShareButton } from "@/features/sharing/ShareButton";
 import { SecureExamPanel } from "./SecureExamPanel";
 import { useQuiz } from "./useQuiz";
 import { hasStructuredStudyContent } from "@/features/study/services/StudyEngine";
@@ -182,6 +183,7 @@ export function QuizWorkspace({ study }: { study: StudyRecord }) {
           <p className="mt-1 text-sm text-muted-foreground">{mode === "practice" ? `${questions.length} questões disponíveis · Modo Prática` : "Questões geradas e corrigidas no servidor"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {mode === "practice" && questions.length > 0 && <ShareButton content={() => ({ kind: "quiz", title: study.title, items: questions })} />}
           <Badge variant="outline">{indicator.reliabilityLabel} · {indicator.sampleSize} q.</Badge>
           <select aria-label="Modo do simulado" className="rounded-md border bg-background px-3 py-1.5 text-xs font-medium" value={mode} onChange={(e) => { const nextMode = e.target.value as "practice" | "exam"; const current = WorkspacePersistence.load(study.studyId).quiz; setMode(nextMode); WorkspacePersistence.save(study.studyId, { quiz: { ...current, index, answers, isFinished, mode: nextMode } }); }}>
             <option value="practice">Modo Prática</option>

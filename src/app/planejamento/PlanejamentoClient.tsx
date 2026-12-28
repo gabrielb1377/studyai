@@ -1,5 +1,6 @@
 "use client";
 
+import { DailyCoach } from "@/features/study/DailyCoach";
 import { PageHeading } from "@/components/page-heading";
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
@@ -24,6 +25,7 @@ export function PlanejamentoClient({ requestedExamId }: { requestedExamId?: stri
         title="Plano de Estudos"
         description="Metas, prioridades reais, revisões pendentes e integração com a Semana de Prova."
       />
+      <DailyCoach key={"coach-" + session.generation} />
       <PlanningWorkspace key={session.generation} requestedExamId={requestedExamId} />
     </div>
   );

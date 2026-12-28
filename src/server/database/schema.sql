@@ -1091,3 +1091,63 @@ CREATE TABLE IF NOT EXISTS module_documents (
 
 CREATE INDEX IF NOT EXISTS module_documents_user_module_idx
   ON module_documents (user_id, module, updated_at DESC);
+
+-- V1.4: links curtos de deck/simulado, check-in de sala e uso BYOK por mês.
+CREATE TABLE IF NOT EXISTS share_links (
+  code TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('flashcards','quiz')),
+  title TEXT NOT NULL,
+  items JSONB NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS share_links_owner ON share_links(owner_id);
+
+ALTER TABLE study_rooms ADD COLUMN IF NOT EXISTS weekly_goal INTEGER NOT NULL DEFAULT 3;
+CREATE TABLE IF NOT EXISTS room_checkins (
+  room_id TEXT NOT NULL REFERENCES study_rooms(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day DATE NOT NULL,
+  PRIMARY KEY (room_id,user_id,day)
+);
+
+CREATE TABLE IF NOT EXISTS byok_usage (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  month TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  requests INTEGER NOT NULL DEFAULT 0,
+  tokens BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id,month,provider)
+);
+
+-- Busca por intervalo de datas dentro de uma sala e limpeza dos links vencidos.
+CREATE INDEX IF NOT EXISTS room_checkins_room_day ON room_checkins (room_id, day) INCLUDE (user_id);
+CREATE INDEX IF NOT EXISTS share_links_expiry ON share_links (expires_at);
+
+-- Configuração do produto e métricas agregáveis, sem armazenar o conteúdo dos estudos.
+CREATE TABLE IF NOT EXISTS product_flags (
+  name TEXT PRIMARY KEY CHECK (name IN ('arcade_boss','rewarded_ads','pro_billing','byok_managed','sponsorship','pro_trial')),
+  enabled BOOLEAN NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS product_access (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free','pro','team')),
+  paid_until TIMESTAMPTZ,
+  grace_until TIMESTAMPTZ,
+  trial_started_at TIMESTAMPTZ,
+  trial_until TIMESTAMPTZ,
+  invite_code TEXT UNIQUE NOT NULL,
+  referred_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  referral_rewarded BOOLEAN NOT NULL DEFAULT FALSE,
+  CHECK (user_id IS DISTINCT FROM referred_by)
+);
+CREATE TABLE IF NOT EXISTS product_activity (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day DATE NOT NULL DEFAULT CURRENT_DATE,
+  activity TEXT NOT NULL CHECK (char_length(activity) BETWEEN 1 AND 32),
+  count INTEGER NOT NULL DEFAULT 1 CHECK (count > 0),
+  PRIMARY KEY(user_id, day, activity)
+);
+CREATE INDEX IF NOT EXISTS product_activity_day ON product_activity(day, activity, user_id);

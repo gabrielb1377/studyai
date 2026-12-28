@@ -55,6 +55,10 @@ export function TutorModelMenu() {
           {aiProviderOptions.map(item => <option key={item.id} value={item.id} disabled={!item.available}>{item.label}</option>)}
         </select>
       </label>
+      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <span aria-hidden="true" className={`size-2 rounded-full ${active?.available ? "bg-emerald-500" : "bg-amber-500"}`} />
+        {status === undefined ? "Verificando provedor…" : !active ? "Status indisponível" : active.available ? `Online · última latência ${Math.round(active.latencyMs)} ms` : "Sem chave ou indisponível"}
+      </p>
       {mode === "manual" && (active?.available && active.models.length ?
         <label className="grid min-w-0 gap-2 text-sm">Modelo
           <select className={field} value={models[provider] ?? active.models[0].name} onChange={event => AISettings.saveModel(provider, event.target.value)}>
