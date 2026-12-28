@@ -25,7 +25,7 @@ function validateKey(provider: AIProviderId, key: string) {
   if (trimmed.length > 512) throw new Error("Chave de API muito longa.");
   if (/\s/.test(trimmed)) throw new Error("Chave de API não pode conter espaços.");
   // Provider-specific light validation.
-  if (provider === "gemini" && !trimmed.startsWith("AIza")) throw new Error("Chave do Gemini inválida.");
+  if (provider === "gemini" && !trimmed.startsWith("AIza") && !trimmed.startsWith("AQ.A")) throw new Error("Chave do Gemini inválida.");
   if (provider === "groq" && !trimmed.startsWith("gsk_")) throw new Error("Chave do Groq inválida.");
   if (provider === "openrouter" && !trimmed.startsWith("sk-or-")) throw new Error("Chave do OpenRouter inválida.");
   return trimmed;

@@ -138,6 +138,44 @@ function createLote3PgRuntime(
 }
 
 test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () => {
+  test("BYOK Gemini aceita o prefixo AQ.A validado pelo provider e continua rejeitando prefixos inválidos", async () => {
+    const saved: Array<{ userId: string; provider: string; encryptedKey: string; keyHint: string }> = [];
+    const serviceModule = loadModule("src/server/ai/ApiKeyService.ts", {
+      "@/server/cloud/CloudDatabase": {
+        CloudDatabase: {
+          saveApiKey: async (userId: string, provider: string, encryptedKey: string, keyHint: string) => {
+            saved.push({ userId, provider, encryptedKey, keyHint });
+          },
+        },
+      },
+      "@/server/security/Crypto": {
+        encryptSecret: async (key: string) => `encrypted:${key}`,
+        decryptSecret: async () => "decrypted",
+      },
+      "@/server/security/RateLimit": { rateLimitStrict: async () => ({ allowed: true }) },
+      "@/features/ai/AIProvider": { isAIProviderId: (value: unknown) => value === "gemini" },
+    });
+    const service = (serviceModule as {
+      ApiKeyService: { set: (userId: string, provider: "gemini", key: string) => Promise<void> };
+    }).ApiKeyService;
+
+    await service.set("user-1", "gemini", "AQ.A-gemini-test-key-1234");
+    expect(saved).toEqual([{
+      userId: "user-1",
+      provider: "gemini",
+      encryptedKey: "encrypted:AQ.A-gemini-test-key-1234",
+      keyHint: "AQ.A••••1234",
+    }]);
+    let invalidKeyError = "";
+    try {
+      await service.set("user-1", "gemini", "notGeminiKey123");
+    } catch (error) {
+      invalidKeyError = String(error);
+    }
+    expect(invalidKeyError).toContain("Chave do Gemini inválida.");
+    expect(saved).toHaveLength(1);
+  });
+
   test("PS-2: withQuotaEnforcement removido; withAIQuota preserva CSRF antes de auth/handler", () => {
     const source = readFileSync(path.join(process.cwd(), "src/server/ai/QuotaMiddleware.ts"), "utf8");
     expect(source).not.toContain("withQuotaEnforcement");
