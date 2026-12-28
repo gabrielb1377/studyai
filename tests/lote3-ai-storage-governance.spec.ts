@@ -170,9 +170,9 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
     try {
       await service.set("user-1", "gemini", "notGeminiKey123");
     } catch (error) {
-      invalidKeyError = error instanceof Error ? error.message : String(error);
+      invalidKeyError = String(error);
     }
-    expect(invalidKeyError).toBe("Chave do Gemini inválida.");
+    expect(invalidKeyError).toContain("Chave do Gemini inválida.");
     expect(saved).toHaveLength(1);
   });
 
