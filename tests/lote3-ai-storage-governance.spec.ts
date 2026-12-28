@@ -159,14 +159,20 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
       ApiKeyService: { set: (userId: string, provider: "gemini", key: string) => Promise<void> };
     }).ApiKeyService;
 
-    await expect(service.set("user-1", "gemini", "AQ.A-gemini-test-key-1234")).resolves.toBeUndefined();
+    await service.set("user-1", "gemini", "AQ.A-gemini-test-key-1234");
     expect(saved).toEqual([{
       userId: "user-1",
       provider: "gemini",
       encryptedKey: "encrypted:AQ.A-gemini-test-key-1234",
       keyHint: "AQ.A••••1234",
     }]);
-    await expect(service.set("user-1", "gemini", "notGeminiKey123")).rejects.toThrow("Chave do Gemini inválida.");
+    let invalidKeyError = "";
+    try {
+      await service.set("user-1", "gemini", "notGeminiKey123");
+    } catch (error) {
+      invalidKeyError = error instanceof Error ? error.message : String(error);
+    }
+    expect(invalidKeyError).toBe("Chave do Gemini inválida.");
     expect(saved).toHaveLength(1);
   });
 
