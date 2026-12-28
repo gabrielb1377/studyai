@@ -333,7 +333,7 @@ export function ExamApplicationDetailWorkspace({
     }
   };
 
-  if (loading) {
+  if (loading && !detail) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-48" />

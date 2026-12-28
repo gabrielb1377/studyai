@@ -120,6 +120,21 @@ test("EX-2A UI: fluxo guiado do organizador, convite, participante, revogação,
     await expect(page.getByText("Nenhum convite emitido ainda.")).toBeVisible();
 
     // 3. Convite por teclado; código só aparece uma vez.
+    const applicationUrl = new URL(page.url());
+    const refreshUrl = `**/api/exam-studio/applications/${applicationUrl.pathname.split("/").pop()}`;
+    let releaseRefresh!: () => void;
+    const refreshGate = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+    let refreshFinished!: () => void;
+    const refreshHandled = new Promise<void>((resolve) => { refreshFinished = resolve; });
+    await page.route(refreshUrl, async (route) => {
+      if (route.request().method() === "GET") {
+        await refreshGate;
+        await route.continue();
+        refreshFinished();
+      } else {
+        await route.continue();
+      }
+    });
     await page.getByLabel("Limite de usos").fill("3");
     await page.getByRole("button", { name: "Emitir convite" }).focus();
     await page.keyboard.press("Enter");
@@ -127,6 +142,9 @@ test("EX-2A UI: fluxo guiado do organizador, convite, participante, revogação,
     await expect(codeNode).toBeVisible({ timeout: 10_000 });
     const code = (await codeNode.innerText()).trim();
     expect(code).toMatch(/^EX2-/);
+    releaseRefresh();
+    await refreshHandled;
+    await page.unroute(refreshUrl);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Simulado UI — Turma A" })).toBeVisible();
     await expect(page.getByTestId("ex2a-generated-code")).toHaveCount(0);

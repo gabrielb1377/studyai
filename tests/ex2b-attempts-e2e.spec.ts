@@ -269,9 +269,15 @@ test("EX-2B UI: dez formatos de resposta preservados após reload", async ({brow
     await expect(page.getByText("Você respondeu 8 de 10 questões.", {exact: false})).toBeVisible();
     await page.getByRole("button", {name: "Continuar revisando"}).click();
     for (let i = 0; i < 7; i++) await page.getByRole("button", {name: "Anterior"}).click();
+    const lastSave = page.waitForResponse(response =>
+      response.request().method() === "POST" &&
+      /\/api\/exam-studio\/applications\/[^/]+\/attempts\/[^/]+$/.test(new URL(response.url()).pathname) &&
+      response.request().postDataJSON()?.action === "save",
+    );
     await page.getByLabel("Opção B").uncheck();
     await page.getByRole("button", {name: "Revisar e enviar"}).click();
     await expect(page.getByText("Você respondeu 7 de 10 questões.", {exact: false})).toBeVisible();
+    expect((await lastSave).ok()).toBe(true);
     await expect(page.getByText("Respostas salvas")).toBeVisible();
     await page.reload();
     for (let i = 0; i < 8; i++) await next.click();

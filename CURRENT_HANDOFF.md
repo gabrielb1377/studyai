@@ -1,4 +1,13 @@
-## Estado atual — StudyAI V1.5 · 23/12/2026
+## Estado atual — integração V1.4 e V1.5
+
+- O PR #8 foi incorporado à `feat/v1.4-full-upgrade` em `e989225`. O PR #7 foi incorporado à `v1.3-development` em `346234ad0efbef00ff42efcdef149d6c08976fd5`.
+- O checkout seguro em `C:\Users\GABRIEL2\studyai-v14` está na branch `v1.3-development`, sincronizado com o commit de merge. O disco D continua indisponível para trabalho.
+- A CI pós-merge [Quality #176](https://github.com/gabrielb1377/studyai/actions/runs/52368925259) terminou com 5/6 jobs aprovados. No job PostgreSQL, `ex2a-applications-e2e.spec.ts:127` não encontrou o código de convite e `ex2b-attempts-e2e.spec.ts:275` não encontrou o estado “Respostas salvas”. As causas ainda não foram comprovadas. A CI anterior do PR #7 passou 6/6.
+- Investigação local: o convite retornou 201 e o recarregamento dos detalhes ocultou temporariamente o código. A tela agora conserva os detalhes durante a atualização, com teste que retém a requisição de leitura. Na tentativa, o trace mostrou a gravação ainda pendente no limite anterior de 5 s. O teste agora espera a resposta bem-sucedida antes de verificar “Respostas salvas” e o reload. A causa da lentidão permanece desconhecida.
+- PostgreSQL 18 descartável em loopback e Chromium, sem retries: EX-2A 1/1 e EX-2B 2/2 após correções. A primeira execução do teste novo EX-2A falhou por gerenciamento da interceptação e foi corrigida. Outra execução falhou no carregamento inicial da lista, antes do cenário de convite, e a repetição passou. Typecheck e lint passaram, com 41 avisos. CI remota da correção depende de push autorizado.
+- As limitações de provedores, Anki, cobrança simulada e requisitos operacionais de deploy continuam registradas no histórico abaixo. O resultado de CI não autoriza deploy.
+
+## Histórico — StudyAI V1.5 · 23/12/2026
 
 Usar apenas `C:\Users\GABRIEL2\studyai-v14`. O SSD D está com falhas físicas e de NTFS. Manter temporários, cache do npm e Playwright em C e usar Edge instalado em C. Conferir `git status -sb` e `git log -n 15 --oneline` ao retomar. Branch `feat/v1.5-mega-upgrade` criada a partir de `5b045b5`, com commits apenas locais. Nenhum push, PR, merge ou deploy nesta tarefa.
 
