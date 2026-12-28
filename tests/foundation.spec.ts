@@ -27,7 +27,7 @@ test("navegação, pesquisa, tema persistido e acesso à importação", async ({
   await page
     .getByRole("button", { name: "Alternar tema claro/escuro" })
     .click();
-  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await expect(page.locator("html")).toHaveClass(/\bamoled\b/);
   const studyId = await createRealStudy(page);
   await page.goto("/");
   await page.getByRole("link", { name: "Continuar estudando" }).click();
@@ -81,17 +81,19 @@ for (const width of [360, 390, 768, 1024, 1366, 1440, 2560]) {
           fullPage: true,
         });
         if (width === 1440) {
-          await page
-            .getByRole("button", { name: "Alternar tema claro/escuro" })
-            .click();
-          await expect(page.locator("html")).toHaveClass(/dark/);
+          const toggle = page.getByRole("button", { name: "Alternar tema claro/escuro" });
+          const root = page.locator("html");
+          await expect(root).toHaveClass(/\blight\b/);
+          await toggle.click();
+          await expect(root).toHaveClass(/\bdark\b/);
           await page.screenshot({
             path: "test-results/library-dark.png",
             fullPage: true,
           });
-          await page
-            .getByRole("button", { name: "Alternar tema claro/escuro" })
-            .click();
+          await toggle.click();
+          await expect(root).toHaveClass(/\bamoled\b/);
+          await toggle.click();
+          await expect(root).toHaveClass(/\blight\b/);
         }
       }
       if (path === "/importar") {
@@ -120,6 +122,8 @@ for (const width of [360, 390, 768, 1024, 1366, 1440, 2560]) {
       await expect(dialog).not.toBeVisible();
     }
     await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seu estudo hoje");
+    if (width === 1440) await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await page.screenshot({
       path: `test-results/dashboard-${width}.png`,
       fullPage: true,

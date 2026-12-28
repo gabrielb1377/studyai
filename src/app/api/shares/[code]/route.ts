@@ -15,6 +15,6 @@ export async function GET(request: Request, { params }: Context) {
     if (!content) return NextResponse.json({ error: "Link inválido ou expirado." }, { status: 404, headers });
     return NextResponse.json({ content }, { headers });
   } catch (error) {
-    return collaborationError(error);
+    return error instanceof Response ? collaborationError(error) : NextResponse.json({ error: "Consulta temporariamente indisponível." }, { status: 503, headers });
   }
 }

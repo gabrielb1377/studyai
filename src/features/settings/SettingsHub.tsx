@@ -40,6 +40,11 @@ export function SettingsHub() {
   const platformCategories: Category[] = ["workspace", "notifications", "downloads", "storage"];
   const platformSection = platformCategories.includes(category) ? category as "workspace" | "notifications" | "downloads" | "storage" : undefined;
   useEffect(() => {
+    if (location.hash === "#skins") {
+      setCategory("interface");
+      requestAnimationFrame(() => document.getElementById("skins")?.scrollIntoView({ block: "start" }));
+      return;
+    }
     const stored = localStorage.getItem("studyai:settings-category") as Category | null;
     if (stored && categories.some((item) => item.id === stored)) setCategory(stored);
   }, []);

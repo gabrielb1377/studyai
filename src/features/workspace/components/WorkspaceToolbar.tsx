@@ -137,7 +137,7 @@ export function WorkspaceToolbar({
   }, [session?.id, session?.goalLabel]);
 
   return (
-    <div className="sticky top-16 z-10 space-y-3 rounded-2xl border bg-card/88 p-3 shadow-[var(--shadow-card)] backdrop-blur-xl">
+    <div className={`${activeTool === "material" ? "" : "sticky top-16"} z-10 space-y-3 rounded-2xl bg-card/95 p-3 backdrop-blur-xl`}>
       {pendingRecovery.length > 0 ? (
         <section
           aria-label="Recuperação de sessão anterior"

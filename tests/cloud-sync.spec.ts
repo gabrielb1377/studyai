@@ -184,6 +184,15 @@ test("conflito entre dois dispositivos oferece versão local, remota e mesclagem
     await expect(secondPage.getByRole("button", { name: "Usar esta versão" })).toBeVisible();
     await expect(secondPage.getByRole("button", { name: "Usar versão remota" })).toBeVisible();
     await expect(secondPage.getByRole("button", { name: "Mesclar" })).toBeVisible();
+    await secondPage.getByRole("button", { name: "Usar esta versão" }).click();
+    await expect(secondPage.getByText("Conflitos", { exact: true })).toHaveCount(0);
+    await expect.poll(async () => {
+      const rows = await readIndexedDBStore<{ key: string; manifest?: Record<string, { version: number }> }>(secondPage, "metadata");
+      return rows.find(row => row.key === "cloud-sync:v1")?.manifest?.["notes:shared-note"]?.version;
+    }, { timeout: 15_000 }).toBe(3);
+    await sync(firstPage);
+    const resolved = await readIndexedDBStore<{ id: string; content: string }>(firstPage, "notes");
+    expect(resolved.find(item => item.id === "shared-note")?.content).toBe("Alteração do celular");
   } finally { await first.close(); await second.close(); }
 });
 

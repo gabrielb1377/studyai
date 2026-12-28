@@ -3,6 +3,9 @@
 import dynamic from "next/dynamic";
 
 import { ContinueStudying } from "./continue-studying";
+import { StudyReplay } from "@/features/learning/StudyReplay";
+import { Offers } from "@/features/product/Offers";
+import { SeasonPanel } from "@/features/gamification/SeasonPanel";
 import { TodayActions, TodayIndicators } from "./TodayOverview";
 import { RecentTopics } from "./recent-topics";
 import { useStudyEngine } from "@/features/study/hooks/useStudyEngine";
@@ -35,10 +38,14 @@ export function StudyDashboard() {
 
   return (
     <div className="space-y-6">
-      <ContinueStudying records={records} materials={materials} />
-      <TodayIndicators cards={cards} />
+      <div className="stagger grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">
+        <ContinueStudying records={records} materials={materials} />
+        <TodayIndicators cards={cards} />
+      </div>
       <RecentTopics records={records} materials={materials} flashcards={cards} quizzes={quizzes} notes={notes} />
       <TodayActions />
+      <SeasonPanel />
+      <StudyReplay />
       <DashboardStats materials={materials} studies={records} flashcards={cards} quizzes={quizzes} contents={contents} advanced={experience.mode === "advanced"} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(280px,.46fr)]">
       <StudyProgressPanel studies={records} materials={materials} contents={contents}
@@ -47,6 +54,7 @@ export function StudyDashboard() {
       </div>
       <WorkspaceLauncher studies={records} />
       <AcademyLabOverview />
+      <Offers />
       <SmartLearningDashboard studies={records} flashcards={cards} quizzes={quizzes} />
       <RecentActivityPanel materials={materials} studies={records} />
       {experience.mode === "advanced" && <KnowledgeDashboard studies={records} />}

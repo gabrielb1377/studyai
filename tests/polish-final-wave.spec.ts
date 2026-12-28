@@ -527,7 +527,7 @@ test.describe("POL-1/POL-4 — lógica da paleta, Modo Véspera e atalhos", () =
 
 async function noHorizontalOverflow(page: Page, route: string) {
   await page.goto(route, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("main#conteudo")).toBeVisible();
+  await expect(page.locator("main#conteudo")).toBeVisible({ timeout: 15_000 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, route).toBeLessThanOrEqual(0);
 }

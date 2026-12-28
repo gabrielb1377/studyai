@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
@@ -697,14 +697,14 @@ test.describe("Lote 4 — Contratos de TLS, Proxy, Healthchecks, S3 e SMTP", () 
   });
 });
 
-test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollback e expiração mid-request)", () => {
+test.describe("Lote 4 — PostgreSQL real (ensaio de migrations, rollback e expiração mid-request)", () => {
   const databaseUrl = process.env.DATABASE_URL;
   test.skip(
     !isDisposableLocalPostgres(databaseUrl),
     "Requer PostgreSQL local descartável (DATABASE_URL loopback + STUDYAI_ALLOW_LOCAL_DB_TESTS=1).",
   );
 
-  test("PG4-1: banco limpo, upgrade legado, 63 tabelas e rollback seguro", async () => {
+  test("PG4-1: banco limpo, upgrade legado e rollback seguro até a versão atual", async () => {
     const pg = testRequire("pg") as typeof import("pg");
     const adminPool = new pg.Pool({ connectionString: databaseUrl, max: 2, ssl: false });
     const freshDb = `studyai_l4_fresh_${Date.now()}`;
@@ -718,50 +718,47 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
     };
 
     const schemaSql = readFileSync(path.join(process.cwd(), "src/server/database/schema.sql"), "utf8");
-    const m0001 = readFileSync(path.join(process.cwd(), "migrations/0001_exam_attempts.sql"), "utf8");
-    const m0002 = readFileSync(path.join(process.cwd(), "migrations/0002_lote2_atomicity_and_indexes.sql"), "utf8");
-    const m0003 = readFileSync(path.join(process.cwd(), "migrations/0003_lote3_ai_budgets_and_storage_quotas.sql"), "utf8");
-    const m0004 = readFileSync(path.join(process.cwd(), "migrations/0004_mm2e_feedback_reports.sql"), "utf8");
-    const rb0001 = readFileSync(path.join(process.cwd(), "migrations/0001_exam_attempts.rollback.sql"), "utf8");
-    const rb0002 = readFileSync(path.join(process.cwd(), "migrations/0002_lote2_atomicity_and_indexes.rollback.sql"), "utf8");
-    const rb0003 = readFileSync(path.join(process.cwd(), "migrations/0003_lote3_ai_budgets_and_storage_quotas.rollback.sql"), "utf8");
-    const rb0004 = readFileSync(path.join(process.cwd(), "migrations/0004_mm2e_feedback_reports.rollback.sql"), "utf8");
-    const m0005 = readFileSync(path.join(process.cwd(), "migrations/0005_ex1a_exam_studio.sql"), "utf8");
-    const rb0005 = readFileSync(path.join(process.cwd(), "migrations/0005_ex1a_exam_studio.rollback.sql"), "utf8");
-    const m0006 = readFileSync(path.join(process.cwd(), "migrations/0006_ex1d_ai_operations.sql"), "utf8");
-    const rb0006 = readFileSync(path.join(process.cwd(), "migrations/0006_ex1d_ai_operations.rollback.sql"), "utf8");
-    const m0007 = readFileSync(path.join(process.cwd(), "migrations/0007_ex1e_published_media_retention.sql"), "utf8");
-    const rb0007 = readFileSync(path.join(process.cwd(), "migrations/0007_ex1e_published_media_retention.rollback.sql"), "utf8");
-    const m0008 = readFileSync(path.join(process.cwd(), "migrations/0008_ex2a_exam_applications.sql"), "utf8");
-    const rb0008 = readFileSync(path.join(process.cwd(), "migrations/0008_ex2a_exam_applications.rollback.sql"), "utf8");
-    const m0009 = readFileSync(path.join(process.cwd(), "migrations/0009_ex2b_attempts.sql"), "utf8");
-    const rb0009 = readFileSync(path.join(process.cwd(), "migrations/0009_ex2b_attempts.rollback.sql"), "utf8");
-    const m0010 = readFileSync(path.join(process.cwd(), "migrations/0010_ex2c_integrity_and_review.sql"), "utf8");
-    const rb0010 = readFileSync(path.join(process.cwd(), "migrations/0010_ex2c_integrity_and_review.rollback.sql"), "utf8");
-    const m0011 = readFileSync(path.join(process.cwd(), "migrations/0011_ex2d_grading_and_release.sql"), "utf8");
-    const rb0011 = readFileSync(path.join(process.cwd(), "migrations/0011_ex2d_grading_and_release.rollback.sql"), "utf8");
-    const m0012 = readFileSync(path.join(process.cwd(), "migrations/0012_ex3a_live_rooms.sql"), "utf8");
-    const rb0012 = readFileSync(path.join(process.cwd(), "migrations/0012_ex3a_live_rooms.rollback.sql"), "utf8");
-    const m0013 = readFileSync(path.join(process.cwd(), "migrations/0013_ex3b_scoring_teams_podium.sql"), "utf8");
-    const rb0013 = readFileSync(path.join(process.cwd(), "migrations/0013_ex3b_scoring_teams_podium.rollback.sql"), "utf8");
-    const m0014 = readFileSync(path.join(process.cwd(), "migrations/0014_ex3c_championships_and_study_bridge.sql"), "utf8");
-    const rb0014 = readFileSync(path.join(process.cwd(), "migrations/0014_ex3c_championships_and_study_bridge.rollback.sql"), "utf8");
-    const m0015 = readFileSync(path.join(process.cwd(), "migrations/0015_wave5_extensible_ecosystem.sql"), "utf8");
-    const rb0015 = readFileSync(path.join(process.cwd(), "migrations/0015_wave5_extensible_ecosystem.rollback.sql"), "utf8");
-    const m0016 = readFileSync(path.join(process.cwd(), "migrations/0016_future_modules_foundation.sql"), "utf8");
-    const rb0016 = readFileSync(path.join(process.cwd(), "migrations/0016_future_modules_foundation.rollback.sql"), "utf8");
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0005.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0006.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0007.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0008.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0009.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0010.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0011.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0012.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0013.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0014.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().includes(m0015.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
-    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(m0016.replace(/\r\n/g, "\n").trimEnd())).toBe(true);
+    const expectedTableCount = 69;
+    const folder = path.join(process.cwd(), "migrations");
+    const readSql = (file: string) => readFileSync(path.join(folder, file), "utf8").replace(/\r\n/g, "\n").trimEnd();
+    const migrations = readdirSync(folder)
+      .filter((file) => /^\d{4}_[a-z0-9_]+\.sql$/.test(file))
+      .sort()
+      .map((file) => ({
+        version: Number(file.slice(0, 4)),
+        up: readSql(file),
+        down: readSql(file.replace(/\.sql$/, ".rollback.sql")),
+      }));
+    expect(migrations.length).toBeGreaterThanOrEqual(19);
+    expect(migrations.map(({ version }) => version)).toEqual(migrations.map((_, i) => i + 1));
+
+    // As quatro primeiras migrations estão incorporadas ao schema base. As demais formam o sufixo em ordem.
+    const suffix = migrations.filter(({ version }) => version >= 5).map(({ up }) => up).join("\n\n");
+    expect(schemaSql.replace(/\r\n/g, "\n").trimEnd().endsWith(suffix)).toBe(true);
+
+    const applyFrom = async (pool: import("pg").Pool, first: number) => {
+      for (const { version, up } of migrations) if (version >= first) await pool.query(up);
+    };
+    const rollbackFrom = async (pool: import("pg").Pool, first: number) => {
+      for (const { version, down } of [...migrations].reverse()) if (version >= first) await pool.query(down);
+    };
+    const assertCurrentSchema = async (pool: import("pg").Pool) => {
+      const tables = await pool.query<{ tablename: string }>(
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+      );
+      expect(tables.rows).toHaveLength(expectedTableCount);
+      const indexes = await pool.query<{ indexname: string }>(
+        "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('room_checkins_room_day', 'share_links_expiry', 'product_activity_day') ORDER BY indexname",
+      );
+      expect(indexes.rows.map(({ indexname }) => indexname)).toEqual([
+        "product_activity_day", "room_checkins_room_day", "share_links_expiry",
+      ]);
+      const weeklyGoal = await pool.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'study_rooms' AND column_name = 'weekly_goal'",
+      );
+      expect(weeklyGoal.rowCount).toBe(1);
+      return tables.rows.map(({ tablename }) => tablename);
+    };
 
     await adminPool.query(`CREATE DATABASE ${freshDb}`);
     await adminPool.query(`CREATE DATABASE ${legacyDb}`);
@@ -775,23 +772,19 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       await freshPool.query(schemaSql);
       // Reaplica a 0009 após o checkpoint inicial sem colunas de sessão/atividade, e a 0010/0011 idempotentes.
       await freshPool.query("ALTER TABLE exam_studio_application_attempts DROP COLUMN session_id, DROP COLUMN last_activity_at");
-      await freshPool.query(m0009);
-      await freshPool.query(m0010);
-      await freshPool.query(m0011);
-      await freshPool.query(m0012);
-      await freshPool.query(m0013);
-      await freshPool.query(m0014);
-      await freshPool.query(m0015);
-      await freshPool.query(m0016);
+      await applyFrom(freshPool, 9);
       const attemptColumns = await freshPool.query<{ column_name: string }>(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'exam_studio_application_attempts' AND column_name IN ('session_id', 'last_activity_at') ORDER BY column_name",
       );
       expect(attemptColumns.rows.map(({column_name}) => column_name)).toEqual(["last_activity_at", "session_id"]);
-      const freshTables = await freshPool.query<{ tablename: string }>(
-        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
-      );
-      expect(freshTables.rows.length).toBe(63);
-      expect(freshTables.rows.map(({ tablename }) => tablename)).toEqual(expect.arrayContaining([
+      const freshTables = await assertCurrentSchema(freshPool);
+      expect(freshTables).toEqual(expect.arrayContaining([
+        "share_links",
+        "room_checkins",
+        "byok_usage",
+        "product_flags",
+        "product_access",
+        "product_activity",
         "exam_studio_questions",
         "exam_studio_question_versions",
         "exam_studio_exams",
@@ -823,24 +816,9 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
         "feedback_reports_owner_created_idx",
       ]);
 
-      // 2) Banco legado pré-0001 (31 tabelas: sem exam_attempts, sem 0002–0016)
+      // 2) Banco legado pré-0001 (31 tabelas: sem exam_attempts, sem as migrations posteriores)
       await legacyPool.query(schemaSql);
-      await legacyPool.query(rb0016);
-      await legacyPool.query(rb0015);
-      await legacyPool.query(rb0014);
-      await legacyPool.query(rb0013);
-      await legacyPool.query(rb0012);
-      await legacyPool.query(rb0011);
-      await legacyPool.query(rb0010);
-      await legacyPool.query(rb0009);
-      await legacyPool.query(rb0008);
-      await legacyPool.query(rb0007);
-      await legacyPool.query(rb0006);
-      await legacyPool.query(rb0005);
-      await legacyPool.query(rb0004);
-      await legacyPool.query(rb0003);
-      await legacyPool.query(rb0002);
-      await legacyPool.query(rb0001);
+      await rollbackFrom(legacyPool, 1);
       await legacyPool.query("ALTER TABLE usage_quotas DROP COLUMN IF EXISTS reserved_tokens");
       await legacyPool.query("ALTER TABLE refresh_tokens DROP COLUMN IF EXISTS family_id, DROP COLUMN IF EXISTS replaced_by, DROP COLUMN IF EXISTS rotated_at");
 
@@ -858,17 +836,10 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
         "INSERT INTO usage_quotas (user_id, date, minute_bucket, requests_count, tokens_count) VALUES ('u-leg', CURRENT_DATE, 0, 12, 4500)",
       );
 
-      // Aplicar novamente a sequência 0001–0016 para verificar idempotência.
-      for (const sql of [
-        m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012, m0013, m0014, m0015, m0016,
-        m0001, m0002, m0003, m0004, m0005, m0006, m0007, m0008, m0009, m0010, m0011, m0012, m0013, m0014, m0015, m0016,
-      ]) {
-        await legacyPool.query(sql);
-      }
-      const legacyAfter = await legacyPool.query<{ count: string }>(
-        "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
-      );
-      expect(Number(legacyAfter.rows[0].count)).toBe(63);
+      // Executar toda a cadeia duas vezes e comparar o resultado ao banco criado do zero.
+      await applyFrom(legacyPool, 1);
+      await applyFrom(legacyPool, 1);
+      expect(await assertCurrentSchema(legacyPool)).toEqual(freshTables);
 
       // Validar restrições da migration 0004 (categoria, título curto e auto-duplicação)
       await expect(
@@ -888,41 +859,15 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       ).rejects.toThrow();
 
       // Upgrade de banco anterior à 0004 via schema.sql preserva dados.
-      await legacyPool.query(rb0016);
-      await legacyPool.query(rb0015);
-      await legacyPool.query(rb0014);
-      await legacyPool.query(rb0013);
-      await legacyPool.query(rb0012);
-      await legacyPool.query(rb0011);
-      await legacyPool.query(rb0010);
-      await legacyPool.query(rb0009);
-      await legacyPool.query(rb0008);
-      await legacyPool.query(rb0007);
-      await legacyPool.query(rb0006);
-      await legacyPool.query(rb0005);
-      await legacyPool.query(rb0004);
+      await rollbackFrom(legacyPool, 4);
       const pre0004Count = await legacyPool.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
       );
       expect(Number(pre0004Count.rows[0].count)).toBe(35);
       await legacyPool.query(schemaSql);
-      const upgradedCount = await legacyPool.query<{ count: string }>(
-        "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
-      );
-      expect(Number(upgradedCount.rows[0].count)).toBe(63);
+      expect(await assertCurrentSchema(legacyPool)).toEqual(freshTables);
 
-      await legacyPool.query(rb0016);
-      await legacyPool.query(rb0015);
-      await legacyPool.query(rb0014);
-      await legacyPool.query(rb0013);
-      await legacyPool.query(rb0012);
-      await legacyPool.query(rb0011);
-      await legacyPool.query(rb0010);
-      await legacyPool.query(rb0009);
-      await legacyPool.query(rb0008);
-      await legacyPool.query(rb0007);
-      await legacyPool.query(rb0006);
-      await legacyPool.query(rb0005);
+      await rollbackFrom(legacyPool, 5);
       await legacyPool.query(
         "INSERT INTO feedback_reports (id, owner_id, category, title, payload) VALUES ('11111111-1111-4111-8111-111111111114', 'u-leg', 'bug', 'Preservar relato anterior', '{}'::jsonb)",
       );
@@ -942,48 +887,15 @@ test.describe("Lote 4 — PostgreSQL real (ensaio migrations 0001–0011, rollba
       expect(rtAfter.rowCount).toBe(1);
 
       // Ensaio de rollback em ordem inversa, preservando dados base.
-      await legacyPool.query(rb0016);
-      await legacyPool.query(rb0015);
-      await legacyPool.query(rb0014);
-      await legacyPool.query(rb0013);
-      await legacyPool.query(rb0012);
-      await legacyPool.query(rb0011);
-      await legacyPool.query(rb0010);
-      await legacyPool.query(rb0009);
-      await legacyPool.query(rb0008);
-      await legacyPool.query(rb0007);
-      await legacyPool.query(rb0006);
-      await legacyPool.query(rb0005);
-      await legacyPool.query(rb0004);
-      await legacyPool.query(rb0003);
-      await legacyPool.query(rb0002);
-      await legacyPool.query(rb0001);
+      await rollbackFrom(legacyPool, 1);
       const userAfterRollback = await legacyPool.query<{ id: string }>("SELECT id FROM users WHERE id = 'u-leg'");
       expect(userAfterRollback.rowCount).toBe(1);
       const rtAfterRollback = await legacyPool.query<{ id: string }>("SELECT id FROM refresh_tokens WHERE id = 'rt-leg'");
       expect(rtAfterRollback.rowCount).toBe(1);
 
       // Reaplicação após rollback funciona limpo
-      await legacyPool.query(m0001);
-      await legacyPool.query(m0002);
-      await legacyPool.query(m0003);
-      await legacyPool.query(m0004);
-      await legacyPool.query(m0005);
-      await legacyPool.query(m0006);
-      await legacyPool.query(m0007);
-      await legacyPool.query(m0008);
-      await legacyPool.query(m0009);
-      await legacyPool.query(m0010);
-      await legacyPool.query(m0011);
-      await legacyPool.query(m0012);
-      await legacyPool.query(m0013);
-      await legacyPool.query(m0014);
-      await legacyPool.query(m0015);
-      await legacyPool.query(m0016);
-      const finalCount = await legacyPool.query<{ count: string }>(
-        "SELECT COUNT(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
-      );
-      expect(Number(finalCount.rows[0].count)).toBe(63);
+      await applyFrom(legacyPool, 1);
+      expect(await assertCurrentSchema(legacyPool)).toEqual(freshTables);
     } finally {
       await freshPool.end().catch(() => undefined);
       await legacyPool.end().catch(() => undefined);

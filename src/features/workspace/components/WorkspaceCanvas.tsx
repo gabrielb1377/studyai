@@ -13,6 +13,7 @@ import { workspacePanelTypes, type WorkspacePanelType, type WorkspaceRuntimeStat
 import { useWorkspaceSession } from "../useWorkspaceSession";
 import { WorkspacePanelContent } from "./WorkspacePanelContent";
 import { WorkspacePanelFrame } from "./WorkspacePanelFrame";
+import { ReadingDock } from "./ReadingDock";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
@@ -124,13 +125,11 @@ export function WorkspaceCanvas({ study, materials, requestedMaterialId, request
 
   const update = useCallback((updater: (current: WorkspaceRuntimeState) => WorkspaceRuntimeState) => {
     const expected = activeSessionRef.current;
-    if (!expected) return;
-    setState((current) => {
-      if (!current) return current;
-      const next = WorkspaceManager.save(updater(current), expected);
-      stateRef.current = next;
-      return next;
-    });
+    const current = stateRef.current;
+    if (!expected || !current) return;
+    const next = WorkspaceManager.save(updater(current), expected);
+    stateRef.current = next;
+    setState(next);
   }, []);
 
   const openTool = useCallback((type: WorkspacePanelType, forceNew = false) => {
@@ -220,7 +219,7 @@ export function WorkspaceCanvas({ study, materials, requestedMaterialId, request
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-study-tools>
       <WorkspaceToolbar
         layouts={layouts}
         activeLayoutId={state.layoutId}
@@ -263,6 +262,7 @@ export function WorkspaceCanvas({ study, materials, requestedMaterialId, request
         onProgressChange={onProgressChange}
         onStatusChange={onStatusChange}
       />
+      {activeTool === "material" && <ReadingDock open={openTool} />}
       <div ref={containerRef} className="flex min-w-0 flex-col gap-2 lg:flex-row lg:items-stretch" aria-label="Painéis do Workspace">
         {visiblePanels.map((panel, index) => {
           const next = visiblePanels[index + 1];

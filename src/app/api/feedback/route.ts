@@ -1,3 +1,5 @@
+import packageJson from "../../../../package.json";
+import { feedbackContextPath } from "@/features/feedback/contracts";
 import { NextResponse } from "next/server";
 import { EmailService } from "@/server/auth/EmailService";
 import { Telemetry } from "@/server/observability/Telemetry";
@@ -59,6 +61,9 @@ export async function POST(request: Request) {
   const contactEmail = text(body.contactEmail, 254);
   if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) return NextResponse.json({ error: "Email para contato inválido." }, { status: 400 });
   const occurredAt = Number.isFinite(Date.parse(text(body.occurredAt))) ? new Date(text(body.occurredAt)).toISOString() : new Date().toISOString();
+  const commit = [process.env.RENDER_GIT_COMMIT,process.env.VERCEL_GIT_COMMIT_SHA,process.env.RAILWAY_GIT_COMMIT_SHA,process.env.STUDYAI_COMMIT]
+    .find(v => v && /^[a-f0-9]{7,40}$/i.test(v))?.slice(0,8);
+  const theme = ["Claro","Escuro","AMOLED"].includes(body.device ?? "") ? body.device : undefined;
   try {
     const delivered = await EmailService.sendBetaFeedback({
       kind: body.kind,
@@ -68,11 +73,11 @@ export async function POST(request: Request) {
       blocked: text(body.blocked),
       missing: text(body.missing),
       suggestion: text(body.suggestion),
-      screen: text(body.screen, 300),
+      screen: feedbackContextPath(text(body.screen, 300)),
       action: text(body.action, 500),
       description,
-      device: text(body.device, 300),
-      browser: text(body.browser, 500),
+      device: theme ? [theme,"v"+packageJson.version,commit].filter(Boolean).join(" · ") : "",
+      browser: "",
       occurredAt,
       contactEmail: contactEmail || undefined,
     });

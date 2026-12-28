@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocalPreference } from "@/features/preferences/local";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -30,6 +32,8 @@ export function Onboarding() {
   const preferences = useExperiencePreferences();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
+  const [daily,setDaily] = useLocalPreference("daily-minutes",25);
+  const [track,setTrack] = useLocalPreference("track","Faculdade");
   const [profile, setProfile] = useState(preferences.onboardingProfile);
   const [selectedMode, setMode] = useState<ExperienceMode>(preferences.mode);
   const [selectedTheme, setSelectedTheme] = useState("system");
@@ -136,6 +140,13 @@ export function Onboarding() {
           <DialogDescription className="mt-2">{current.description}</DialogDescription>
         </header>
         <div className="px-5 py-5 sm:px-8">
+          {step === 0 && <div className="studio-form mb-3 grid min-w-0 gap-2 sm:grid-cols-2">
+            <label>Perfil de estudo<select value={track} onChange={e => {setTrack(e.target.value);setProfile({...profile,course:e.target.value});}}>
+              {["Concurso","Faculdade","Programação/SQL","Idiomas"].map(v => <option key={v}>{v}</option>)}
+            </select></label>
+            <label>Meta diária<select value={daily} onChange={e => setDaily(+e.target.value)}>{[10,25,50].map(v => <option key={v} value={v}>{v} min</option>)}</select></label>
+            <Button type="button" disabled={saving} onClick={() => void complete()}>Começar agora</Button>
+          </div>}
           {step === 0 && <Button type="button" variant="outline" onClick={() => setStep(steps.length - 1)}>Ir para o primeiro estudo</Button>}
           {step === 1 && (
             <div className="grid gap-3 sm:grid-cols-2">

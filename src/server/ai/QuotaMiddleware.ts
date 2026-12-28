@@ -286,6 +286,11 @@ export async function withAIQuota(
       return emailNotVerifiedResponse();
     }
 
+    if (!shared && credentialOrigin === "byok") {
+      await ByokUsageService.guard(userId, "request");
+      aiRequest.onSettlement = (settlement) => ByokUsageService.record(userId, settlement);
+    }
+
     // A skill executor owns its attempts, including cache lookup and repair.
     if (prepared?.executeSkill) {
       return await prepared.executeSkill(aiRequest, shared, async () => {
@@ -296,8 +301,6 @@ export async function withAIQuota(
     }
 
     if (!shared) {
-      // Só contagem informativa do uso com chave própria; não toca na cota.
-      if (credentialOrigin === "byok") aiRequest.onSettlement = (settlement) => ByokUsageService.record(userId, settlement);
       // Usuário usa BYOK ou Ollama local — não consome cota/orçamento compartilhado.
       return handler(request, aiRequest) as Promise<NextResponse | Response>;
     }

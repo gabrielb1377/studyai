@@ -6,6 +6,8 @@ export type Flashcard = {
   studyId: string;
   question: string;
   answer: string;
+  image?: string;
+  sourcePage?: number;
   difficulty: FlashcardDifficulty;
   createdAt: string;
   updatedAt: string;

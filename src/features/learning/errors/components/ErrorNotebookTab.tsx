@@ -1,3 +1,4 @@
+import { useLocalPreference } from "@/features/preferences/local";
 import Link from "next/link";
 import { NotebookPen, Search, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +55,8 @@ export function ErrorNotebookTab({
   onMarkErrorStatus: (id: string, status: ErrorReviewStatus) => Promise<void>;
   onRemoveEntry: (id: string) => Promise<void>;
 }) {
+  const [causes,save] = useLocalPreference<Record<string,string>>("error-causes",{});
+  const labels = ["Não sabia","Esqueci","Falta de atenção","Pegadinha"];
   return (
     <section aria-label="Caderno de erros" className="space-y-4">
       {showManualForm ? (
@@ -105,6 +108,13 @@ export function ErrorNotebookTab({
         </select>
       </div>
 
+      {entries.length > 0 && <details className="rounded-xl bg-card p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Causas dos erros</summary>
+        {labels.map(label => {
+          const count = entries.filter(e => causes[e.id] === label).length;
+          return <div className="mt-2 grid grid-cols-[1fr_35%_2rem] items-center gap-2" key={label}><span>{label}</span><progress aria-label={label} value={count} max={entries.length} className="w-full accent-primary" />{count}</div>;
+        })}
+      </details>}
       <ErrorDrill entries={filteredErrors} onMarkErrorStatus={onMarkErrorStatus} disabled={isSaving} />
 
       {filteredErrors.length === 0 ? (
@@ -145,6 +155,11 @@ export function ErrorNotebookTab({
               </div>
 
               <p className="text-sm font-medium leading-relaxed">{entry.questionPrompt}</p>
+              <label className="my-2 flex flex-wrap items-center gap-2 text-xs">Motivo do erro
+                <select className="min-h-10 max-w-full rounded-md border bg-card p-1" value={causes[entry.id] ?? ""} onChange={e => save({...causes,[entry.id]:e.target.value})}>
+                  <option value="">Identificar</option>{labels.map(label => <option key={label}>{label}</option>)}
+                </select>
+              </label>
 
               <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-2">
                 <div>

@@ -7,8 +7,9 @@ export async function GET(request: Request) {
   try {
     const user = requireUser(request);
     await requireActiveSession(request, user);
+    await ByokUsageService.guard(user.sub, "read");
     return NextResponse.json(await ByokUsageService.monthly(user.sub), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    return collaborationError(error);
+    return error instanceof Response ? collaborationError(error) : NextResponse.json({ error: "Consulta temporariamente indisponível." }, { status: 503 });
   }
 }

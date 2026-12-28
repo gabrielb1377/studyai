@@ -91,9 +91,11 @@ export function SelectionActions({ studyId, materialId, children }: { studyId: s
         <div role="toolbar" aria-label="Ações do trecho selecionado" style={{ top: selection.top, left: selection.left }}
           className="absolute z-20 flex max-w-full flex-wrap gap-1 rounded-xl border bg-popover p-1 shadow-lg"
           onPointerDown={(event) => event.preventDefault()}>
-          <Button type="button" size="sm" variant="ghost" onClick={() => { sendReaderDraft(studyId, `Explique de forma mais simples este trecho:\n\n"${selection.text}"`); finish("Trecho enviado ao campo do Tutor."); }}>Explicar mais simples</Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => void createCard(selection.text).catch(() => finish("Não foi possível criar o flashcard."))}>Criar flashcard</Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => {
+          <Button type="button" size="sm" variant="ghost" data-reader-action="Explicar" onClick={() => { sendReaderDraft(studyId, `Explique de forma mais simples este trecho:\n\n"${selection.text}"`); finish("Trecho enviado ao campo do Tutor."); }}>Explicar mais simples</Button>
+          <Button type="button" size="sm" variant="ghost" data-reader-action="Flashcard" onClick={() => void createCard(selection.text).catch(() => finish("Não foi possível criar o flashcard."))}>Criar flashcard</Button>
+          <Button type="button" size="sm" variant="ghost" data-reader-action="Grifar" onClick={() => {
+            const request = new CustomEvent("studyai:pdf-mark", { detail: { materialId, text: selection.text }, cancelable: true });
+            if (!window.dispatchEvent(request)) { finish("Trecho grifado neste dispositivo."); return; }
             const next = [...new Set([...highlights, selection.text.split("\n")[0]])].slice(-100);
             localStorage.setItem(storageKey(materialId), JSON.stringify(next));
             setHighlights(next);

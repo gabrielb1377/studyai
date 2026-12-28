@@ -9,14 +9,17 @@ import { PageHeading } from "@/components/page-heading";
 import { useAuth } from "@/features/account/AuthProvider";
 import { SessionOperationManager } from "@/features/account/SessionOperationManager";
 
-import { ExamListWorkspace } from "./ExamListWorkspace";
-import { QuestionBankWorkspace } from "./QuestionBankWorkspace";
-import { ExamEditorWorkspace } from "./ExamEditorWorkspace";
-import { ExamImportWorkspace } from "./ExamImportWorkspace";
-import { ExamAIGeneratorWorkspace } from "./ExamAIGeneratorWorkspace";
-import { ExamApplicationsWorkspace } from "./ExamApplicationsWorkspace";
-import { ExamApplicationDetailWorkspace } from "./ExamApplicationDetailWorkspace";
-import { LiveRoomWorkspace } from "../live/LiveRoomWorkspace";
+import dynamic from "next/dynamic";
+import { ToolSkeleton } from "@/components/ToolSkeleton";
+
+const ExamListWorkspace = dynamic(() => import("./ExamListWorkspace").then((module) => module.ExamListWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
+const QuestionBankWorkspace = dynamic(() => import("./QuestionBankWorkspace").then((module) => module.QuestionBankWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
+const ExamEditorWorkspace = dynamic(() => import("./ExamEditorWorkspace").then((module) => module.ExamEditorWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
+const ExamImportWorkspace = dynamic(() => import("./ExamImportWorkspace").then((module) => module.ExamImportWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
+const ExamAIGeneratorWorkspace = dynamic(() => import("./ExamAIGeneratorWorkspace").then((module) => module.ExamAIGeneratorWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
+const ExamApplicationsWorkspace = dynamic(() => import("./ExamApplicationsWorkspace").then((module) => module.ExamApplicationsWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
+const ExamApplicationDetailWorkspace = dynamic(() => import("./ExamApplicationDetailWorkspace").then((module) => module.ExamApplicationDetailWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
+const LiveRoomWorkspace = dynamic(() => import("../live/LiveRoomWorkspace").then((module) => module.LiveRoomWorkspace), { ssr: false, loading: () => <ToolSkeleton /> });
 
 export function ExamStudioShell({
   title,

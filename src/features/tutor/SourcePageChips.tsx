@@ -1,5 +1,6 @@
 "use client";
 
+import { cite } from "@/features/study/citation";
 import { usePathname, useRouter } from "next/navigation";
 import { useMaterials } from "@/hooks/useMaterials";
 import type { TutorMessage } from "@/types/tutor";
@@ -15,15 +16,16 @@ export function SourcePageChips({ sources }: { sources: NonNullable<TutorMessage
     const key = `${material?.id}:${source.page}`;
     if (!source.page || !material?.studyId || seen.has(key)) return [];
     seen.add(key);
-    return [{ key, page: source.page, material }];
+    return [{ key, page: source.page, material, excerpt: source.excerpt }];
   });
   if (chips.length === 0) return null;
 
   return (
     <div role="group" aria-label="Páginas citadas" className="mt-2 flex flex-wrap gap-2">
-      {chips.map(({ key, page, material }) => (
+      {chips.map(({ key, page, material, excerpt }) => (
         <button key={key} type="button" title={material.name} className="min-h-9 rounded-full border bg-card px-3 text-xs font-medium text-primary hover:bg-accent"
           onClick={() => {
+            cite(material.id, page, excerpt);
             if (pathname === "/estudo") {
               window.dispatchEvent(new CustomEvent("studyai:workspace-open", { detail: { type: "material", resourceId: material.id } }));
               window.setTimeout(() => window.dispatchEvent(new CustomEvent("studyai:pdf-chapter", { detail: { materialId: material.id, page } })), 300);

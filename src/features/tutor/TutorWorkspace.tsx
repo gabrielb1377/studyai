@@ -1,5 +1,8 @@
 "use client";
 
+import { tutorInstruction, type Recipe } from "@/features/study/kit";
+import { useLocalPreference } from "@/features/preferences/local";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Bot, BrainCircuit, ChevronDown, GraduationCap, Sparkles, X } from "lucide-react";
@@ -64,6 +67,9 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
   const { summaries, saveSummary, deleteSummary } = useSummaries();
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
+  const [mode, setMode] = useLocalPreference("teaching-mode", "standard");
+  const [level, setLevel] = useLocalPreference("teaching-depth", 1);
+  const [recipe] = useLocalPreference<Recipe | null>("generation", null);
   const [skillRequest, setSkillRequest] = useState<PolishSkillRequest>();
   const [conversationToRename, setConversationToRename] = useState<TutorConversationType | null>(null);
   const [title, setTitle] = useState("");
@@ -129,7 +135,9 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
     const teaching = !skillRequest && teacher.mode === "teacher"
       ? teacher.createRequest("dialogue", context).teaching
       : undefined;
-    const sent = await sendMessage(draft, { teaching, skillRequest });
+    if (!draft.trim()) return;
+    const message = teaching || skillRequest ? draft : tutorInstruction(draft, mode, level, recipe ?? undefined);
+    const sent = await sendMessage(message, { teaching, skillRequest });
     if (!sent) return;
     setDraft("");
     setSkillRequest(undefined);
@@ -402,6 +410,17 @@ export function TutorWorkspace({ compact = false, instanceId, studyId, requested
             />
             {chatTool && <ChatToolPanel key={chatTool.identity.turnId} request={chatTool.request} identity={chatTool.identity} />}
             {skillRequest && <div className="px-4 text-sm text-muted-foreground">Habilidade selecionada: {skillRequest.skillId} <button type="button" className="underline focus-visible:outline" onClick={() => setSkillRequest(undefined)}>Remover</button></div>}
+            {!skillRequest && teacher.mode !== "teacher" && <details className="mx-4 min-w-0 text-sm">
+              <summary className="cursor-pointer py-2 text-muted-foreground">{mode === "socratic" ? "Socrático" : mode === "feynman" ? "Ensine a IA" : "Modo do Tutor"} · {["10 anos","Nível prova","Pós / técnico"][level]}</summary>
+              <div className="studio-form grid gap-3 py-2 sm:grid-cols-2">
+                <label>Como estudar<select value={mode} onChange={e => setMode(e.target.value)}>
+                  <option value="standard">Conversar</option><option value="feynman">Ensine a IA · Feynman</option><option value="socratic">Socrático · não me dê a resposta</option>
+                </select></label>
+                <label>Profundidade<input type="range" min={0} max={2} step={1} value={level} onChange={e => setLevel(+e.target.value)} aria-valuetext={["10 anos","Nível prova","Pós / técnico"][level]} /></label>
+              </div>
+              {mode === "feynman" && <p>Escreva ou dite sua explicação para receber as lacunas, imprecisões e uma versão lapidada.</p>}
+              {recipe?.persona && <p className="break-words">Perfil de banca · {recipe.persona}</p>}
+            </details>}
             <TutorComposer
               mode={teacher.mode}
               draft={draft}

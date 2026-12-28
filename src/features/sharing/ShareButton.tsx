@@ -7,7 +7,7 @@ import { AuthClient } from "@/features/account/AuthClient";
 import type { SharedContent } from "./share-content";
 
 /** Cria um link curto (30 dias) com uma cópia do deck ou simulado, sem desempenho pessoal. */
-export function ShareButton({ content }: { content: () => SharedContent }) {
+export function ShareButton({ content, challenge }: { content: () => SharedContent; challenge?: string }) {
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
@@ -17,7 +17,8 @@ export function ShareButton({ content }: { content: () => SharedContent }) {
     setError("");
     try {
       const { code } = await AuthClient.request<{ code: string }>("/api/shares", { method: "POST", body: JSON.stringify(content()) });
-      const url = `${window.location.origin}/compartilhado/${code}`;
+      const url = challenge ? `${window.location.origin}/arcade?desafio=${encodeURIComponent(code)}&modo=${encodeURIComponent(challenge)}` :
+        `${window.location.origin}/compartilhado/${code}`;
       setLink(url);
       await navigator.clipboard?.writeText(url).catch(() => undefined);
     } catch (cause) {

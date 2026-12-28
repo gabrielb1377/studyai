@@ -16,6 +16,7 @@ export type PdfAnnotation = {
   height?: number;
   text?: string;
   targetPage?: number;
+  rects?: Array<{ x: number; y: number; w: number; h: number }>;
   points?: Array<{ x: number; y: number }>;
   createdAt: string;
 };
@@ -25,6 +26,12 @@ export type PdfViewState = {
   zoom: number;
   chapterIndex: number;
   bookmarks: number[];
+  labels?: Record<number, string>;
+  fit?: "width" | "page" | "custom";
+  rotation?: number;
+  continuous?: boolean;
+  thumbnails?: boolean;
+  comfort?: "normal" | "warm" | "dim" | "invert";
   annotations?: PdfAnnotation[];
   pageHistory?: number[];
 };

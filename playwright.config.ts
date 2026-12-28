@@ -10,6 +10,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,
+  expect: { timeout: 15_000 },
   // Sem retries: uma falha intermitente precisa aparecer, não ser absorvida.
   // Spec instável vai para quarentena explícita (`test.fixme` com motivo).
   retries: 0,

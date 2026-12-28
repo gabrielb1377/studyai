@@ -24,3 +24,12 @@ export function displayStudyTitle(title: string, fileName?: string): string {
   const fromFile = fileName ? cleanFileTitle(fileName) : "";
   return fromFile && !isNoiseTitle(fromFile) ? fromFile : "Documento sem título";
 }
+
+/** Dados do documento podem ter sido preenchidos automaticamente pelo editor. */
+export function pdfMetadataTitle(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  const text = value.replace(/\s+/g, " ").replace(/^(Microsoft Word|PowerPoint)\s*[-–:]\s*/i, "").trim();
+  if (text.length > 180 || /^(untitled|sem t[ií]tulo|documento?|presentation|apresenta[cç][aã]o|slide)\s*\d*$/i.test(text)
+    || /^(?:https?:|[a-z]:[\\/])/i.test(text) || isNoiseTitle(text)) return undefined;
+  return (isMeaningfulTitle(text) || /^[A-Z]{3,5}$/.test(text)) ? text : undefined;
+}

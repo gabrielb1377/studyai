@@ -1,3 +1,4 @@
+import { EmptyPages } from "@/components/EmptyPages";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Clock3 } from "lucide-react";
 
@@ -37,11 +38,12 @@ export function RecentTopics({ records, materials, flashcards, quizzes, notes }:
       </div>
       {recentTopics.length === 0 ? (
         <Card className="items-center gap-3 p-8 text-center shadow-none">
-          <BookOpen className="size-8 text-muted-foreground" aria-hidden="true" />
+          <EmptyPages />
           <h3 className="font-medium">Nenhum tema estudado ainda</h3>
           <p className="max-w-md text-sm text-muted-foreground">
             Organize um material por tema na Biblioteca para vê-lo aqui.
           </p>
+          <Link href="/organizar" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Organizar materiais</Link>
         </Card>
       ) : (
         <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">

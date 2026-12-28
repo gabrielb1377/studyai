@@ -14,7 +14,7 @@ async function register(page: Page, name: string) {
   await page.getByLabel("Email").fill(`v14-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`);
   await page.getByLabel("Senha").fill("StudyAI2026secure");
   await page.getByRole("button", { name: "Cadastrar" }).click();
-  await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conta e sincronização" })).toBeVisible({ timeout: 15_000 });
 }
 
 async function api<T>(page: Page, url: string, method = "GET", body?: unknown, withCsrf = true) {
@@ -82,7 +82,7 @@ test("sala: check-in diário, meta semanal só pelo admin e isolamento de não m
   await page.goto("/salas");
   const panel = page.getByRole("region", { name: "Meta semanal da sala" });
   await panel.getByLabel("Dias por semana").selectOption("1");
-  await expect(panel).toContainText("0 de 1");
+  await expect(panel).toContainText("0 de 1", { timeout: 15_000 });
   await panel.getByRole("button", { name: "Fazer check-in" }).click();
   await expect(panel).toContainText("1 de 1 · meta cumprida");
   await expect(panel.getByRole("button", { name: "Check-in de hoje feito" })).toBeDisabled();

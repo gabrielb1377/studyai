@@ -1,5 +1,6 @@
 "use client";
 
+import { SkinRuntime } from "@/features/settings/SkinRuntime";
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StorageBootstrap } from "@/lib/storage/StorageBootstrap";
@@ -25,6 +26,7 @@ export function Providers({ children, nonce }: { children: React.ReactNode; nonc
       <ClientObservability />
       <PlatformProvider />
       <AuthProvider>
+        <SkinRuntime />
         <CloudSyncProvider />
         <TooltipProvider delayDuration={250}>{children}</TooltipProvider>
       </AuthProvider>

@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyPages } from "@/components/EmptyPages";
 import { useState } from "react";
 import { FileText, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import type { StudySummary } from "@/types/summary";
 import { useSummaries } from "./hooks/useSummaries";
 import { SummaryDialog } from "./SummaryDialog";
+import { ReviewTools } from "@/features/study/ReviewTools";
 import { AudioSummary } from "./AudioSummary";
 import { downloadText, printText, summaryToMarkdown } from "@/lib/study-export";
 
@@ -27,7 +29,10 @@ export function SummaryList({ studyId }: { studyId?: string }) {
       {!isReady ? (
         <Card className="p-5 text-sm text-muted-foreground shadow-none">Carregando resumos...</Card>
       ) : summaries.length === 0 ? (
-        <Card className="border-dashed p-5 text-sm text-muted-foreground shadow-none">Nenhum resumo salvo ainda. Gere um resumo no Tutor IA para encontrá-lo aqui.</Card>
+        <Card className="items-center gap-2 border-0 bg-muted/50 p-5 text-center text-sm text-muted-foreground shadow-none">
+          <EmptyPages />Nenhum resumo salvo ainda. Gere um resumo no Tutor IA para encontrá-lo aqui.
+          <Button variant="ghost" onClick={() => window.dispatchEvent(new CustomEvent("studyai:workspace-open", { detail: { type: "tutor" } }))}>Abrir Tutor IA</Button>
+        </Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {summaries.map((summary) => (
@@ -43,10 +48,11 @@ export function SummaryList({ studyId }: { studyId?: string }) {
                   <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
               </div>
+              <ReviewTools summary={summary} />
               <AudioSummary title={summary.title} text={summary.content} />
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="ghost" onClick={() => downloadText(`${summary.title}.md`, summaryToMarkdown(summary.title, summary.content, summary.updatedAt), "text/markdown")}>Baixar Markdown</Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => printText(summary.title, summary.content)}>Imprimir</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => printText(summary.title, summary.content, summary.title.startsWith("Folha de revisão"))}>Imprimir</Button>
               </div>
             </Card>
           ))}

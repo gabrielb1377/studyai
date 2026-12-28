@@ -2,8 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { PageHeading } from "@/components/page-heading";
-import { LabWorkspace } from "./LabWorkspace";
-import { ProjectileSimulation } from "./ProjectileSimulation";
+import dynamic from "next/dynamic";
+import { ToolSkeleton } from "@/components/ToolSkeleton";
+
+const LabWorkspace = dynamic(() => import("./LabWorkspace").then((module) => module.LabWorkspace), {
+  ssr: false, loading: () => <ToolSkeleton label="Carregando laboratório…" />,
+});
+const ProjectileSimulation = dynamic(() => import("./ProjectileSimulation").then((module) => module.ProjectileSimulation), {
+  ssr: false, loading: () => <ToolSkeleton label="Preparando simulação…" />,
+});
 
 export function LabPage() {
   const [route, setRoute] = useState<{ studyId?: string; contentId?: string; exerciseId?: string }>({});

@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, BrainCircuit, CircleHelp, Database, GraduationCap, History, LayoutTemplate, Search, Sparkles, SunMoon, Upload } from "lucide-react";
+import { savePreference } from "@/features/preferences/local";
 import { useTheme } from "next-themes";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -153,15 +154,15 @@ export function CommandPalette() {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <button ref={trigger} type="button" className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] border bg-muted px-3 text-sm text-muted-foreground hover:border-ring sm:max-w-sm" aria-label="Pesquisar no workspace">
+        <button ref={trigger} type="button" className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2.5 min-[375px]:justify-start rounded-[10px] border bg-muted px-3 text-sm text-muted-foreground hover:border-ring sm:max-w-sm" aria-label="Pesquisar no workspace">
           <Search className="size-[18px] shrink-0" aria-hidden="true" />
-          <span className="truncate">Pesquisar<span className="hidden sm:inline"> no workspace</span></span>
+          <span className="hidden truncate min-[375px]:inline">Pesquisar<span className="hidden sm:inline"> no workspace</span></span>
           <kbd className="ml-auto hidden shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs sm:block">Ctrl K</kbd>
         </button>
       </DialogTrigger>
       <DialogContent
         aria-modal="true"
-        className="gap-2 bg-background pr-5"
+        className="command-glass gap-2 bg-background pr-5"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -200,7 +201,7 @@ export function CommandPalette() {
             </Link>
           ))}
           {showTheme && (
-            <button data-command-item type="button" onClick={() => { setTheme(nextTheme); changeOpen(false); }} className={itemClass}>
+            <button data-command-item type="button" onClick={() => { savePreference("skin", undefined); setTheme(nextTheme); changeOpen(false); }} className={itemClass}>
               <SunMoon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="text-sm font-medium">{themeLabel}</span>
             </button>
           )}
