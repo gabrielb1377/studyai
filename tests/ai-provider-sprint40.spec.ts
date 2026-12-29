@@ -65,6 +65,70 @@ test("Gemini lista todas as páginas e somente modelos de geração", async () =
   expect(status.models.map((model) => model.name)).toEqual(["gemini-a", "gemini-b"]);
 });
 
+test("Gemini escolhe o modelo estável fixo, omite TTS/latest e desativa thinking", async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const fakeFetch = async (value: string | URL, init?: RequestInit) => {
+    const url = String(value);
+    calls.push({ url, init });
+    if (url.includes(":generateContent")) return Response.json({ candidates: [{ content: { parts: [{ text: "Resposta estável" }] } }] });
+    return Response.json({ models: [
+      { name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-flash-latest", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-2.5-flash-preview-tts", supportedGenerationMethods: ["generateContent"] },
+    ] });
+  };
+  const source = readFileSync(path.join(process.cwd(), "src/features/ai/providers/GeminiProvider.ts"), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const compiled = { exports: {} };
+  const deps: Record<string, unknown> = { "server-only": {}, "../AIErrors": { AIError: class extends Error {} } };
+  vm.runInContext(js, vm.createContext({ module: compiled, exports: compiled.exports, require: (id: string) => id in deps ? deps[id] : testRequire(id), fetch: fakeFetch, Response, URL, AbortController, AbortSignal, setTimeout, clearTimeout, performance, process: { env: {} } }));
+  const provider = (compiled.exports as { GeminiProvider: { inspect: (signal?: AbortSignal, key?: string) => Promise<{ models: Array<{ name: string }> }>; generate: (request: object) => Promise<{ model: string; text: string }> } }).GeminiProvider;
+  const status = await provider.inspect(undefined, "fake-key");
+  expect(status.models.map((model) => model.name)).toEqual(["gemini-2.5-flash", "gemini-3.5-flash-lite"]);
+  const result = await provider.generate({ history: [], message: "Olá", apiKey: "fake-key" });
+  expect(result.model).toBe("gemini-3.5-flash-lite");
+  const request = calls.find((call) => call.url.includes(":generateContent"));
+  expect(request?.url).toContain("/gemini-3.5-flash-lite:");
+  expect(JSON.parse(String(request?.init?.body)).generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+});
+
+test("Gemini explica bloqueio safety em resposta vazia e registra payload diagnóstico", async () => {
+  const warnings: string[] = [];
+  const fakeFetch = async (value: string | URL) => String(value).includes(":generateContent")
+    ? Response.json({ promptFeedback: { blockReason: "SAFETY" }, candidates: [{ finishReason: "SAFETY", content: { parts: [] } }] })
+    : Response.json({ models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] }] });
+  class TestAIError extends Error { constructor(message: string, public code: string, public status: number) { super(message); } }
+  const source = readFileSync(path.join(process.cwd(), "src/features/ai/providers/GeminiProvider.ts"), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const compiled = { exports: {} };
+  const deps: Record<string, unknown> = { "server-only": {}, "../AIErrors": { AIError: TestAIError } };
+  vm.runInContext(js, vm.createContext({ module: compiled, exports: compiled.exports, require: (id: string) => id in deps ? deps[id] : testRequire(id), fetch: fakeFetch, Response, URL, AbortController, AbortSignal, setTimeout, clearTimeout, performance, console: { warn: (...args: unknown[]) => warnings.push(args.join(" ")) }, process: { env: {} } }));
+  const provider = (compiled.exports as { GeminiProvider: { generate: (request: object) => Promise<unknown> } }).GeminiProvider;
+  let failure: unknown;
+  try { await provider.generate({ history: [], message: "Olá", apiKey: "fake-key" }); } catch (error) { failure = error; }
+  expect(String(failure)).toContain("SAFETY");
+  expect(warnings.join(" ")).toContain("empty generate response");
+});
+
+test("parser SSE Gemini preserva resposta em um chunk, separadores CRLF e resíduo final", () => {
+  const source = readFileSync(path.join(process.cwd(), "src/features/ai/providers/GeminiProvider.ts"), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const compiled = { exports: {} };
+  const deps: Record<string, unknown> = { "server-only": {}, "../AIErrors": { AIError: class extends Error {} } };
+  vm.runInContext(js, vm.createContext({ module: compiled, exports: compiled.exports, require: (id: string) => id in deps ? deps[id] : testRequire(id) }));
+  const split = (compiled.exports as { splitGeminiSSEEvents: (buffer: string, flush?: boolean) => { events: string[]; remainder: string } }).splitGeminiSSEEvents;
+  const singleChunk = 'data: {"candidates":[{"content":{"parts":[{"text":"Resposta curta"}]}}]}';
+  expect(split(singleChunk)).toEqual({ events: [], remainder: singleChunk });
+  expect(split(singleChunk, true)).toEqual({ events: [singleChunk], remainder: "" });
+
+  const firstEvent = 'data: {"candidates":[{"content":{"parts":[{"text":"A"}]}}]}';
+  const trailingEvent = 'data: {"candidates":[{"content":{"parts":[{"text":"B"}]}}]}';
+  const separated = split(`${firstEvent}\r\n\r\n${trailingEvent}`);
+  expect(separated).toEqual({ events: [firstEvent], remainder: trailingEvent });
+  expect(split(separated.remainder, true)).toEqual({ events: [trailingEvent], remainder: "" });
+});
+
 test("Gemini não repete requisições rejeitadas por autenticação mesmo com mensagem ambígua", async () => {
   let attempts = 0;
   const fakeFetch = async (value: string | URL) => {
