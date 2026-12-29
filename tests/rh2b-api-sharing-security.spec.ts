@@ -411,6 +411,7 @@ test.describe("RH-2B — R-08A Cotas de IA e validação pré-consumo em /api/la
 
   test("executa fluxo válido, respeita BYOK, limite 429, concorrência e falha controlada de IA sem dupla contabilização", async () => {
     let sharedConsumptions = 0;
+    let accountRateConsumptions = 0;
     const minuteLimit = 3;
     let userByok: Record<string, string> = {};
     let aiMode: "ok" | "fail" = "ok";
@@ -432,8 +433,8 @@ test.describe("RH-2B — R-08A Cotas de IA e validação pré-consumo em /api/la
             sharedKeysUsed: true,
           }),
           checkAndConsume: async () => {
-            sharedConsumptions += 1;
-            const allowed = sharedConsumptions <= minuteLimit;
+            accountRateConsumptions += 1;
+            const allowed = accountRateConsumptions <= minuteLimit;
             return {
               allowed,
               remaining: Math.max(0, minuteLimit - sharedConsumptions),
@@ -499,6 +500,7 @@ test.describe("RH-2B — R-08A Cotas de IA e validação pré-consumo em /api/la
     const byokRes = await labRoute.POST(makeReq(validLabReviewPayload()));
     expect(byokRes.status).toBe(200);
     expect(sharedConsumptions).toBe(0);
+    expect(accountRateConsumptions).toBe(1);
 
     // Chave compartilhada consome exatamente 1 por requisição válida + concorrência
     userByok = {};

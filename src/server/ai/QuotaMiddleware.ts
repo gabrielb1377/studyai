@@ -6,6 +6,7 @@ import { estimateReservationTokens, QuotaService, type QuotaStatus } from "./Quo
 import { jsonBody, requireActiveSession, requireCsrf, requireUser } from "@/server/auth/http";
 import {
   aiProviderIds,
+  isAIProviderId,
   type AIFallbackConsent,
   type AIProviderId,
   type AIRoutingDecision,
@@ -26,6 +27,7 @@ import {
   resolveCredentialOrigin,
 } from "./quota-policy";
 import { AIRoutingService } from "./AIRoutingService";
+import { AIService } from "@/features/ai/AIService";
 
 export interface QuotaAwareAIRequest {
   history: readonly { role: "user" | "assistant"; content: string }[];
@@ -123,6 +125,25 @@ function quotaBlockedResponse(status: QuotaStatus) {
   );
 }
 
+function accountRateLimitResponse(status: QuotaStatus) {
+  const minuteLimited = status.blockedBy === "minute";
+  const headers = {
+    ...quotaRateLimitHeaders(status.quota),
+    ...(status.retryAfter ? { "Retry-After": String(status.retryAfter) } : {}),
+  };
+  return NextResponse.json(
+    {
+      code: "USER_AI_RATE_LIMIT",
+      error: minuteLimited
+        ? "Você atingiu o limite de requisições de IA por minuto da sua conta. Tente novamente em instantes."
+        : "Você atingiu o limite diário de requisições de IA da sua conta. Tente novamente após a renovação.",
+      blockedBy: status.blockedBy ?? "daily",
+      quota: status.quota,
+    },
+    { status: 429, headers },
+  );
+}
+
 function emailNotVerifiedResponse() {
   return NextResponse.json(
     {
@@ -194,6 +215,27 @@ export async function createQuotaAwareAIRequest(
 /**
  * Fronteira canônica de segurança e governança para todas as rotas de geração de IA.
  */
+function requestedModelSelections(body: Record<string, unknown>): Array<{ provider: AIProviderId; model: string }> {
+  const provider = isAIProviderId(body.provider) ? body.provider : "gemini";
+  const models = body.models && typeof body.models === "object" && !Array.isArray(body.models)
+    ? body.models as Record<string, unknown>
+    : {};
+  const selections: Array<{ provider: AIProviderId; model: string }> = [];
+  const selectedModel = typeof body.model === "string" && body.model.trim()
+    ? body.model.trim()
+    : typeof models[provider] === "string" ? models[provider].trim() : "";
+  if (selectedModel) selections.push({ provider, model: selectedModel });
+  const consent = body.fallbackConsent && typeof body.fallbackConsent === "object"
+    ? body.fallbackConsent as { provider?: unknown; model?: unknown }
+    : undefined;
+  if (consent && isAIProviderId(consent.provider) && typeof consent.model === "string" && consent.model.trim()) {
+    selections.push({ provider: consent.provider, model: consent.model.trim() });
+  }
+  const unique = new Map<string, { provider: AIProviderId; model: string }>();
+  for (const selection of selections) unique.set(selection.provider + "|" + selection.model, selection);
+  return [...unique.values()];
+}
+
 export async function withAIQuota(
   request: Request,
   handler: (request: Request, aiRequest: QuotaAwareAIRequest) => Promise<NextResponse | Response>,
@@ -252,13 +294,36 @@ export async function withAIQuota(
     // Carregar chaves BYOK do usuário exclusivamente no servidor
     const userApiKeys: Partial<Record<string, string>> = {};
     const entries = await Promise.allSettled(aiProviderIds.map((provider) => ApiKeyService.getDecrypted(user.sub, provider)));
-    const bodyObj = body as { mode?: string; provider?: string; requestId?: string; fallbackConsent?: AIFallbackConsent };
+    const bodyObj = body as { mode?: string; provider?: string; model?: string; models?: Record<string, string>; requestId?: string; fallbackConsent?: AIFallbackConsent };
     const requestedProvider = bodyObj.fallbackConsent?.provider ?? bodyObj.provider ?? "gemini";
     for (const [index, entry] of entries.entries()) {
       const provider = aiProviderIds[index];
       if (entry.status === "fulfilled" && entry.value) userApiKeys[provider] = entry.value;
       if (entry.status === "rejected" && provider === requestedProvider) {
         throw new AIError("Não foi possível ler a chave salva deste provedor. Confira Configurações de IA.", "PROVIDER_ERROR", 503, provider);
+      }
+    }
+    const modelStatuses = new Map<AIProviderId, Awaited<ReturnType<typeof AIService.inspect>>>();
+    for (const selection of requestedModelSelections(body as Record<string, unknown>)) {
+      let status = modelStatuses.get(selection.provider);
+      if (!status) {
+        status = await AIService.inspect(selection.provider, {
+          signal: request.signal,
+          apiKey: userApiKeys[selection.provider],
+        });
+        modelStatuses.set(selection.provider, status);
+      }
+      if (!status.available || status.models.length === 0) {
+        return NextResponse.json(
+          { code: "MODEL_VALIDATION_UNAVAILABLE", error: "Não foi possível verificar os modelos disponíveis deste provedor." },
+          { status: 503 },
+        );
+      }
+      if (!status.models.some((model) => model.name === selection.model)) {
+        return NextResponse.json(
+          { code: "MODEL_NOT_ALLOWED", error: "O modelo selecionado não está na lista de modelos disponíveis deste provedor." },
+          { status: 400 },
+        );
       }
     }
 
@@ -294,8 +359,11 @@ export async function withAIQuota(
     aiRequest.emailVerified = emailVerified;
 
     if (!needsSharedQuota(providersToCheck, userApiKeys)) {
-      // Usuário usa BYOK ou Ollama local — não consome cota/orçamento compartilhado.
-      return handler(request, aiRequest) as Promise<NextResponse | Response>;
+      // BYOK e Ollama não consomem tokens/orçamento compartilhado, mas continuam limitados por usuário.
+      const accountQuota = await QuotaService.checkAndConsume(userId, { provider: effectiveProvider, useSharedKeys: true });
+      if (!accountQuota.allowed) return accountRateLimitResponse(accountQuota);
+      const response = await handler(request, aiRequest);
+      return attachQuotaHeaders(response, accountQuota);
     }
 
     // Gate Lote 3B: IA compartilhada exige e-mail verificado no servidor antes de qualquer reserva ou chamada ao provedor.

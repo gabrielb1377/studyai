@@ -303,6 +303,17 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
         estimateReservationTokens: () => ({ inputEstimate: 100, outputEstimate: 500, reserveTokens: 600 }),
         QuotaService: {
           isEmailVerified: async () => isVerified,
+          checkAndConsume: async () => ({
+            allowed: true,
+            remaining: 499,
+            limit: 500,
+            resetAt: new Date(Date.now() + 86_400_000).toISOString(),
+            quota: {
+              daily: { used: 1, limit: 500, remaining: 499, resetAt: new Date(Date.now() + 86_400_000).toISOString() },
+              minute: { used: 1, limit: 20, remaining: 19, resetAt: new Date(Date.now() + 60_000).toISOString() },
+              sharedKeysUsed: false,
+            },
+          }),
           getQuotaInfo: async () => ({
             daily: { used: 0, limit: 500, remaining: 500, resetAt: new Date(Date.now() + 86_400_000).toISOString() },
             minute: { used: 0, limit: 20, remaining: 20, resetAt: new Date(Date.now() + 60_000).toISOString() },
