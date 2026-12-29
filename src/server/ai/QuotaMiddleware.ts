@@ -8,6 +8,7 @@ import {
   aiProviderIds,
   isAIProviderId,
   type AIFallbackConsent,
+  type AIModel,
   type AIProviderId,
   type AIRoutingDecision,
   type AITaskDescription,
@@ -319,7 +320,7 @@ export async function withAIQuota(
           { status: 503 },
         );
       }
-      if (!status.models.some((model) => model.name === selection.model)) {
+      if (!status.models.some((model: AIModel) => model.name === selection.model)) {
         return NextResponse.json(
           { code: "MODEL_NOT_ALLOWED", error: "O modelo selecionado não está na lista de modelos disponíveis deste provedor." },
           { status: 400 },
