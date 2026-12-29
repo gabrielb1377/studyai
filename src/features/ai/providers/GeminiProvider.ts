@@ -141,6 +141,14 @@ async function modelCandidates(apiKey: string, model: string | undefined, signal
   return [selected];
 }
 
+function thinkingConfigForModel(model: string) {
+  const match = model.replace(/^models\//, "").match(/^gemini-(\d+)(?:\.|-|$)/i);
+  const major = match ? Number(match[1]) : 0;
+  if (major >= 3) return { thinkingLevel: "minimal" };
+  if (major === 2) return { thinkingBudget: 0 };
+  return undefined;
+}
+
 function normalizeGeminiUsage(metadata: GeminiResponse["usageMetadata"]): AIResponse["usage"] {
   if (!metadata) return undefined;
   const inputTokens = typeof metadata.promptTokenCount === "number" && Number.isFinite(metadata.promptTokenCount) && metadata.promptTokenCount >= 0
@@ -235,6 +243,7 @@ export const GeminiProvider: AIProvider = {
       for (const candidate of candidates.slice(0, 1)) {
         activeModel = candidate;
         const outputLimit = Math.min(maxOutputTokens ?? candidate.outputTokenLimit ?? 8_192, candidate.outputTokenLimit ?? Number.MAX_SAFE_INTEGER);
+        const thinkingConfig = thinkingConfigForModel(candidate.name);
         response = await fetchWithBackoff(`${API_URL}/${candidate.name}:generateContent`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -243,7 +252,7 @@ export const GeminiProvider: AIProvider = {
               ...toGeminiContent(history),
               { role: "user", parts: [{ text: message.trim() }] },
             ],
-            generationConfig: { maxOutputTokens: outputLimit, thinkingConfig: { thinkingBudget: 0 } },
+            generationConfig: { maxOutputTokens: outputLimit, ...(thinkingConfig ? { thinkingConfig } : {}) },
           }),
           cache: "no-store",
         }, requestSignal, model?.trim() ? MAX_ATTEMPTS : 1);
@@ -321,12 +330,13 @@ export const GeminiProvider: AIProvider = {
       const [activeModel] = await modelCandidates(apiKey, model, requestSignal);
       if (!activeModel) throw new AIError("Nenhum modelo compatível encontrado no Gemini.", "PROVIDER_UNAVAILABLE", 503, this.id);
       const outputLimit = Math.min(maxOutputTokens ?? activeModel.outputTokenLimit ?? 8_192, activeModel.outputTokenLimit ?? Number.MAX_SAFE_INTEGER);
+      const thinkingConfig = thinkingConfigForModel(activeModel.name);
       const response = await fetchWithBackoff(`${API_URL}/${activeModel.name}:streamGenerateContent?alt=sse`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [...toGeminiContent(history), { role: "user", parts: [{ text: message.trim() }] }],
-          generationConfig: { maxOutputTokens: outputLimit, thinkingConfig: { thinkingBudget: 0 } },
+          generationConfig: { maxOutputTokens: outputLimit, ...(thinkingConfig ? { thinkingConfig } : {}) },
         }),
         cache: "no-store",
       }, requestSignal);

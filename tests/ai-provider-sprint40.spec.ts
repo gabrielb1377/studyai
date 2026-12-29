@@ -65,12 +65,13 @@ test("Gemini lista todas as páginas e somente modelos de geração", async () =
   expect(status.models.map((model) => model.name)).toEqual(["gemini-a", "gemini-b"]);
 });
 
-test("Gemini escolhe o modelo estável fixo, omite TTS/latest e desativa thinking", async () => {
+test("Gemini escolhe modelo estável e define thinkingConfig conforme a geração", async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const fakeFetch = async (value: string | URL, init?: RequestInit) => {
     const url = String(value);
     calls.push({ url, init });
     if (url.includes(":generateContent")) return Response.json({ candidates: [{ content: { parts: [{ text: "Resposta estável" }] } }] });
+    if (url.includes(":streamGenerateContent")) return new Response('data: {"candidates":[{"content":{"parts":[{"text":"Fluxo"}]}}]}', { headers: { "Content-Type": "text/event-stream" } });
     return Response.json({ models: [
       { name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"] },
       { name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] },
@@ -83,14 +84,26 @@ test("Gemini escolhe o modelo estável fixo, omite TTS/latest e desativa thinkin
   const compiled = { exports: {} };
   const deps: Record<string, unknown> = { "server-only": {}, "../AIErrors": { AIError: class extends Error {} } };
   vm.runInContext(js, vm.createContext({ module: compiled, exports: compiled.exports, require: (id: string) => id in deps ? deps[id] : testRequire(id), fetch: fakeFetch, Response, URL, AbortController, AbortSignal, setTimeout, clearTimeout, performance, process: { env: {} } }));
-  const provider = (compiled.exports as { GeminiProvider: { inspect: (signal?: AbortSignal, key?: string) => Promise<{ models: Array<{ name: string }> }>; generate: (request: object) => Promise<{ model: string; text: string }> } }).GeminiProvider;
+  const provider = (compiled.exports as { GeminiProvider: { inspect: (signal?: AbortSignal, key?: string) => Promise<{ models: Array<{ name: string }> }>; generate: (request: object) => Promise<{ model: string; text: string }>; stream: (request: object) => AsyncGenerator<unknown> } }).GeminiProvider;
   const status = await provider.inspect(undefined, "fake-key");
   expect(status.models.map((model) => model.name)).toEqual(["gemini-2.5-flash", "gemini-3.5-flash-lite"]);
   const result = await provider.generate({ history: [], message: "Olá", apiKey: "fake-key" });
   expect(result.model).toBe("gemini-3.5-flash-lite");
   const request = calls.find((call) => call.url.includes(":generateContent"));
   expect(request?.url).toContain("/gemini-3.5-flash-lite:");
-  expect(JSON.parse(String(request?.init?.body)).generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+  expect(JSON.parse(String(request?.init?.body)).generationConfig.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+
+  await provider.generate({ history: [], message: "Olá", model: "gemini-2.5-flash", apiKey: "fake-key" });
+  const legacyGenerate = calls.find((call) => call.url.includes("/gemini-2.5-flash:generateContent"));
+  expect(JSON.parse(String(legacyGenerate?.init?.body)).generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+
+  for await (const _event of provider.stream({ history: [], message: "Olá", model: "gemini-3.5-flash-lite", apiKey: "fake-key" })) { /* consume */ }
+  const modernStream = calls.find((call) => call.url.includes("/gemini-3.5-flash-lite:streamGenerateContent"));
+  expect(JSON.parse(String(modernStream?.init?.body)).generationConfig.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+
+  for await (const _event of provider.stream({ history: [], message: "Olá", model: "gemini-2.5-flash", apiKey: "fake-key" })) { /* consume */ }
+  const legacyStream = calls.find((call) => call.url.includes("/gemini-2.5-flash:streamGenerateContent"));
+  expect(JSON.parse(String(legacyStream?.init?.body)).generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
 });
 
 test("Gemini explica bloqueio safety em resposta vazia e registra payload diagnóstico", async () => {
