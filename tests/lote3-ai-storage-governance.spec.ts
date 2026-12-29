@@ -191,12 +191,12 @@ test.describe("Lote 3A/3B — Contratos de provedores, BYOK, e-mail e PS-2", () 
 
     // 1) Gemini com usageMetadata oficial (generate) + sem usageMetadata (stream) + strictByok bloqueando fallback para env
     const geminiResponses: Array<() => Response> = [
-      () => new Response(JSON.stringify({ models: [{ name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"], outputTokenLimit: 8192 }] }), { status: 200 }),
+      () => new Response(JSON.stringify({ models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"], outputTokenLimit: 8192 }] }), { status: 200 }),
       () => new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: "Explicação oficial Gemini." }] } }],
         usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45, totalTokenCount: 165 },
       }), { status: 200 }),
-      () => new Response(JSON.stringify({ models: [{ name: "models/gemini-2.5-flash", supportedGenerationMethods: ["generateContent"], outputTokenLimit: 8192 }] }), { status: 200 }),
+      () => new Response(JSON.stringify({ models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"], outputTokenLimit: 8192 }] }), { status: 200 }),
       () => {
         const sse = [
           'data: {"candidates":[{"content":{"parts":[{"text":"Parte 1 "}]}}]}\n\n',

@@ -4,19 +4,22 @@ import { AIError } from "../AIErrors";
 import type { AIProvider, AIProviderStatus, AIResponse, AIStreamEvent } from "../AIProvider";
 
 const API_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 20_000;
+const REQUEST_TIMEOUT_MS = 90_000;
+const STREAM_IDLE_TIMEOUT_MS = 30_000;
 const HEALTH_TIMEOUT_MS = 5_000;
 const MAX_ATTEMPTS = 3;
-let lastWorkingModel: string | undefined;
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
 type GeminiContent = { role: "model" | "user"; parts: Array<{ text: string }> };
 type GeminiResponse = {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> }; finishReason?: string }>;
+  promptFeedback?: { blockReason?: string };
   error?: { message?: string };
   usageMetadata?: {
     promptTokenCount?: number;
     candidatesTokenCount?: number;
     totalTokenCount?: number;
+    thoughtsTokenCount?: number;
   };
 };
 
@@ -54,6 +57,42 @@ function isHighDemand(status: number, message?: string) {
   return status === 429 || status === 503 || (status >= 500 && status < 600 && /overload|high demand|resource exhausted/i.test(message ?? ""));
 }
 
+export function splitGeminiSSEEvents(buffer: string, flush = false): { events: string[]; remainder: string } {
+  const parts = buffer.split(/\r?\n\r?\n/);
+  const remainder = flush ? "" : (parts.pop() ?? "");
+  return { events: parts.filter((event) => event.trim().length > 0), remainder };
+}
+
+function logGeminiPayload(label: string, payload: unknown) {
+  let serialized: string;
+  try { serialized = JSON.stringify(payload) ?? String(payload); }
+  catch { serialized = String(payload); }
+  console.warn(`[Gemini] ${label}: ${serialized.slice(0, 1_200)}`);
+}
+
+function responseReason(data: GeminiResponse | null | undefined, fallback: string) {
+  return data?.promptFeedback?.blockReason ?? data?.candidates?.[0]?.finishReason ?? fallback;
+}
+
+function parseGeminiSSEEvent(event: string): GeminiResponse | undefined {
+  const payload = event.split(/\r?\n/).find((line) => line.startsWith("data:"))?.slice(5).trim();
+  if (!payload || payload === "[DONE]") return undefined;
+  try {
+    return JSON.parse(payload) as GeminiResponse;
+  } catch {
+    logGeminiPayload("SSE parse failure", payload);
+    throw new AIError("O Gemini retornou um evento SSE inválido (PARSE).", "INVALID_RESPONSE", 502, "gemini");
+  }
+}
+
+function geminiText(data: GeminiResponse) {
+  return data.candidates?.[0]?.content?.parts
+    ?.filter((part) => part.thought !== true)
+    .map((part) => part.text?.trim() ?? "")
+    .filter(Boolean)
+    .join("\n\n") ?? "";
+}
+
 async function fetchWithBackoff(url: string, init: RequestInit, signal: AbortSignal, maxAttempts = MAX_ATTEMPTS) {
   let lastResponse: Response | undefined;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -80,7 +119,7 @@ async function listModels(apiKey: string, signal?: AbortSignal) {
     if (!response.ok || !data) throw new AIError("Não foi possível listar os modelos do Gemini.", "PROVIDER_UNAVAILABLE", response.status || 502, "gemini");
     for (const model of data.models ?? []) {
       const name = model.name?.trim().replace(/^models\//, "");
-      if (name && model.supportedGenerationMethods?.includes("generateContent")) models.push({ name, contextWindow: model.inputTokenLimit, outputTokenLimit: model.outputTokenLimit });
+      if (name && !/(?:^|-)tts(?:-|$)/i.test(name) && !name.endsWith("-latest") && model.supportedGenerationMethods?.includes("generateContent")) models.push({ name, contextWindow: model.inputTokenLimit, outputTokenLimit: model.outputTokenLimit });
     }
     token = data.nextPageToken;
     if (token && (seen.has(token) || seen.size >= 100)) throw new AIError("Não foi possível concluir a listagem de modelos do Gemini.", "PROVIDER_UNAVAILABLE", 502, "gemini");
@@ -91,19 +130,15 @@ async function listModels(apiKey: string, signal?: AbortSignal) {
 
 async function modelCandidates(apiKey: string, model: string | undefined, signal: AbortSignal) {
   const models = await listModels(apiKey, signal);
-  if (model?.trim()) {
-    const selected = models.find((candidate) => candidate.name === model.trim().replace(/^models\//, ""));
+  const requestedModel = model?.trim().replace(/^models\//, "");
+  if (requestedModel && !requestedModel.endsWith("-latest")) {
+    const selected = models.find((candidate) => candidate.name === requestedModel);
     if (!selected) throw new AIError("O modelo selecionado não está disponível no Gemini. Selecione outro modelo.", "PROVIDER_UNAVAILABLE", 503, "gemini");
     return [selected];
   }
-  const stableFlash = models
-    .filter((candidate) => /^gemini-[\d.]+-flash$/.test(candidate.name))
-    .sort((left, right) => right.name.localeCompare(left.name, undefined, { numeric: true }));
-  const alias = models.find((candidate) => candidate.name === "gemini-flash-latest");
-  const otherFlash = models.filter((candidate) => /flash/i.test(candidate.name) && !stableFlash.includes(candidate) && candidate !== alias);
-  const candidates = [...stableFlash, ...(alias ? [alias] : []), ...otherFlash, ...models.filter((candidate) => !/flash/i.test(candidate.name))];
-  if (!lastWorkingModel) return candidates;
-  return candidates.sort((left, right) => Number(right.name === lastWorkingModel) - Number(left.name === lastWorkingModel));
+  const selected = models.find((candidate) => candidate.name === FALLBACK_MODEL);
+  if (!selected) throw new AIError(`O modelo padrão ${FALLBACK_MODEL} não está disponível no Gemini.`, "PROVIDER_UNAVAILABLE", 503, "gemini");
+  return [selected];
 }
 
 function normalizeGeminiUsage(metadata: GeminiResponse["usageMetadata"]): AIResponse["usage"] {
@@ -208,13 +243,12 @@ export const GeminiProvider: AIProvider = {
               ...toGeminiContent(history),
               { role: "user", parts: [{ text: message.trim() }] },
             ],
-            generationConfig: { maxOutputTokens: outputLimit },
+            generationConfig: { maxOutputTokens: outputLimit, thinkingConfig: { thinkingBudget: 0 } },
           }),
           cache: "no-store",
         }, requestSignal, model?.trim() ? MAX_ATTEMPTS : 1);
         data = await response.json().catch(() => null) as GeminiResponse | null;
         if (response.ok) {
-          lastWorkingModel = candidate.name;
           break;
         }
         if (!isHighDemand(response.status, data?.error?.message)) break;
@@ -228,12 +262,11 @@ export const GeminiProvider: AIProvider = {
           this.id,
         );
       }
-      const text = data?.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text?.trim() ?? "")
-        .filter(Boolean)
-        .join("\n\n");
+      const text = data ? geminiText(data) : "";
       if (!text) {
-        throw new AIError("O provedor retornou uma resposta vazia.", "INVALID_RESPONSE", 502, this.id);
+        const reason = responseReason(data, "PARSE");
+        logGeminiPayload("empty generate response", { finishReason: data?.candidates?.[0]?.finishReason, blockReason: data?.promptFeedback?.blockReason, thoughtsTokenCount: data?.usageMetadata?.thoughtsTokenCount, payload: data });
+        throw new AIError(`O Gemini retornou uma resposta vazia (${reason}).`, "INVALID_RESPONSE", 502, this.id);
       }
       return {
         provider: this.id,
@@ -273,9 +306,16 @@ export const GeminiProvider: AIProvider = {
     }
     const timeoutController = new AbortController();
     const timeout = setTimeout(() => timeoutController.abort(), timeoutMs ?? REQUEST_TIMEOUT_MS);
+    let idleTimeout: ReturnType<typeof setTimeout> | undefined;
+    const resetIdleTimeout = () => {
+      if (idleTimeout) clearTimeout(idleTimeout);
+      idleTimeout = setTimeout(() => timeoutController.abort(), STREAM_IDLE_TIMEOUT_MS);
+    };
+    resetIdleTimeout();
     const requestSignal = signal ? AbortSignal.any([signal, timeoutController.signal]) : timeoutController.signal;
     let text = "";
     let usage: AIResponse["usage"];
+    let lastResponse: GeminiResponse | undefined;
 
     try {
       const [activeModel] = await modelCandidates(apiKey, model, requestSignal);
@@ -286,7 +326,7 @@ export const GeminiProvider: AIProvider = {
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [...toGeminiContent(history), { role: "user", parts: [{ text: message.trim() }] }],
-          generationConfig: { maxOutputTokens: outputLimit },
+          generationConfig: { maxOutputTokens: outputLimit, thinkingConfig: { thinkingBudget: 0 } },
         }),
         cache: "no-store",
       }, requestSignal);
@@ -302,15 +342,16 @@ export const GeminiProvider: AIProvider = {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split("\n\n");
-        buffer = events.pop() ?? "";
-        for (const event of events) {
-          const payload = event.split("\n").find((line) => line.startsWith("data:"))?.slice(5).trim();
-          if (!payload) continue;
-          const data = JSON.parse(payload) as GeminiResponse;
-          const delta = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+        const parsed = splitGeminiSSEEvents(buffer);
+        buffer = parsed.remainder;
+        for (const event of parsed.events) {
+          const data = parseGeminiSSEEvent(event);
+          if (!data) continue;
+          lastResponse = data;
+          const delta = data.candidates?.[0]?.content?.parts?.filter((part) => part.thought !== true).map((part) => part.text ?? "").join("") ?? "";
           if (delta) {
             text += delta;
+            resetIdleTimeout();
             yield { type: "delta", text: delta };
           }
           const chunkUsage = normalizeGeminiUsage(data.usageMetadata);
@@ -324,7 +365,33 @@ export const GeminiProvider: AIProvider = {
           }
         }
       }
-      if (!text.trim()) throw new AIError("O Gemini retornou uma resposta vazia.", "INVALID_RESPONSE", 502, this.id);
+      buffer += decoder.decode();
+      const finalEvents = splitGeminiSSEEvents(buffer, true).events;
+      for (const event of finalEvents) {
+        const data = parseGeminiSSEEvent(event);
+        if (!data) continue;
+        lastResponse = data;
+        const delta = data.candidates?.[0]?.content?.parts?.filter((part) => part.thought !== true).map((part) => part.text ?? "").join("") ?? "";
+        if (delta) {
+          text += delta;
+          resetIdleTimeout();
+          yield { type: "delta", text: delta };
+        }
+        const chunkUsage = normalizeGeminiUsage(data.usageMetadata);
+        if (chunkUsage) {
+          usage = {
+            inputTokens: chunkUsage.inputTokens ?? usage?.inputTokens,
+            outputTokens: chunkUsage.outputTokens ?? usage?.outputTokens,
+            totalTokens: chunkUsage.totalTokens ?? usage?.totalTokens,
+            source: "provider",
+          };
+        }
+      }
+      if (!text.trim()) {
+        const reason = responseReason(lastResponse, "PARSE");
+        logGeminiPayload("empty stream response", { finishReason: lastResponse?.candidates?.[0]?.finishReason, blockReason: lastResponse?.promptFeedback?.blockReason, thoughtsTokenCount: lastResponse?.usageMetadata?.thoughtsTokenCount, payload: lastResponse ?? buffer });
+        throw new AIError(`O Gemini retornou uma resposta vazia (${reason}).`, "INVALID_RESPONSE", 502, this.id);
+      }
       yield { type: "done", response: { provider: this.id, model: activeModel.name, text: text.trim(), usage } };
     } catch (error) {
       if (error instanceof AIError) throw error;
@@ -332,6 +399,7 @@ export const GeminiProvider: AIProvider = {
       throw new AIError("Não foi possível conectar ao Gemini.", "PROVIDER_ERROR", 502, this.id);
     } finally {
       clearTimeout(timeout);
+      if (idleTimeout) clearTimeout(idleTimeout);
     }
   },
 };
